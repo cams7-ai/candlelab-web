@@ -54,6 +54,8 @@ type PickerProps = {
 } & (
   | {
       mode: "single";
+      entity?: "indicator";
+      unavailable?: Record<string, string>;
       selectedId?: string;
       onSelect: (strategy: Strategy) => void;
     }
@@ -93,6 +95,7 @@ const searchable = (value: string) =>
 
 export function StrategyPicker(props: PickerProps) {
   const { strategies, onClose } = props;
+  const indicatorOnly = props.mode === "single" && props.entity === "indicator";
   const savedOnly = props.mode === "saved";
   const single = props.mode === "single" || savedOnly;
   const combinations = props.mode === "single" ? [] : props.combinations;
@@ -102,11 +105,13 @@ export function StrategyPicker(props: PickerProps) {
     props.mode === "single" || props.mode === "saved"
       ? undefined
       : props.editingId;
-  const displayCategories = savedOnly
-    ? savedCategories
-    : single
-      ? runCategories
-      : categories;
+  const displayCategories = indicatorOnly
+    ? ([["individual", "Indicadores"]] as const)
+    : savedOnly
+      ? savedCategories
+      : single
+        ? runCategories
+        : categories;
   const id = useId();
   const dialog = useRef<HTMLDivElement>(null);
   const search = useRef<HTMLInputElement>(null);
@@ -166,6 +171,10 @@ export function StrategyPicker(props: PickerProps) {
           strategy,
           identifier: strategy.id,
           member: { strategy_id: strategy.id, parameters: {} },
+          unavailable:
+            props.mode === "single"
+              ? props.unavailable?.[strategy.id]
+              : undefined,
         }),
       ),
     ...combinations
@@ -251,10 +260,9 @@ export function StrategyPicker(props: PickerProps) {
       return;
     }
     if (props.mode === "single") {
-      const strategy = options.find(
-        (option) => option.key === selected[0],
-      )?.strategy;
-      if (strategy) {
+      const option = options.find((option) => option.key === selected[0]);
+      const strategy = option?.strategy;
+      if (strategy && !option?.unavailable) {
         props.onSelect(strategy);
         onClose();
       }
@@ -318,27 +326,33 @@ export function StrategyPicker(props: PickerProps) {
           <div className="strategy-picker-heading">
             <div>
               <h2 id={`${id}-title`}>
-                {savedOnly
-                  ? "Selecionar configuração ou combinação"
-                  : single
-                    ? "Selecionar estratégia"
-                    : "Adicionar estratégia"}
+                {indicatorOnly
+                  ? "Selecionar indicador"
+                  : savedOnly
+                    ? "Selecionar configuração ou combinação"
+                    : single
+                      ? "Selecionar estratégia"
+                      : "Adicionar estratégia"}
               </h2>
               <p id={`${id}-description`} className="muted">
-                {savedOnly
-                  ? "Busque um cadastro salvo e confirme a configuração que será usada no processamento."
-                  : single
-                    ? "Escolha uma estratégia para executar e ajuste seus parâmetros no processamento."
-                    : "Escolha sinais, filtros, saídas ou combinações para compor suas regras."}
+                {indicatorOnly
+                  ? "Escolha um indicador para adicionar à análise."
+                  : savedOnly
+                    ? "Busque um cadastro salvo e confirme a configuração que será usada no processamento."
+                    : single
+                      ? "Escolha uma estratégia para executar e ajuste seus parâmetros no processamento."
+                      : "Escolha sinais, filtros, saídas ou combinações para compor suas regras."}
               </p>
             </div>
             <button
               type="button"
               className="picker-close"
               aria-label={
-                savedOnly
-                  ? "Fechar seletor de configurações"
-                  : "Fechar seletor de estratégias"
+                indicatorOnly
+                  ? "Fechar seletor de indicadores"
+                  : savedOnly
+                    ? "Fechar seletor de configurações"
+                    : "Fechar seletor de estratégias"
               }
               onClick={onClose}
             >
@@ -348,41 +362,49 @@ export function StrategyPicker(props: PickerProps) {
           <label className="picker-search search-field">
             <Icon name="search" standalone />
             <span className="sr-only">
-              {savedOnly
-                ? "Buscar configurações e combinações"
-                : "Buscar estratégias"}
+              {indicatorOnly
+                ? "Buscar indicadores"
+                : savedOnly
+                  ? "Buscar configurações e combinações"
+                  : "Buscar estratégias"}
             </span>
             <input
               ref={search}
               type="search"
               value={term}
               placeholder={
-                savedOnly
-                  ? "Buscar por nome, estratégia base ou identificador…"
-                  : "Buscar por nome, indicador ou função…"
+                indicatorOnly
+                  ? "Buscar por nome, identificador ou saída…"
+                  : savedOnly
+                    ? "Buscar por nome, estratégia base ou identificador…"
+                    : "Buscar por nome, indicador ou função…"
               }
               onChange={(event) => setTerm(event.target.value)}
             />
           </label>
-          <div
-            className="picker-categories"
-            role="group"
-            aria-label={
-              savedOnly ? "Tipos de configurações" : "Categorias de estratégias"
-            }
-          >
-            {displayCategories.map(([key, label]) => (
-              <button
-                type="button"
-                key={key}
-                aria-pressed={category === key}
-                onClick={() => setCategory(key)}
-              >
-                <Icon name={categoryIcons[key]} />
-                {label}
-              </button>
-            ))}
-          </div>
+          {!indicatorOnly && (
+            <div
+              className="picker-categories"
+              role="group"
+              aria-label={
+                savedOnly
+                  ? "Tipos de configurações"
+                  : "Categorias de estratégias"
+              }
+            >
+              {displayCategories.map(([key, label]) => (
+                <button
+                  type="button"
+                  key={key}
+                  aria-pressed={category === key}
+                  onClick={() => setCategory(key)}
+                >
+                  <Icon name={categoryIcons[key]} />
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
           <p className="picker-results-count" role="status">
             {visible.length}{" "}
             {visible.length === 1 ? "opção encontrada" : "opções encontradas"} ·{" "}
@@ -396,9 +418,11 @@ export function StrategyPicker(props: PickerProps) {
             <div className="picker-empty">
               <strong>
                 {term
-                  ? savedOnly
-                    ? "Nenhuma configuração encontrada"
-                    : "Nenhuma estratégia encontrada"
+                  ? indicatorOnly
+                    ? "Nenhum indicador encontrado"
+                    : savedOnly
+                      ? "Nenhuma configuração encontrada"
+                      : "Nenhuma estratégia encontrada"
                   : "Nenhuma opção nesta categoria"}
               </strong>
               <p className="muted">
@@ -406,9 +430,11 @@ export function StrategyPicker(props: PickerProps) {
                   ? "Tente outro nome ou escolha uma categoria diferente."
                   : savedOnly
                     ? "Escolha outro tipo ou cadastre uma configuração na tela Estratégias."
-                    : single
-                      ? "Escolha outra categoria ou consulte as estratégias disponíveis no catálogo."
-                      : "As combinações cadastradas aparecerão aqui depois de salvas, quando forem compatíveis."}
+                    : indicatorOnly
+                      ? "Consulte os indicadores disponíveis no catálogo."
+                      : single
+                        ? "Escolha outra categoria ou consulte as estratégias disponíveis no catálogo."
+                        : "As combinações cadastradas aparecerão aqui depois de salvas, quando forem compatíveis."}
               </p>
               <button
                 type="button"
@@ -450,7 +476,11 @@ export function StrategyPicker(props: PickerProps) {
                           <input
                             type={single ? "radio" : "checkbox"}
                             name={single ? `${id}-strategy` : undefined}
-                            aria-label={option.name}
+                            aria-label={
+                              indicatorOnly
+                                ? `${option.name} · ${option.identifier}`
+                                : option.name
+                            }
                             aria-describedby={descriptionId}
                             checked={checked || added}
                             disabled={blocked}
@@ -582,21 +612,25 @@ export function StrategyPicker(props: PickerProps) {
             <strong>
               {single
                 ? (options.find((option) => option.key === selected[0])?.name ??
-                  (savedOnly
-                    ? "Nenhuma configuração selecionada"
-                    : "Nenhuma estratégia selecionada"))
+                  (indicatorOnly
+                    ? "Nenhum indicador selecionado"
+                    : savedOnly
+                      ? "Nenhuma configuração selecionada"
+                      : "Nenhuma estratégia selecionada"))
                 : `${selected.length} selecionada(s)`}
             </strong>
             <p className="muted">
-              {savedOnly
-                ? "O processamento usará uma cópia dos parâmetros salvos."
-                : single
-                  ? "Os parâmetros serão exibidos após confirmar."
-                  : `${members.length} de 8 membros adicionados${
-                      selected.length >= slots
-                        ? " · Limite de seleção atingido"
-                        : ` · Até ${slots} nesta seleção`
-                    }`}
+              {indicatorOnly
+                ? "Depois de confirmar, clique em Adicionar indicador para ajustar os parâmetros."
+                : savedOnly
+                  ? "O processamento usará uma cópia dos parâmetros salvos."
+                  : single
+                    ? "Os parâmetros serão exibidos após confirmar."
+                    : `${members.length} de 8 membros adicionados${
+                        selected.length >= slots
+                          ? " · Limite de seleção atingido"
+                          : ` · Até ${slots} nesta seleção`
+                      }`}
             </p>
             {error && (
               <p role="alert" className="error">
@@ -614,17 +648,21 @@ export function StrategyPicker(props: PickerProps) {
               className="primary"
               disabled={
                 !selected.some((key) =>
-                  options.some((option) => option.key === key),
+                  options.some(
+                    (option) => option.key === key && !option.unavailable,
+                  ),
                 )
               }
               onClick={add}
             >
               <Icon name={single ? "check" : "add"} />
-              {savedOnly
-                ? "Usar configuração"
-                : single
-                  ? "Usar estratégia"
-                  : `Adicionar selecionadas${selected.length ? ` (${selected.length})` : ""}`}
+              {indicatorOnly
+                ? "Usar indicador"
+                : savedOnly
+                  ? "Usar configuração"
+                  : single
+                    ? "Usar estratégia"
+                    : `Adicionar selecionadas${selected.length ? ` (${selected.length})` : ""}`}
             </button>
           </div>
         </footer>

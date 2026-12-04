@@ -1,0 +1,113 @@
+{
+  "version": "0.4.0",
+  "browser": "158.0.8127.88",
+  "runId": "87880b95bc494f2e966fffd42da02430",
+  "points": 1200,
+  "selected": [
+    {
+      "key": "indicador_1",
+      "indicator_id": "ZIGZAG_CONFIRMED@1",
+      "parameters": {
+        "left": 3,
+        "right": 3,
+        "minimum_reversal_pct": "2"
+      }
+    },
+    {
+      "key": "indicador_2",
+      "indicator_id": "SMA@1",
+      "parameters": {
+        "period": 2
+      }
+    }
+  ],
+  "metadata": {
+    "indicador_1__value": {
+      "label": "indicador_1 · Extremo vigente",
+      "unit": "price",
+      "pane": "price",
+      "style": "line",
+      "bounds": null,
+      "threshold_parameters": []
+    },
+    "indicador_1__previous": {
+      "label": "indicador_1 · Extremo anterior",
+      "unit": "price",
+      "pane": "price",
+      "style": "line",
+      "bounds": null,
+      "threshold_parameters": []
+    },
+    "indicador_1__high": {
+      "label": "indicador_1 · Topo aceito na confirmação",
+      "unit": "price",
+      "pane": "price",
+      "style": "line",
+      "bounds": null,
+      "threshold_parameters": []
+    },
+    "indicador_1__low": {
+      "label": "indicador_1 · Fundo aceito na confirmação",
+      "unit": "price",
+      "pane": "price",
+      "style": "line",
+      "bounds": null,
+      "threshold_parameters": []
+    },
+    "indicador_1__side": {
+      "label": "indicador_1 · Lado do extremo vigente",
+      "unit": "state",
+      "pane": "indicador_1_state",
+      "style": "histogram",
+      "bounds": [
+        -1,
+        1
+      ],
+      "threshold_parameters": []
+    },
+    "indicador_1__pivot_time_ms": {
+      "label": "indicador_1 · Origem do extremo vigente",
+      "unit": "timestamp_ms",
+      "pane": "indicador_1_origin",
+      "style": "line",
+      "bounds": null,
+      "threshold_parameters": []
+    },
+    "indicador_1__previous_time_ms": {
+      "label": "indicador_1 · Origem do extremo anterior",
+      "unit": "timestamp_ms",
+      "pane": "indicador_1_origin",
+      "style": "line",
+      "bounds": null,
+      "threshold_parameters": []
+    },
+    "indicador_2__value": {
+      "label": "indicador_2 · Valor",
+      "unit": "price",
+      "pane": "price",
+      "style": "line",
+      "bounds": null,
+      "threshold_parameters": []
+    }
+  },
+  "finalValues": {
+    "indicador_1__value": "65176.6",
+    "indicador_1__previous": "63267.34",
+    "indicador_1__high": null,
+    "indicador_1__low": null,
+    "indicador_1__side": "1",
+    "indicador_1__pivot_time_ms": "1785416400000",
+    "indicador_1__previous_time_ms": "1785358800000",
+    "indicador_2__value": "64815.59"
+  },
+  "exports": [
+    "CSV",
+    "JSON"
+  ],
+  "export_pages": 12,
+  "viewports": [
+    1440,
+    390
+  ],
+  "errors": []
+}

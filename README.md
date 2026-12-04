@@ -1,4 +1,11 @@
-# CandleLab Web 0.3.0
+# CandleLab Web 0.4.0
+
+[Organização e manutenção do código](docs/manutencao_codigo.md).
+
+Estado atual: [fechamento das pendências 0.4.0](docs/fechamento_pendencias_v0.4.0.md).
+
+Entrega atual: [cobertura consolidada 0.4.0](docs/entrega_consolidada_v0.4.0.md) — **137 cálculos, 64 estratégias/componentes**, suporte às 127 fichas e executores das 23 estratégias; consenso real de analistas depende de fonte externa.
+Versão atual: **0.4.0**. [análise independente e painéis PDF](docs/pdf_indicadores_v0.4.0.md).
 
 Interface em português para um laboratório local de backtest histórico Binance Spot, feita com React, TypeScript, Vite e **lightweight-charts 5.2.0** (versão fixada no manifesto e em `yarn.lock`). Consome o contrato HTTP v1 descrito em [docs/prompt_261114.md](docs/prompt_261114.md).
 
@@ -34,7 +41,7 @@ yarn demo
 
 O modo `demo` ativa explicitamente o MSW, que intercepta as chamadas HTTP do mesmo cliente usado em produção. Exige navegador com Service Worker (localhost ou HTTPS). O banner identifica os dados sintéticos. Nenhuma chamada Binance real é realizada. Os mocks só são carregados com `VITE_DEMO_MODE=true`, definido em `.env.demo`.
 
-Há uma sessão com 180 candles sintéticos e dois resultados ilustrativos (SMA + RSI e EMA). As quatro estratégias legadas e as 18 do tutorial vêm do catálogo HTTP simulado. A demonstração permite buscar dados sintéticos, importar JSON, criar sessões e acompanhar um novo processamento de `queued`/`running` até `completed`. Novos processamentos retornam um resumo neutro e séries ilustrativas; o mock **não implementa um motor financeiro** nem avalia a rentabilidade dos parâmetros escolhidos. As duas execuções de exemplo contêm sinais e fills ilustrativos para conferir a apresentação.
+Há uma sessão com 180 candles sintéticos e dois resultados ilustrativos (SMA + RSI e EMA). O catálogo HTTP simulado contém 64 estratégias/componentes, incluindo componentes, estratégias dos relatórios e versões corrigidas `@2`. A análise independente exige API e worker conectados; o modo demo não calcula os indicadores selecionados. A demonstração permite buscar dados sintéticos, importar JSON, criar sessões e acompanhar um novo processamento de `queued`/`running` até `completed`. Novos processamentos retornam um resumo neutro e séries ilustrativas; o mock **não implementa um motor financeiro** nem avalia a rentabilidade dos parâmetros escolhidos. As duas execuções de exemplo contêm sinais e fills ilustrativos para conferir a apresentação.
 
 Os dados criados no modo demo persistem no `localStorage`, sob a chave `candlelab-demo-v1`. Para reiniciar a amostra, apague essa chave nas ferramentas do navegador e recarregue. Para testar o envio de JSON, selecione [public/candles-sinteticos.json](public/candles-sinteticos.json), com 40 candles e os 12 campos Binance originais.
 
@@ -48,7 +55,7 @@ Os dados criados no modo demo persistem no `localStorage`, sob a chave `candlela
 
 Sinais e preenchimentos são conceitos distintos: setas representam sinais; círculos representam execuções. Há controles independentes para cada tipo. O histórico mostra a âncora do candle, a disponibilidade/ocorrência, o preço, a quantidade, o vínculo com o sinal e os motivos de ausência de execução. Os eventos são ordenados por âncora e sequência. Essa distinção segue o modelo de apresentação e causalidade do [ReplayQuant](https://github.com/cams7-ai/replayquant).
 
-O resumo apresenta patrimônio, caixa, posição, retorno, taxas, P&L realizado e não realizado, contagens, acerto e drawdown. Acerto `null` aparece como **Indisponível**. Valores financeiros são preservados como strings decimais, inclusive todos os dígitos recebidos. A conversão para `Number` de preços e indicadores ocorre somente na fronteira gráfica; os cálculos de backtest pertencem à API.
+O resumo apresenta patrimônio, caixa, posição, retorno, taxas, P&L realizado e não realizado, contagens, acerto e drawdown. Acerto `null` aparece como **Indisponível**. Valores financeiros são preservados como strings decimais, inclusive todos os dígitos recebidos. A conversão para `Number` de preços e indicadores ocorre somente na fronteira gráfica; os cálculos de backtest pertencem à API. Para apresentação, o histórico reconstrói o P&L líquido de cada venda pelo custo médio, incluindo taxas de entrada e saída, e o patrimônio após vendas que encerram todas as posições, incluindo caixa residual. Essa reconstrução usa aritmética racional exata, antes dos filtros e da paginação, com arredondamento apenas na exibição (até 12 casas decimais). Dados insuficientes aparecem como `—`; os detalhes da venda incluem custo, recebimento líquido e caixa após execução.
 
 ## Consulta Binance e UTC
 
@@ -78,7 +85,7 @@ O gráfico utiliza `chart.addSeries(CandlestickSeries, ...)` e `createSeriesMark
 
 As páginas de candles, indicadores, eventos e patrimônio são integralmente percorridas; duplicatas são removidas por timestamp ou ID antes da ordenação. Aquecimento `null` vira dado ausente, sem preencher valores. Na troca de processamento, as séries anteriores e seus marcadores são removidos. Requisições e polling usam `AbortController`; estados terminais encerram o acompanhamento. Falhas de consulta oferecem retentativa.
 
-O campo `auxiliary_json` permite importar/editar observações JSON de estratégias com dados adicionais. Ao importar um arquivo, seu nome aparece no formulário e é persistido no campo opcional `auxiliary_filename` do processamento, exibido em **Parâmetros efetivos** no detalhe da sessão. O conteúdo continua em `parameters.auxiliary_json`. Processamentos anteriores e JSON digitado manualmente podem não ter nome de arquivo. Novas estratégias com parâmetros numéricos dos tipos `integer`, `number` e `string` decimal aparecem a partir do catálogo sem alteração no frontend. Indicadores adicionais são renderizados por suas chaves; chaves contendo `volume` usam histogramas em painel separado. Canais como Donchian podem usar séries de preço. Tipos futuros de parâmetro ou indicadores com outras escalas exigirão uma extensão explícita do contrato e do renderizador. Nenhuma estratégia futura é anunciada antes de aparecer na API.
+O campo `auxiliary_json` permite importar/editar observações JSON de estratégias com dados adicionais. Ao importar um arquivo, seu nome aparece no formulário e é persistido no campo opcional `auxiliary_filename` do processamento, exibido em **Parâmetros efetivos** no detalhe da sessão. O conteúdo continua em `parameters.auxiliary_json`. Processamentos anteriores e JSON digitado manualmente podem não ter nome de arquivo. Novas estratégias com parâmetros numéricos dos tipos `integer`, `number` e `string` decimal aparecem a partir do catálogo sem alteração no frontend. Indicadores adicionais são apresentados pelo snapshot `Run.series_metadata`, que define rótulo, unidade, painel, linha ou histograma, escala e limiares. Runs antigas usam uma tabela explícita de compatibilidade; nomes contendo `volume` não determinam a apresentação de indicadores novos. Canais como Donchian podem usar séries de preço. Tipos futuros de parâmetro ou indicadores com outras escalas exigirão uma extensão explícita do contrato e do renderizador. Nenhuma estratégia futura é anunciada antes de aparecer na API.
 
 ## Referências visuais
 
@@ -106,19 +113,13 @@ yarn format:check
 
 A suíte cobre multipart sem recodificação, aquisição mínima, UTC, omissão de opcionais, limites inválidos, erros por campo, criação de sessão, catálogo extensível, polling e seu cancelamento, troca de execução, reabertura de sessão, precisão do resumo, histórico, marcadores em candles distintos, aquecimento, RSI e descarte do gráfico. O jsdom não renderiza canvas: os testes do gráfico verificam as chamadas para a API do Lightweight Charts, sem substituir a necessidade de inspeção em navegador.
 
-Validação desta implementação (14/11/2026): registro dos comandos e resultados em [docs/validacao.md](docs/validacao.md).
+Estado atual da 0.4.0: [fechamento das pendências](docs/fechamento_pendencias_v0.4.0.md) e [entrega consolidada](docs/entrega_consolidada_v0.4.0.md). O [estado da 0.4.0](docs/estado_v0.4.0.md) é um registro histórico. O [registro de 14/11/2026](docs/validacao.md) é histórico e não representa o estado atual da integração.
 
-Pendências de integração: a API real e o arquivo `candles-btcusdt-spot-5m_2026-08-19T0000Z_a_2026-08-22T0000Z.json` não foram disponibilizados nesta execução. Quando estiverem disponíveis, importar com BTCUSDT/5m e conferir **865 candles** e última abertura **2026-08-22T00:00:00Z**. A inspeção visual lado a lado, incluindo desktop, celular, as duas abas e o seletor aberto, permanece pendente porque o host de acesso ao navegador estava indisponível.
+A integração funcional com API, worker, MongoDB e Redis reais foi aprovada; veja a [validação integrada](docs/validacao_integrada_v0.4.0.md). O anexo local de **865 candles**, com última abertura **2026-08-22T00:00:00Z**, foi localizado e a aceitação HTTP na API foi aprovada. Sua cópia e procedência estão documentadas em [fixtures da API](../candlelab-api/tests/fixtures/README.md). A inspeção visual foi concluída com Playwright e Chrome locais nos builds demo/conectado, incluindo desktop, celular, teclado, abas de aquisição, seletores e canvas. Consulte o [relatório visual da 0.4.0](docs/validacao_visual_v0.4.0.md).
 
 ## Atribuição
 
 [TradingView Lightweight Charts™](https://www.tradingview.com/) é distribuído sob Apache 2.0. O aviso e a licença completos acompanham o build em `public/THIRD_PARTY_NOTICES.txt` e `public/LICENSE-lightweight-charts.txt`. O logo de atribuição do gráfico permanece habilitado.
-
-## Versão 0.2.0
-
-O [prompt desta versão](docs/prompt_261116_v0.2.0.md) foi criado antes das alterações e executado neste projeto. Consulte o [guia de estratégias e importação](docs/estrategias_v0.2.0.md) para as 18 novas opções, regras, padrões e hipóteses de execução. As quatro opções anteriores permanecem disponíveis. A entrada auxiliar é importada por processamento, com snapshot persistido e validação de cobertura temporal; não há dados externos fabricados automaticamente. Suporte adicional a candles de 1 hora.
-
-Veja os [resultados de validação 0.2.0](docs/validacao_v0.2.0.md).
 
 ## Versão 0.2.0
 
@@ -133,7 +134,7 @@ O [prompt desta atualização](docs/prompt_261119_v0.3.0.md) foi escrito após a
 Em **Estratégias → Combinações**, cadastre um nome e escolha:
 
 - **Combinação livre**: de 2 a 8 estratégias distintas compatíveis, com parâmetros próprios e regras independentes de compra e venda: **Todas** ou **Qualquer uma**.
-- **Configuração de combinação existente**: escolha uma das seis combinações publicadas e salve seus parâmetros. Quando exigidos, informe os dados auxiliares JSON correspondentes ao dataset que será usado.
+- **Configuração de combinação existente**: escolha uma combinação publicada no catálogo (oito versões de receitas na 0.4.0) e salve seus parâmetros. Quando exigidos, informe os dados auxiliares JSON correspondentes ao dataset que será usado.
 
 Os sinais da composição livre precisam ocorrer no mesmo candle, após o aquecimento de todos os componentes. Em conflito, venda tem prioridade. Stops dos componentes participam da regra de venda escolhida. Todos os componentes observam os fills de uma única carteira Spot, com execução na abertura seguinte. Combinações com Grid Trading ou Grid + ADX + ATR preservam ordens limitadas e o dimensionamento da grade. É permitida uma única grade em toda a composição, incluindo grupos internos; filtros controlam as compras e saídas a mercado não herdam limites de venda da grade. Stops e desativação da própria grade têm prioridade sobre a regra de venda e o aquecimento dos demais componentes. DCA e estratégias com dados externos ou carteiras especiais não participam da composição livre; a elegibilidade vem de `combinable` no catálogo da API.
 
@@ -182,3 +183,55 @@ O popup de exclusão consulta todas as páginas de sessões e desabilita a confi
 Antes de excluir uma sessão, o popup consulta todos os seus processamentos, incluindo as páginas seguintes, e mantém a confirmação desabilitada durante a consulta, em caso de falha ou quando há vínculos. Os IDs encontrados aparecem na advertência. A verificação é repetida antes de enviar DELETE.
 
 A API e o modo demo também rejeitam a exclusão com HTTP 409 `SESSION_IN_USE` enquanto houver qualquer processamento vinculado. Remova os processamentos por suas ações próprias antes de excluir a sessão; não há exclusão em cascata de processamentos e resultados a partir da sessão.
+
+## Versão 0.4.0 — estrutura reutilizável
+
+Refatoração e migração dos recursos atuais para separar cálculo, regras, execução e apresentação. Consulte a [arquitetura 0.4.0](docs/arquitetura_v0.4.0.md) e a [validação](docs/validacao_v0.4.0.md). Esta entrega prepara a expansão; não implementa integralmente as 23 estratégias e os 127 indicadores dos relatórios.
+
+## Correções versionadas e integração — 0.4.0
+
+Na entrega 0.4.0, o catálogo passou a incluir 39 itens: os 34 anteriores e cinco versões corrigidas `@2`, preservando `@1` para histórico. Ranking exige BTC no universo líquido; a recuperação Bollinger exige fechamento dentro das bandas. Configurações existentes não são migradas automaticamente.
+
+Consulte [correções e validação integrada](docs/validacao_integrada_v0.4.0.md).
+
+Registro histórico da entrega: [0.4.0 — validações e pendências](docs/estado_v0.4.0.md). O estado atual está no [fechamento da 0.4.0](docs/fechamento_pendencias_v0.4.0.md).
+
+### Painéis dos indicadores no PDF de backtests — 0.4.0
+
+A exportação dos backtests inclui agora as séries persistidas em painéis vetoriais, com busca completa de candles/indicadores e conferência do snapshot. Veja [comportamento, compatibilidade e validação](docs/pdf_backtests_v0.4.0.md).
+
+### Sazonalidade mensal UTC — 0.4.0
+
+A análise independente agora oferece `SEASONALITY_MONTH@1`: retornos de meses completos, média, desvio amostral e contagem por mês escolhido. Veja [fórmulas, disponibilidade, limites e validação](docs/sazonalidade_v0.4.0.md).
+
+### Perfil do dia UTC anterior — 0.4.0
+
+A análise independente oferece `PRIOR_DAY_VOLUME_PROFILE@1`, aproximação de POC/área de valor por HLC3 de candles reais de 1m. Veja [fórmulas, requisitos, limites e validação](docs/perfil_diario_v0.4.0.md).
+
+### Tabela sazonal dos 12 meses — 0.4.0
+
+A análise independente oferece `SEASONALITY_CALENDAR@1`: tabela dos 12 meses com média, desvio amostral e contagem em uma seleção. Veja [contrato, compatibilidade, qualidade do histórico e validação](docs/calendario_sazonal_v0.4.0.md).
+
+### Razão de candles de alta/baixa — 0.4.0
+
+A análise independente oferece `ADVANCE_DECLINE_BARS@1`: razão e contagens em janela de candles, com dojis sem voto. Veja [fórmula, aquecimento, limites e validação](docs/razao_candles_v0.4.0.md).
+
+### Zigzag na confirmação dos pivôs — 0.4.0
+
+A análise independente oferece `ZIGZAG_CONFIRMED@1`: estado e eventos aceitos por desvio percentual, publicados na confirmação. Consulte [fórmula, disponibilidade e diferença do desenho retrospectivo](docs/zigzag_v0.4.0.md).
+
+### Média dos fechamentos visíveis — 0.4.0
+
+A web oferece a visualização retrospectiva da ficha 117 no controle **Média visível** do gráfico. O viewport não altera os cálculos, snapshots ou exportações do processamento. Veja [uso, precisão, arquitetura e validação](docs/media_visivel_v0.4.0.md).
+
+### Barras de Bollinger — 0.4.0
+
+A web oferece o modo **Barras de Bollinger**, com corpo e pavios da mesma largura nos mesmos OHLC. Consulte [uso, renderização, compatibilidade e validação](docs/barras_bollinger_v0.4.0.md).
+
+### Caixas diárias UTC — 0.4.0
+
+O gráfico oferece caixas retrospectivas H–L por dia UTC, com identificação de cobertura parcial e resumo OHLC. Consulte [uso, limites e validação](docs/caixas_diarias_v0.4.0.md).
+
+### Correlação de retornos entre ativos — 0.4.0
+
+`RETURN_CORRELATION@1` calcula Pearson sobre retornos sincronizados, com snapshot explícito de comparação importável na análise independente. Consulte [formato, disponibilidade, limites e validação](docs/correlacao_retornos_v0.4.0.md).

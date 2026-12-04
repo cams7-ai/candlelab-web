@@ -394,3 +394,91 @@ it("prioriza a definição efetiva mesmo quando o snapshot conserva parâmetros 
     "1 · Multiplicador do stop móvel por ATR",
   );
 });
+
+it("exporta parâmetros de análise sem apresentar resultados financeiros", () => {
+  const doc = buildRunPdf({
+    session,
+    dataset,
+    candles,
+    indicators: candles.map((c, index) => ({
+      open_time_ms: c.open_time_ms,
+      values: { media__value: index ? c.close : null },
+    })),
+    events: [],
+    equity: [],
+    strategyName: "Análise de indicadores",
+    run: {
+      ...runs[0],
+      kind: "analysis",
+      strategy_id: "INDICATOR_ANALYSIS@1",
+      summary: null,
+      dataset_snapshot: { id: dataset.id, content_hash: dataset.content_hash },
+      series_metadata: {
+        media__value: {
+          label: "Média",
+          unit: "price",
+          pane: "price",
+          style: "line",
+        },
+      },
+      parameters: {
+        indicators_json: JSON.stringify({
+          indicators: [
+            { key: "media", indicator_id: "SMA@1", parameters: { period: 2 } },
+          ],
+        }),
+      },
+    },
+  });
+  const text = doc.internal.pages.flat().join("\n");
+  expect(text).toContain("SMA@1");
+  expect(text).toContain("period: 2");
+  expect(text).not.toContain("Resumo financeiro");
+  expect(text).not.toContain("Caixa inicial do processamento");
+  expect(text).not.toContain("Análise independente sem ordens ou rentabilidade");
+  expect(text).not.toContain("Este PDF inclui os painéis dos indicadores");
+  expect(text).not.toContain("CSV/JSON preservam as séries numéricas");
+});
+
+it("apresenta os destaques na abertura e mantém todas as métricas completas na página financeira", () => {
+  const doc = buildRunPdf({
+    session,
+    dataset,
+    run: runs[0],
+    strategyName: "SMA",
+    candles,
+    events: [],
+    equity: [],
+  });
+  const pages = doc.internal.pages as unknown as string[][];
+  expect(pages[1].join("\n")).toContain("Destaques arredondados");
+  expect(pages[1].join("\n")).toContain("Patrimônio final");
+  const financial = pages[2].join("\n");
+  expect(financial).toContain("Resumo financeiro");
+  expect(financial).toContain("P&L não realizado");
+  expect(financial).toContain("Patrimônio inicial");
+  expect(financial).toContain("Parâmetros efetivos");
+});
+
+it("mantém o gráfico patrimonial legível quando a série contém um único ponto", () => {
+  const data = makeSeries(runs[0], candles);
+  const doc = buildRunPdf({
+    session,
+    dataset,
+    run: runs[0],
+    strategyName: "SMA",
+    candles,
+    events: [],
+    equity: data.equity.slice(0, 1),
+  });
+  const pages = (doc.internal.pages as unknown as string[][])
+    .slice(1)
+    .map((page) => page.join("\n"));
+  const chart = pages.find((page) =>
+    page.includes("Valores da série patrimonial"),
+  )!;
+  expect(chart).toContain("Mínimo:");
+  expect(chart).not.toContain("NaN");
+  expect(chart).not.toContain("Infinity");
+  expect(chart).not.toContain("Candles e operações executadas");
+});

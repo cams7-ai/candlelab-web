@@ -1,0 +1,114 @@
+{
+  "version": "0.4.0",
+  "browser": "158.0.8127.88",
+  "results": [
+    {
+      "id": "TV_CHANNEL_BREAKOUT@1",
+      "runId": "7f998d1ab0a143429a748f8e9151b3eb",
+      "points": 865,
+      "metadata": {
+        "channel_upper": {
+          "label": "channel_upper",
+          "unit": "price",
+          "pane": "price",
+          "style": "line",
+          "bounds": null,
+          "threshold_parameters": []
+        },
+        "channel_lower": {
+          "label": "channel_lower",
+          "unit": "price",
+          "pane": "price",
+          "style": "line",
+          "bounds": null,
+          "threshold_parameters": []
+        }
+      },
+      "stop_fill": {
+        "id": "event-2",
+        "seq": 2,
+        "kind": "fill",
+        "side": "BUY",
+        "open_time_ms": 1787169600000,
+        "occurred_at_ms": 1787169899999,
+        "asset": null,
+        "signal_id": "event-1",
+        "price": "68483.53",
+        "quantity": "0.014587",
+        "fee": "0.99896925211",
+        "gross": "998.96925211",
+        "reason": null,
+        "order_type": "STOP_NEXT_BAR@1",
+        "trigger_price": "68483.53",
+        "opposing_trigger_price": "68207.78",
+        "valid_open_time_ms": 1787169600000,
+        "time_resolution": "INTRABAR_UNKNOWN"
+      },
+      "execution_policy": "NEXT_BAR_STOP_ALL_IN_KEEP_OPEN@1",
+      "buy_fills": 33,
+      "sell_fills": 32,
+      "viewports": [
+        1440,
+        390
+      ]
+    },
+    {
+      "id": "TV_BOLLINGER_STOP@1",
+      "runId": "a3f79004347c48e5aebe569d08b53569",
+      "points": 865,
+      "metadata": {
+        "sma": {
+          "label": "sma",
+          "unit": "price",
+          "pane": "price",
+          "style": "line",
+          "bounds": null,
+          "threshold_parameters": []
+        },
+        "bollinger_lower": {
+          "label": "bollinger_lower",
+          "unit": "price",
+          "pane": "price",
+          "style": "line",
+          "bounds": null,
+          "threshold_parameters": []
+        },
+        "bollinger_upper": {
+          "label": "bollinger_upper",
+          "unit": "price",
+          "pane": "price",
+          "style": "line",
+          "bounds": null,
+          "threshold_parameters": []
+        }
+      },
+      "stop_fill": {
+        "id": "event-2",
+        "seq": 2,
+        "kind": "fill",
+        "side": "BUY",
+        "open_time_ms": 1787196000000,
+        "occurred_at_ms": 1787196000000,
+        "asset": null,
+        "signal_id": "event-1",
+        "price": "69118",
+        "quantity": "0.014453",
+        "fee": "0.998962454",
+        "gross": "998.962454",
+        "reason": null,
+        "order_type": "STOP_NEXT_BAR@1",
+        "trigger_price": "68961.508886989538912014476078620026507067968095694",
+        "valid_open_time_ms": 1787196000000,
+        "time_resolution": "OPEN"
+      },
+      "execution_policy": "NEXT_BAR_STOP_ALL_IN_KEEP_OPEN@1",
+      "buy_fills": 4,
+      "sell_fills": 4,
+      "viewports": [
+        1440,
+        390
+      ]
+    }
+  ],
+  "errors": []
+}

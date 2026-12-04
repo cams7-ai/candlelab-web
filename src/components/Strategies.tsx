@@ -1,4 +1,6 @@
 import { Icon } from "./Icon";
+import { RowDragHandle, SortableHeader, useTableSort } from "./SortableHeader";
+import { Pagination, PaginationSummary, usePagination } from "./Pagination";
 import { useEffect, useState } from "react";
 import {
   combinationPath,
@@ -98,6 +100,27 @@ export function Strategies({
       ),
   );
   const showActions = visible.some((entry) => !!entry.combination);
+  const usage = (entry: (typeof entries)[number]) =>
+    entry.combination
+      ? "Configuração salva"
+      : entry.combinable
+        ? "Composição livre"
+        : "Política própria";
+  const sorting = useTableSort(
+    visible,
+    {
+      name: (entry) => entry.name,
+      role: (entry) => entry.role,
+      usage,
+    },
+    undefined,
+    undefined,
+    { storageKey: "strategies", getId: (entry) => entry.key },
+  );
+  const pagination = usePagination(
+    sorting.items,
+    JSON.stringify([search, kind, sorting.resetKey]),
+  );
   return (
     <>
       {!embedded && (
@@ -159,9 +182,12 @@ export function Strategies({
               </select>
             </label>
           </div>
-          <p className="muted" role="status">
-            {visible.length} de {entries.length} estratégias
-          </p>
+          <PaginationSummary
+            pagination={pagination}
+            label="Catálogo"
+            noun="estratégias"
+            total={entries.length}
+          />
           {!visible.length ? (
             <Empty>
               {entries.length
@@ -169,23 +195,37 @@ export function Strategies({
                 : "Nenhuma estratégia disponível."}
             </Empty>
           ) : (
-            <div className="table-wrap">
-              <table className="strategy-catalog-table">
+            <div className="table-wrap responsive-list-wrap">
+              <table className="strategy-catalog-table stable-list-table">
+                <colgroup>
+                  {(showActions ? [44, 22, 22, 12] : [50, 25, 25]).map(
+                    (width, index) => (
+                      <col key={index} style={{ width: `${width}%` }} />
+                    ),
+                  )}
+                </colgroup>
                 <caption className="sr-only">
                   Lista de estratégias e combinações cadastradas
                 </caption>
                 <thead>
                   <tr>
-                    <th scope="col">Estratégia</th>
-                    <th scope="col">Função</th>
-                    <th scope="col">Uso</th>
+                    <SortableHeader {...sorting.header("name")}>
+                      Estratégia
+                    </SortableHeader>
+                    <SortableHeader {...sorting.header("role")}>
+                      Função
+                    </SortableHeader>
+                    <SortableHeader {...sorting.header("usage")}>
+                      Uso
+                    </SortableHeader>
                     {showActions && <th scope="col">Ações</th>}
                   </tr>
                 </thead>
                 <tbody>
-                  {visible.map((entry) => (
-                    <tr key={entry.key}>
-                      <td>
+                  {pagination.visible.map((entry) => (
+                    <tr key={entry.key} {...sorting.rowProps(entry.key)}>
+                      <td data-label="Estratégia">
+                        <RowDragHandle {...sorting.handleProps(entry.key)} />
                         <a
                           className="strategy-catalog-name"
                           href={`#${withStrategyReturn(entry.path, returnTo)}`}
@@ -196,18 +236,12 @@ export function Strategies({
                           {entry.id}
                         </small>
                       </td>
-                      <td>
+                      <td data-label="Função">
                         <span className="strategy-badge">{entry.role}</span>
                       </td>
-                      <td>
-                        {entry.combination
-                          ? "Configuração salva"
-                          : entry.combinable
-                            ? "Composição livre"
-                            : "Política própria"}
-                      </td>
+                      <td data-label="Uso">{usage(entry)}</td>
                       {showActions && (
-                        <td>
+                        <td data-label="Ações">
                           <div className="actions table-row-actions">
                             {entry.combination && (
                               <button
@@ -232,6 +266,7 @@ export function Strategies({
               </table>
             </div>
           )}
+          <Pagination pagination={pagination} label="Catálogo" />
         </section>
       )}
       {deletion.dialog}

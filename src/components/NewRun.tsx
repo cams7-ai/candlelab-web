@@ -1,3 +1,13 @@
+import { ExistingRunDialog } from "./ExistingRunDialog";
+import { configurationKey, matchesRunConfiguration } from "../runConfiguration";
+import type { RunRequest } from "../api";
+import { ExecutionSettings } from "./ExecutionSettings";
+import type { ExecutionProfile } from "../execution";
+import {
+  IndicatorSelection,
+  type IndicatorDefinition,
+} from "./IndicatorSelection";
+import type { IndicatorSelection as AnalysisSelection } from "../analysis";
 import { ParameterSelect } from "./ParameterSelect";
 import { Icon } from "./Icon";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -7,6 +17,7 @@ import { useQuery } from "../hooks";
 import type {
   CombinationDefinition,
   Dataset,
+  Run,
   Session,
   Strategy,
 } from "../types";
@@ -53,7 +64,7 @@ export function NewRun({
   );
   const returnTo = `/sessions/${encodeURIComponent(id)}/runs/new`;
   const combinations = useQuery((signal) => api.combinations(signal), []);
-  const [mode, setMode] = useState<"strategy" | "combination">(
+  const [mode, setMode] = useState<"strategy" | "combination" | "analysis">(
     combinationId ? "combination" : "strategy",
   );
   const [selectedCombination, setSelectedCombination] = useState(
@@ -70,15 +81,31 @@ export function NewRun({
   const combination = runnable.find((item) => item.id === selectedCombination);
   const [combinationDraft, setCombinationDraft] =
     useState<CombinationDefinition>();
+  const [datasetSources, setDatasetSources] = useState<
+    Record<string, Record<string, string>>
+  >({});
+  const [analysisIndicators, setAnalysisIndicators] = useState<
+    AnalysisSelection[]
+  >([]);
   const [strategyId, setStrategyId] = useState("");
   const [pickerOpen, setPickerOpen] = useState(false);
   const [savedPickerOpen, setSavedPickerOpen] = useState(false);
   const [values, setValues] = useState<Record<string, string>>({});
   const [auxiliaryFilename, setAuxiliaryFilename] = useState<string>();
+  const [execution, setExecution] = useState<ExecutionProfile>();
+  const [quarterly, setQuarterly] = useState(false);
+  const quarterRequest = useRef({ signature: "", key: crypto.randomUUID() });
   const [importing, setImporting] = useState(false);
   const [error, setError] = useState<unknown>();
   const [busy, setBusy] = useState(false);
   const active = useRef<AbortController>();
+  const submitting = useRef(false);
+  const runRequest = useRef({ signature: "", key: crypto.randomUUID() });
+  const [existing, setExisting] = useState<{
+    run: Run;
+    body: RunRequest;
+    key: string;
+  }>();
   const importRevision = useRef(0);
   useEffect(() => () => active.current?.abort(), []);
   const strategy =
@@ -100,13 +127,81 @@ export function NewRun({
   }
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (busy || importing || (mode === "strategy" ? !strategy : !combination))
+    if (
+      submitting.current ||
+      existing ||
+      busy ||
+      importing ||
+      (mode === "analysis"
+        ? !analysisIndicators.length ||
+          analysisIndicators.some((item) => item.outputs?.length === 0)
+        : mode === "strategy"
+          ? !strategy
+          : !combination)
+    )
       return;
+    submitting.current = true;
     const controller = new AbortController();
     active.current = controller;
     setBusy(true);
     setError(undefined);
     try {
+      if (mode === "analysis") {
+        const catalog = await request<{ items: IndicatorDefinition[] }>(
+          "/indicators",
+          { signal: controller.signal },
+        );
+        const normalized = analysisIndicators.map((item) => {
+          const definition = catalog.items.find(
+            (i) => i.id === item.indicator_id,
+          );
+          if (!definition)
+            throw new Error("Indicador indisponível. Selecione novamente.");
+          if (
+            definition.required_interval &&
+            definition.required_interval !== query.data?.dataset.interval
+          )
+            throw new Error(
+              `Este indicador exige candles de ${definition.required_interval}. Crie uma sessão com esse intervalo.`,
+            );
+          return {
+            ...item,
+            parameters: Object.fromEntries(
+              Object.entries(definition.parameters_schema.properties).map(
+                ([key, schema]) => [
+                  key,
+                  datasetSources[item.key] &&
+                  (key === "comparison_json" || key === "snapshot_json")
+                    ? "[]"
+                    : parameterValue(
+                        String(
+                          item.parameters[key] ??
+                            definition.defaults[key] ??
+                            "",
+                        ),
+                        schema,
+                      ),
+                ],
+              ),
+            ),
+          };
+        });
+        const run = await api.createAnalysis(
+          id,
+          normalized,
+          controller.signal,
+          Object.fromEntries(
+            Object.entries(datasetSources).filter(([key]) =>
+              normalized.some((item) => item.key === key),
+            ),
+          ),
+        );
+        if (!controller.signal.aborted)
+          navigate(
+            `/sessions/${encodeURIComponent(id)}?run=${encodeURIComponent(run.id)}`,
+          );
+        return;
+      }
       const parameters =
         mode === "combination"
           ? {}
@@ -154,9 +249,8 @@ export function NewRun({
                 };
         }
       }
-      const run = await api.createRun(
-        id,
-        mode === "combination"
+      const body = {
+        ...(mode === "combination"
           ? savedRun
           : {
               strategy_id: strategy!.id,
@@ -164,8 +258,55 @@ export function NewRun({
               ...(auxiliaryFilename
                 ? { auxiliary_filename: auxiliaryFilename }
                 : {}),
-            },
+            }),
+        ...(execution ? { execution } : {}),
+      };
+      if (quarterly) {
+        const signature = JSON.stringify({ id, body });
+        if (quarterRequest.current.signature !== signature)
+          quarterRequest.current = { signature, key: crypto.randomUUID() };
+        const result = await api.createQuarterly(
+          id,
+          body,
+          quarterRequest.current.key,
+          controller.signal,
+        );
+        if (!controller.signal.aborted) {
+          const first = result.items[0];
+          navigate(
+            first
+              ? `/sessions/${encodeURIComponent(first.session_id)}?run=${encodeURIComponent(first.run.id)}`
+              : "/sessions",
+          );
+        }
+        return;
+      }
+      const signature = configurationKey({ id, body });
+      if (runRequest.current.signature !== signature)
+        runRequest.current = { signature, key: crypto.randomUUID() };
+      const previous = await api.sessionRuns(id, controller.signal);
+      if (controller.signal.aborted) return;
+      const matches = previous.filter((run) =>
+        matchesRunConfiguration(
+          run,
+          body,
+          query.data!.session,
+          query.data!.dataset,
+          query.data!.catalog,
+          combinations.data ?? [],
+        ),
+      );
+      const match =
+        matches.find((run) => run.status === "completed") ?? matches[0];
+      if (match) {
+        setExisting({ run: match, body, key: crypto.randomUUID() });
+        return;
+      }
+      const run = await api.createRun(
+        id,
+        body,
         controller.signal,
+        runRequest.current.key,
       );
       if (!controller.signal.aborted)
         navigate(
@@ -174,17 +315,59 @@ export function NewRun({
     } catch (err) {
       if (!controller.signal.aborted) setError(err);
     } finally {
+      submitting.current = false;
+      if (!controller.signal.aborted) setBusy(false);
+    }
+  }
+  async function repeatRun() {
+    if (!existing || submitting.current) return;
+    submitting.current = true;
+    const controller = new AbortController();
+    active.current = controller;
+    setBusy(true);
+    setError(undefined);
+    try {
+      const run = await api.createRun(
+        id,
+        existing.body,
+        controller.signal,
+        existing.key,
+      );
+      if (!controller.signal.aborted)
+        navigate(
+          `/sessions/${encodeURIComponent(id)}?run=${encodeURIComponent(run.id)}`,
+        );
+    } catch (err) {
+      if (!controller.signal.aborted) setError(err);
+    } finally {
+      submitting.current = false;
       if (!controller.signal.aborted) setBusy(false);
     }
   }
   return (
     <>
+      {existing && (
+        <ExistingRunDialog
+          busy={busy}
+          error={error}
+          onClose={() => {
+            setExisting(undefined);
+            setError(undefined);
+          }}
+          onOpen={() =>
+            navigate(
+              `/sessions/${encodeURIComponent(id)}?run=${encodeURIComponent(existing.run.id)}`,
+            )
+          }
+          onRepeat={() => void repeatRun()}
+        />
+      )}
       <header>
         <div>
           <h1>Novo processamento</h1>
           <p className="muted">
-            Escolha uma estratégia ou um cadastro salvo e inicie um novo
-            backtest.
+            Execute uma estratégia, um cadastro salvo ou uma análise
+            independente de indicadores.
           </p>
         </div>
       </header>
@@ -199,32 +382,38 @@ export function NewRun({
               <h2>Dados do processamento</h2>
               <fieldset className="processing-mode" disabled={busy}>
                 <legend>Usar no processamento</legend>
-                {(["strategy", "combination"] as const).map((value) => (
-                  <label key={value}>
-                    <input
-                      type="radio"
-                      name="processing-mode"
-                      value={value}
-                      checked={mode === value}
-                      onChange={() => {
-                        change(strategy?.id ?? "");
-                        setMode(value);
-                      }}
-                    />
-                    <span>
-                      <strong>
-                        {value === "strategy"
-                          ? "Estratégia do catálogo"
-                          : "Configuração ou combinação salva"}
-                      </strong>
-                      <small className="muted">
-                        {value === "strategy"
-                          ? "Defina os parâmetros para esta execução."
-                          : "Use ou ajuste os parâmetros de um cadastro existente."}
-                      </small>
-                    </span>
-                  </label>
-                ))}
+                {(["strategy", "combination", "analysis"] as const).map(
+                  (value) => (
+                    <label key={value}>
+                      <input
+                        type="radio"
+                        name="processing-mode"
+                        value={value}
+                        checked={mode === value}
+                        onChange={() => {
+                          change(strategy?.id ?? "");
+                          setMode(value);
+                        }}
+                      />
+                      <span>
+                        <strong>
+                          {value === "analysis"
+                            ? "Análise de indicadores"
+                            : value === "strategy"
+                              ? "Estratégia do catálogo"
+                              : "Configuração ou combinação salva"}
+                        </strong>
+                        <small className="muted">
+                          {value === "analysis"
+                            ? "Visualize indicadores sem executar compras ou vendas."
+                            : value === "strategy"
+                              ? "Defina os parâmetros para esta execução."
+                              : "Use ou ajuste os parâmetros de um cadastro existente."}
+                        </small>
+                      </span>
+                    </label>
+                  ),
+                )}
               </fieldset>
               <p>
                 <a href={`#${strategyWorkspacePath({ returnTo })}`}>
@@ -239,7 +428,18 @@ export function NewRun({
                   Cadastrar ou gerenciar combinações
                 </a>
               </p>
-              {mode === "combination" ? (
+              {mode === "analysis" ? (
+                <IndicatorSelection
+                  interval={query.data?.dataset.interval}
+                  dataset={query.data?.dataset}
+                  value={analysisIndicators}
+                  onChange={setAnalysisIndicators}
+                  datasetSources={datasetSources}
+                  onDatasetSources={setDatasetSources}
+                  onImportingChange={setImporting}
+                  disabled={busy}
+                />
+              ) : mode === "combination" ? (
                 <>
                   {combinations.loading ? (
                     <Loading />
@@ -586,6 +786,16 @@ export function NewRun({
                 </>
               )}
               {error != null && <ErrorNotice error={error} />}
+              {mode !== "analysis" && (
+                <ExecutionSettings
+                  value={execution}
+                  onChange={setExecution}
+                  quarterly={quarterly}
+                  onQuarterly={setQuarterly}
+                  disabled={busy}
+                  symbol={query.data.dataset.symbol}
+                />
+              )}
               <footer className="actions">
                 <button
                   type="button"
@@ -601,7 +811,14 @@ export function NewRun({
                   disabled={
                     busy ||
                     importing ||
-                    (mode === "strategy" ? !strategy : !combination)
+                    (mode === "analysis"
+                      ? !analysisIndicators.length ||
+                        analysisIndicators.some(
+                          (item) => item.outputs?.length === 0,
+                        )
+                      : mode === "strategy"
+                        ? !strategy
+                        : !combination)
                   }
                 >
                   <Icon name={busy ? "loading" : "run"} spin={busy} />

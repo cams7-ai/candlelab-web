@@ -1,0 +1,42 @@
+{
+  "version": "0.4.0",
+  "browser": "158.0.8127.88",
+  "runId": "a6927cb3f50a4edb8709cf06063a6f32",
+  "kind": "analysis",
+  "policy": {
+    "engine_version": "CANDLELAB_ANALYSIS@1",
+    "execution_policy": "NO_ORDERS@1",
+    "analysis_contract": "INDICATOR_ANALYSIS@1",
+    "numeric_policy": "DECIMAL50_HALF_EVEN_MONEY120_V1",
+    "quantity_step": "0.000001",
+    "instrument_version": "SIMULATED_STEP_V1",
+    "strategy_data_policy": "OHLCV_CLOSE@1",
+    "slippage": "0"
+  },
+  "parameters": {
+    "indicators_json": "{\"indicators\":[{\"key\":\"indicador_1\",\"indicator_id\":\"SMA@1\",\"parameters\":{\"period\":2}},{\"key\":\"indicador_2\",\"indicator_id\":\"KAMA@1\",\"parameters\":{\"period\":10,\"fast\":2,\"slow\":30}},{\"key\":\"indicador_3\",\"indicator_id\":\"FISHER@1\",\"parameters\":{\"period\":10},\"outputs\":[\"value\"]},{\"key\":\"indicador_4\",\"indicator_id\":\"CONNORS_RSI@1\",\"parameters\":{\"price_period\":3,\"streak_period\":2,\"rank_period\":100}},{\"key\":\"indicador_5\",\"indicator_id\":\"ULCER_INDEX@1\",\"parameters\":{\"period\":14}},{\"key\":\"indicador_6\",\"indicator_id\":\"VORTEX@1\",\"parameters\":{\"period\":14}}]}"
+  },
+  "points": 865,
+  "selected_columns": [
+    "indicador_1__value",
+    "indicador_2__value",
+    "indicador_3__value",
+    "indicador_4__value",
+    "indicador_5__value",
+    "indicador_6__plus",
+    "indicador_6__minus"
+  ],
+  "export_pages": 10,
+  "exports": [
+    "CSV",
+    "JSON"
+  ],
+  "events": 0,
+  "equity": 0,
+  "summary": null,
+  "viewports": [
+    1440,
+    390
+  ],
+  "errors": []
+}

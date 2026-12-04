@@ -1,3 +1,5 @@
+import type { ExecutionProfile } from "./execution";
+import type { IndicatorSelection } from "./analysis";
 import { findConfigurationUsage } from "./configurationUsage";
 import type {
   ApiErrorBody,
@@ -9,6 +11,12 @@ import type {
   CombinationDefinition,
   StrategyCombination,
 } from "./types";
+export type RunRequest =
+  | (Pick<Run, "strategy_id" | "parameters" | "auxiliary_filename"> & {
+      execution?: ExecutionProfile;
+    })
+  | { combination_id: string; execution?: ExecutionProfile };
+
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -182,17 +190,52 @@ export const api = {
       body: JSON.stringify(body),
       signal,
     }),
+  createAnalysis: (
+    id: string,
+    indicators: IndicatorSelection[],
+    signal?: AbortSignal,
+    datasetSources?: Record<string, Record<string, string>>,
+  ) =>
+    request<Run>(`/sessions/${encodeURIComponent(id)}/analyses`, {
+      method: "POST",
+      body: JSON.stringify({
+        indicators,
+        ...(datasetSources && Object.keys(datasetSources).length
+          ? { dataset_sources: datasetSources }
+          : {}),
+      }),
+      headers: { "Idempotency-Key": crypto.randomUUID() },
+      signal,
+    }),
+  createQuarterly: (
+    id: string,
+    body: Record<string, unknown>,
+    key: string,
+    signal?: AbortSignal,
+  ) =>
+    request<{
+      items: {
+        quarter: string;
+        partial: boolean;
+        session_id: string;
+        run: Run;
+      }[];
+    }>(`/sessions/${encodeURIComponent(id)}/quarterly-runs`, {
+      method: "POST",
+      body: JSON.stringify(body),
+      headers: { "Idempotency-Key": key },
+      signal,
+    }),
   createRun: (
     id: string,
-    body:
-      | Pick<Run, "strategy_id" | "parameters" | "auxiliary_filename">
-      | { combination_id: string },
+    body: RunRequest,
     signal?: AbortSignal,
+    key: string = crypto.randomUUID(),
   ) =>
     request<Run>(`/sessions/${encodeURIComponent(id)}/runs`, {
       method: "POST",
       body: JSON.stringify(body),
-      headers: { "Idempotency-Key": crypto.randomUUID() },
+      headers: { "Idempotency-Key": key },
       signal,
     }),
 };

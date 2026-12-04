@@ -1,0 +1,41 @@
+{
+  "version": "0.4.0",
+  "reference": 33,
+  "browser": "158.0.8127.88",
+  "runId": "37719bb8832f44478afb6b1deb7443b8",
+  "points": 1230,
+  "annex_comparisons": 1200,
+  "warmup_null": 30,
+  "final_value": "0.95589078666941280252299679073042138774665580943801",
+  "annex_final": 0.9558907866694142,
+  "metadata": {
+    "indicador_1__value": {
+      "label": "indicador_1 · Valor",
+      "unit": "price",
+      "pane": "price",
+      "style": "line",
+      "bounds": null,
+      "threshold_parameters": []
+    },
+    "indicador_2__value": {
+      "label": "indicador_2 · Pearson dos retornos",
+      "unit": "correlation",
+      "pane": "indicador_2",
+      "style": "line",
+      "bounds": [
+        -1,
+        1
+      ],
+      "threshold_parameters": []
+    }
+  },
+  "control_sma_unchanged": true,
+  "snapshot_unchanged": true,
+  "snapshot_in_json_export": true,
+  "export_pages": 14,
+  "viewports": [
+    1440,
+    390
+  ],
+  "errors": []
+}

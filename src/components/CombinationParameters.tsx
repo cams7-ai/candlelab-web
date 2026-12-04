@@ -123,7 +123,8 @@ export function CombinationParameters({
       </p>
       {fields.some((field) =>
         field.targets.some(
-          (target) => target.strategy.id === "RANKING_CONFIRMATION@1",
+          (target) =>
+            target.strategy.id.split("@")[0] === "RANKING_CONFIRMATION",
         ),
       ) && (
         <p className="muted">

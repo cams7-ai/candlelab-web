@@ -1,0 +1,100 @@
+{
+  "version": "0.4.0",
+  "browser": "158.0.8127.88",
+  "runId": "45ed70fec0f7401f873d1aee16322ba9",
+  "points": 1560,
+  "selected": [
+    {
+      "key": "indicador_1",
+      "indicator_id": "PRIOR_DAY_VOLUME_PROFILE@1",
+      "parameters": {
+        "bins": 24,
+        "value_area_fraction": "0.7"
+      }
+    },
+    {
+      "key": "indicador_2",
+      "indicator_id": "SMA@1",
+      "parameters": {
+        "period": 2
+      }
+    }
+  ],
+  "metadata": {
+    "indicador_1__poc": {
+      "label": "indicador_1 · POC aproximado",
+      "unit": "price",
+      "pane": "price",
+      "style": "line",
+      "bounds": null,
+      "threshold_parameters": []
+    },
+    "indicador_1__val": {
+      "label": "indicador_1 · Área de valor inferior",
+      "unit": "price",
+      "pane": "price",
+      "style": "line",
+      "bounds": null,
+      "threshold_parameters": []
+    },
+    "indicador_1__vah": {
+      "label": "indicador_1 · Área de valor superior",
+      "unit": "price",
+      "pane": "price",
+      "style": "line",
+      "bounds": null,
+      "threshold_parameters": []
+    },
+    "indicador_1__previous_high": {
+      "label": "indicador_1 · Máxima do dia anterior",
+      "unit": "price",
+      "pane": "price",
+      "style": "line",
+      "bounds": null,
+      "threshold_parameters": []
+    },
+    "indicador_1__previous_low": {
+      "label": "indicador_1 · Mínima do dia anterior",
+      "unit": "price",
+      "pane": "price",
+      "style": "line",
+      "bounds": null,
+      "threshold_parameters": []
+    },
+    "indicador_1__profile_day_time_ms": {
+      "label": "indicador_1 · Origem do perfil diário (UTC ms)",
+      "unit": "timestamp_ms",
+      "pane": "indicador_1_origin",
+      "style": "line",
+      "bounds": null,
+      "threshold_parameters": []
+    },
+    "indicador_2__value": {
+      "label": "indicador_2 · Valor",
+      "unit": "price",
+      "pane": "price",
+      "style": "line",
+      "bounds": null,
+      "threshold_parameters": []
+    }
+  },
+  "finalValues": {
+    "indicador_1__poc": "61352.423333333333333333333333333333333333333333333",
+    "indicador_1__val": "60386",
+    "indicador_1__vah": "63021.7",
+    "indicador_1__previous_high": "64603.12",
+    "indicador_1__previous_low": "60386",
+    "indicador_1__profile_day_time_ms": "1795392000000",
+    "indicador_2__value": "61080.72"
+  },
+  "exports": [
+    "CSV",
+    "JSON"
+  ],
+  "export_pages": 8,
+  "viewports": [
+    1440,
+    390
+  ],
+  "errors": []
+}

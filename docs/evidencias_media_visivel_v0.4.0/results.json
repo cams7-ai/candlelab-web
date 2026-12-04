@@ -1,0 +1,99 @@
+{
+  "version": "0.4.0",
+  "browser": "158.0.8127.88",
+  "runId": "e8eeddb97b0c4ab09168c0ea7ac8e050",
+  "points": 1200,
+  "selected": [
+    {
+      "key": "indicador_1",
+      "indicator_id": "SMA@1",
+      "parameters": {
+        "period": 2
+      }
+    }
+  ],
+  "metadata": {
+    "indicador_1__value": {
+      "label": "indicador_1 · Valor",
+      "unit": "price",
+      "pane": "price",
+      "style": "line",
+      "bounds": null,
+      "threshold_parameters": []
+    }
+  },
+  "finalValues": {
+    "indicador_1__value": "60080.805"
+  },
+  "summaries": [
+    {
+      "label": "initial",
+      "count": "1200",
+      "first": "1791216000000",
+      "last": "1795532400000",
+      "mean": "76139.3346",
+      "expected": 76139.33460000016
+    },
+    {
+      "label": "annex-240",
+      "count": "240",
+      "first": "1794672000000",
+      "last": "1795532400000",
+      "mean": "62469.487416666667",
+      "expected": 62469.487416666605
+    },
+    {
+      "label": "zoom",
+      "count": "192",
+      "first": "1794758400000",
+      "last": "1795446000000",
+      "mean": "62395.8359375",
+      "expected": 62395.83593749992
+    },
+    {
+      "label": "pan",
+      "count": "239",
+      "first": "1794495600000",
+      "last": "1795352400000",
+      "mean": "64084.638577405858",
+      "expected": 64084.638577405865
+    },
+    {
+      "label": "all",
+      "count": "1200",
+      "first": "1791216000000",
+      "last": "1795532400000",
+      "mean": "76139.3346",
+      "expected": 76139.33460000016
+    },
+    {
+      "label": "viewport-1440",
+      "count": "240",
+      "first": "1794672000000",
+      "last": "1795532400000",
+      "mean": "62469.487416666667",
+      "expected": 62469.487416666605
+    },
+    {
+      "label": "viewport-390",
+      "count": "240",
+      "first": "1794672000000",
+      "last": "1795532400000",
+      "mean": "62469.487416666667",
+      "expected": 62469.487416666605
+    }
+  ],
+  "annex_mean": 62469.48741666667,
+  "processing_snapshot_unchanged": true,
+  "visible_mean_exported": false,
+  "exports": [
+    "CSV",
+    "JSON"
+  ],
+  "export_pages": 12,
+  "viewports": [
+    1440,
+    390
+  ],
+  "errors": []
+}

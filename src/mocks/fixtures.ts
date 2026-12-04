@@ -1,3 +1,5 @@
+import { reportCatalog } from "./reportCatalog";
+import { ruleUpdates, historicalLimitations } from "./ruleUpdates";
 import { componentCatalog, recipeComponents } from "./componentCatalog";
 import { tutorialCatalog } from "./tutorialCatalog";
 import type {
@@ -113,10 +115,13 @@ const strategyCatalog: Strategy[] = [
   },
   ...tutorialCatalog,
   ...componentCatalog,
+  ...ruleUpdates,
+  ...reportCatalog,
 ];
 export const strategies: Strategy[] = strategyCatalog.map((strategy) => ({
   ...strategy,
-  components: recipeComponents[strategy.id] ?? [],
+  components: recipeComponents[strategy.id] ?? strategy.components ?? [],
+  limitations: historicalLimitations[strategy.id] ?? strategy.limitations,
 }));
 export const summary: Summary = {
   initial_cash: "1000.00",

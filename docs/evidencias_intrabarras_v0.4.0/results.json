@@ -1,0 +1,47 @@
+{
+  "version": "0.4.0",
+  "browser": "158.0.8127.88",
+  "runId": "07f01f7f2ae041eb8141bebc175d77eb",
+  "kind": "analysis",
+  "policy": {
+    "engine_version": "CANDLELAB_ANALYSIS@1",
+    "execution_policy": "NO_ORDERS@1",
+    "analysis_contract": "INDICATOR_ANALYSIS@1",
+    "numeric_policy": "DECIMAL50_HALF_EVEN_MONEY120_V1",
+    "quantity_step": "0.000001",
+    "instrument_version": "SIMULATED_STEP_V1",
+    "strategy_data_policy": "OHLCV_CLOSE@1",
+    "slippage": "0"
+  },
+  "parameters": {
+    "indicators_json": "{\"indicators\":[{\"key\":\"indicador_1\",\"indicator_id\":\"SMA@1\",\"parameters\":{\"period\":2}},{\"key\":\"indicador_2\",\"indicator_id\":\"UP_DOWN_INTRABAR@1\",\"parameters\":{\"aggregate_minutes\":60},\"outputs\":[\"up\",\"down\"]},{\"key\":\"indicador_3\",\"indicator_id\":\"VOLUME_DELTA_INTRABAR@1\",\"parameters\":{\"aggregate_minutes\":60}},{\"key\":\"indicador_4\",\"indicator_id\":\"CVD_INTRABAR@1\",\"parameters\":{\"aggregate_minutes\":60},\"outputs\":[\"close\",\"bar_open_time_ms\"]},{\"key\":\"indicador_5\",\"indicator_id\":\"CVD_INTRABAR@1\",\"parameters\":{\"aggregate_minutes\":5},\"outputs\":[\"close\",\"bar_open_time_ms\"]}]}"
+  },
+  "points": 1500,
+  "selected_columns": [
+    "indicador_1__value",
+    "indicador_2__up",
+    "indicador_2__down",
+    "indicador_3__open",
+    "indicador_3__high",
+    "indicador_3__low",
+    "indicador_3__close",
+    "indicador_3__bar_open_time_ms",
+    "indicador_4__close",
+    "indicador_4__bar_open_time_ms",
+    "indicador_5__close",
+    "indicador_5__bar_open_time_ms"
+  ],
+  "export_pages": 16,
+  "exports": [
+    "CSV",
+    "JSON"
+  ],
+  "events": 0,
+  "equity": 0,
+  "summary": null,
+  "viewports": [
+    1440,
+    390
+  ],
+  "errors": []
+}

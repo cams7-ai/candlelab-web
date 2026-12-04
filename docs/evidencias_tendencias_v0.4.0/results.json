@@ -1,0 +1,41 @@
+{
+  "version": "0.4.0",
+  "browser": "158.0.8127.88",
+  "runId": "b586e31c9be145aa92dff49b34e31ee5",
+  "kind": "analysis",
+  "policy": {
+    "engine_version": "CANDLELAB_ANALYSIS@1",
+    "execution_policy": "NO_ORDERS@1",
+    "analysis_contract": "INDICATOR_ANALYSIS@1",
+    "numeric_policy": "DECIMAL50_HALF_EVEN_MONEY120_V1",
+    "quantity_step": "0.000001",
+    "instrument_version": "SIMULATED_STEP_V1",
+    "strategy_data_policy": "OHLCV_CLOSE@1",
+    "slippage": "0"
+  },
+  "parameters": {
+    "indicators_json": "{\"indicators\":[{\"key\":\"indicador_1\",\"indicator_id\":\"SMA@1\",\"parameters\":{\"period\":2}},{\"key\":\"indicador_2\",\"indicator_id\":\"CHANDELIER_EXIT@1\",\"parameters\":{\"multiplier\":\"3\",\"lookback\":22,\"atr_period\":22},\"outputs\":[\"long_stop\"]},{\"key\":\"indicador_3\",\"indicator_id\":\"BBTREND@1\",\"parameters\":{\"short\":20,\"long\":50,\"deviations\":\"2\"}},{\"key\":\"indicador_4\",\"indicator_id\":\"SPECIAL_K@1\",\"parameters\":{\"signal_period\":100},\"outputs\":[\"value\"]},{\"key\":\"indicador_5\",\"indicator_id\":\"WILLIAMS_ALLIGATOR@1\",\"parameters\":{\"jaw_period\":13,\"teeth_period\":8,\"lips_period\":5,\"jaw_shift\":8,\"teeth_shift\":5,\"lips_shift\":3},\"outputs\":[\"lips\"]},{\"key\":\"indicador_6\",\"indicator_id\":\"PIVOTS_STANDARD@1\",\"parameters\":{},\"outputs\":[\"pivot\"]}]}"
+  },
+  "points": 865,
+  "selected_columns": [
+    "indicador_1__value",
+    "indicador_2__long_stop",
+    "indicador_3__value",
+    "indicador_4__value",
+    "indicador_5__lips",
+    "indicador_6__pivot"
+  ],
+  "export_pages": 10,
+  "exports": [
+    "CSV",
+    "JSON"
+  ],
+  "events": 0,
+  "equity": 0,
+  "summary": null,
+  "viewports": [
+    1440,
+    390
+  ],
+  "errors": []
+}

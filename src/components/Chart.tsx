@@ -1,29 +1,62 @@
+import { RatingsTimeframesTable } from "./RatingsTimeframesTable";
+import { volumeCandleGroups } from "../volumeCandles";
+import { reportScene } from "../reportScene";
+import { ReportScenePrimitive } from "../reportScenePrimitive";
+import { periodBoxes, periodLabels, type BoxPeriod } from "../periodBoxes";
+import { UTCDayBoxesSummary } from "./UTCDayBoxesSummary";
+import { type UTCDayBox } from "../utcDayBoxes";
+import { UTCDayBoxesPrimitive } from "../utcDayBoxesPrimitive";
+import { BollingerBars } from "../bollingerBars";
+import {
+  ExecutionLinesPrimitive,
+  TradeMarkersPrimitive,
+  type TradeMarker,
+} from "../tradeMarkersPrimitive";
+import { calendarSeriesKeys } from "../seasonality";
+import { isAnalysis } from "../analysis";
+import { chartSeriesLayout } from "../chartSeriesLayout";
 import { Icon } from "./Icon";
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { visibleAverageIndex, type VisibleAverage } from "../visibleAverage";
+import { format, utc } from "../utils";
 import {
   CandlestickSeries,
   ColorType,
   createChart,
-  createSeriesMarkers,
   HistogramSeries,
   LineSeries,
   LineStyle,
+  LineType,
   type IChartApi,
-  type ISeriesMarkersPluginApi,
+  type IPriceLine,
+  type MouseEventParams,
   type UTCTimestamp,
-  type SeriesMarker,
   type Time,
+  type LogicalRange,
 } from "lightweight-charts";
 import type { Candle, Equity, Indicator, Run, TradeEvent } from "../types";
 import { indicatorContext } from "../combinations";
+import { saleOutcomes, tradeColors } from "../tradeOutcomes";
 export const chartTime = (ms: number) => Math.floor(ms / 1000) as UTCTimestamp;
 export function markersFor(
   events: TradeEvent[],
   signals: boolean,
   fills: boolean,
-): SeriesMarker<Time>[] {
+  feeRate?: string,
+): TradeMarker[] {
+  const outcomes = saleOutcomes(events, feeRate);
   return events
     .filter((e) => e.asset !== "ETH")
+    .filter(
+      (e) =>
+        !(
+          e.kind === "signal" &&
+          (e.order_type === "PROTECTIVE_STOP@1" ||
+            e.order_type === "TAKE_PROFIT@1" ||
+            e.order_type === "PROTECTIVE_STOP" ||
+            e.order_type === "TAKE_PROFIT")
+        ),
+    )
     .filter((e) =>
       e.kind === "signal" ? signals : e.kind === "fill" ? fills : false,
     )
@@ -31,14 +64,16 @@ export function markersFor(
     .map((e) => ({
       time: chartTime(e.open_time_ms),
       position: e.side === "BUY" ? "belowBar" : "aboveBar",
-      color: e.side === "BUY" ? "#13dfbe" : "#ff626e",
-      shape:
-        e.kind === "fill"
-          ? "circle"
+      color:
+        e.kind === "signal"
+          ? tradeColors.unknown
           : e.side === "BUY"
-            ? "arrowUp"
-            : "arrowDown",
-      text: `${e.kind === "fill" ? "Execução" : "Sinal"} ${e.side === "BUY" ? "compra" : "venda"}`,
+            ? tradeColors.buy
+            : tradeColors[outcomes.get(e.id) ?? "unknown"],
+      shape: e.side === "BUY" ? "arrowUp" : "arrowDown",
+      size: e.kind === "fill" ? 1 : 0.7,
+      text: "",
+      execution: e.kind === "fill",
       id: e.id,
     }));
 }
@@ -49,20 +84,122 @@ export function Chart({
   events,
   equity,
   run,
+  feeRate,
   signals,
   fills,
+  onSignalsChange,
+  onFillsChange,
 }: {
   candles: Candle[];
   indicators: Indicator[];
   events: TradeEvent[];
   equity: Equity[];
   run?: Run;
+  feeRate?: string;
   signals: boolean;
   fills: boolean;
+  onSignalsChange?: (enabled: boolean) => void;
+  onFillsChange?: (enabled: boolean) => void;
 }) {
+  const hasCandleVolume = candles.some(
+    (c) =>
+      c.base_volume != null &&
+      Number.isFinite(Number(c.base_volume)) &&
+      Number(c.base_volume) >= 0,
+  );
+  const seriesKeys = Array.from(
+    new Set(indicators.flatMap((point) => Object.keys(point.values))),
+  );
+  const seriesLayouts = new Map(
+    seriesKeys.map((key) => [
+      key,
+      chartSeriesLayout(key, run, candles, hasCandleVolume),
+    ]),
+  );
+  const volumeLegend = seriesKeys.flatMap((key, index) => {
+    const { presentation, sharedVolume, quoteVolume, hidden } =
+      seriesLayouts.get(key)!;
+    if (
+      !sharedVolume ||
+      hidden ||
+      !indicators.some(
+        (point) =>
+          point.values[key] != null &&
+          Number.isFinite(Number(point.values[key])),
+      )
+    )
+      return [];
+    const { prefix } = indicatorContext(run, key);
+    return [
+      {
+        key,
+        label: prefix + presentation.label,
+        quoteVolume,
+        color: palette[index % palette.length],
+      },
+    ];
+  });
+  const hasQuoteVolume = volumeLegend.some((item) => item.quoteVolume);
+  const optionsId = useId();
+  const optionsButton = useRef<HTMLButtonElement>(null);
+  const [optionsOpen, setOptionsOpen] = useState(false);
+  const [technicalEnabled, setTechnicalEnabled] = useState(true);
+  const [operationsEnabled, setOperationsEnabled] = useState(true);
+  const [volumeEnabled, setVolumeEnabled] = useState(false);
+  const [equityEnabled, setEquityEnabled] = useState(true);
+  const viewport = useRef<{
+    candles: Candle[];
+    range: LogicalRange | null;
+  } | null>(null);
   const host = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
-  const markersRef = useRef<ISeriesMarkersPluginApi<Time> | null>(null);
+  const markersRef = useRef<TradeMarkersPrimitive | null>(null);
+  const executionLinesRef = useRef<ExecutionLinesPrimitive[]>([]);
+  const [hoveredTrade, setHoveredTrade] = useState<{
+    event: TradeEvent;
+    x: number;
+    y: number;
+  } | null>(null);
+  const [averageEnabled, setAverageEnabled] = useState(false);
+  const [average, setAverage] = useState<VisibleAverage | null>(null);
+  const averageEnabledRef = useRef(false);
+  const updateAverageRef = useRef<(() => void) | null>(null);
+  const [wideBars, setWideBars] = useState(false);
+  const wideBarsRef = useRef(false);
+  const updateBarStyleRef = useRef<(() => void) | null>(null);
+  const [viewPdfBusy, setViewPdfBusy] = useState(false);
+  const [viewPdfError, setViewPdfError] = useState<string>();
+  const [sceneEnabled, setSceneEnabled] = useState(false);
+  const sceneEnabledRef = useRef(false);
+  const updateSceneRef = useRef<(() => void) | null>(null);
+  const [sceneNotes, setSceneNotes] = useState<string[]>([]);
+  const [activeGaps, setActiveGaps] = useState<
+    ReturnType<typeof reportScene>["gaps"]
+  >([]);
+  const [gapLimit, setGapLimit] = useState(100);
+  const [boxPeriod, setBoxPeriod] = useState<BoxPeriod>("day");
+  const [boxHeikin, setBoxHeikin] = useState(false);
+  const boxPeriodRef = useRef<BoxPeriod>("day"),
+    boxHeikinRef = useRef(false);
+  const [dayBoxesEnabled, setDayBoxesEnabled] = useState(false);
+  const [dayBoxes, setDayBoxes] = useState<UTCDayBox[]>([]);
+  const dayBoxesEnabledRef = useRef(false);
+  const updateDayBoxesRef = useRef<(() => void) | null>(null);
+  function toggleDayBoxes(enabled: boolean) {
+    dayBoxesEnabledRef.current = enabled;
+    setDayBoxesEnabled(enabled);
+    updateDayBoxesRef.current?.();
+  }
+  function toggleWideBars(enabled: boolean) {
+    wideBarsRef.current = enabled;
+    setWideBars(enabled);
+    updateBarStyleRef.current?.();
+  }
+  function toggleAverage(enabled: boolean) {
+    averageEnabledRef.current = enabled;
+    setAverageEnabled(enabled);
+    updateAverageRef.current?.();
+  }
   function zoom(factor: number) {
     const timeScale = chartRef.current?.timeScale();
     const range = timeScale?.getVisibleLogicalRange();
@@ -88,7 +225,16 @@ export function Chart({
         vertLines: { color: "#213540" },
         horzLines: { color: "#213540" },
       },
-      rightPriceScale: { borderColor: "#36505e" },
+      rightPriceScale: {
+        borderColor: "#36505e",
+        scaleMargins: { top: 0.08, bottom: 0.08 },
+      },
+      // Chart-wide axis width is determined from the first pane.
+      leftPriceScale: {
+        visible: technicalEnabled && hasQuoteVolume,
+        minimumWidth: 72,
+        borderColor: "#36505e",
+      },
       timeScale: {
         borderColor: "#36505e",
         timeVisible: true,
@@ -105,82 +251,251 @@ export function Chart({
       wickUpColor: "#13dfbe",
       wickDownColor: "#ff626e",
     });
-    price.setData(
-      candles.map((c) => ({
-        time: chartTime(c.open_time_ms),
-        open: Number(c.open),
-        high: Number(c.high),
-        low: Number(c.low),
-        close: Number(c.close),
-      })),
-    );
-    const markers = createSeriesMarkers(price);
+    const priceData = candles.map((c) => ({
+      time: chartTime(c.open_time_ms),
+      open: Number(c.open),
+      high: Number(c.high),
+      low: Number(c.low),
+      close: Number(c.close),
+    }));
+    price.setData(priceData);
+    let customBars: ReturnType<typeof chart.addCustomSeries> | undefined;
+    let styleActive = true;
+    const updateBarStyle = () => {
+      if (!styleActive) return;
+      if (wideBarsRef.current) {
+        if (!customBars) {
+          customBars = chart.addCustomSeries(
+            new BollingerBars(),
+            { priceLineVisible: false, lastValueVisible: false },
+            0,
+          );
+          customBars.setData(priceData);
+          // Keep the original price source first and indicator lines above the bars.
+          customBars.setSeriesOrder(1);
+        }
+        customBars.applyOptions({ visible: true });
+        const last = priceData.at(-1);
+        price.applyOptions({
+          upColor: "#00000000",
+          downColor: "#00000000",
+          wickVisible: false,
+          priceLineColor: last
+            ? last.close >= last.open
+              ? "#13dfbe"
+              : "#ff626e"
+            : "",
+        });
+      } else {
+        customBars?.applyOptions({ visible: false });
+        price.applyOptions({
+          upColor: "#13dfbe",
+          downColor: "#ff626e",
+          wickVisible: true,
+          priceLineColor: "",
+        });
+      }
+    };
+    updateBarStyleRef.current = updateBarStyle;
+    updateBarStyle();
+    let dailyPrimitive: UTCDayBoxesPrimitive | undefined;
+    let dailyActive = true;
+    let boxConfiguration = "";
+    const updateDayBoxes = () => {
+      if (!dailyActive) return;
+      const configuration = boxPeriodRef.current + String(boxHeikinRef.current);
+      if (
+        dayBoxesEnabledRef.current &&
+        (!dailyPrimitive || configuration !== boxConfiguration)
+      ) {
+        const boxes = periodBoxes(
+          candles,
+          boxPeriodRef.current,
+          boxHeikinRef.current,
+        );
+        setDayBoxes(boxes);
+        boxConfiguration = configuration;
+        if (!dailyPrimitive) {
+          dailyPrimitive = new UTCDayBoxesPrimitive(boxes);
+          price.attachPrimitive(dailyPrimitive);
+        } else dailyPrimitive.setBoxes(boxes);
+      }
+      dailyPrimitive?.setVisible(dayBoxesEnabledRef.current);
+    };
+    updateDayBoxesRef.current = updateDayBoxes;
+    updateDayBoxes();
+    let scenePrimitive: ReportScenePrimitive | undefined;
+    let hiddenSceneKeys = new Set<string>();
+    const sourceSeries = new Map<
+      string,
+      { applyOptions: (options: { visible: boolean }) => void }
+    >();
+    const updateScene = () => {
+      if (scenePrimitive) {
+        price.detachPrimitive(scenePrimitive);
+        scenePrimitive = undefined;
+      }
+      hiddenSceneKeys = new Set<string>();
+      if (sceneEnabledRef.current && technicalEnabled) {
+        const scene = reportScene(candles, indicators, run);
+        setSceneNotes(scene.notes);
+        setActiveGaps(scene.gaps);
+        setGapLimit(100);
+        hiddenSceneKeys = new Set(scene.hiddenKeys);
+        if (scene.shapes.length) {
+          scenePrimitive = new ReportScenePrimitive(scene);
+          price.attachPrimitive(scenePrimitive);
+        }
+      }
+      for (const [key, series] of sourceSeries)
+        series.applyOptions({ visible: !hiddenSceneKeys.has(key) });
+    };
+    updateSceneRef.current = updateScene;
+    updateScene();
+    const markers = new TradeMarkersPrimitive(price, candles);
     markersRef.current = markers;
     const keys = Array.from(
       new Set(indicators.flatMap((i) => Object.keys(i.values))),
     );
+    const tableKeys = calendarSeriesKeys(run);
+    const volumeGroups = volumeCandleGroups(indicators, run?.series_metadata);
+    const renderedVolume = new Set<string>();
     let pane = 1;
+    let volumePane: number | undefined;
+    const getVolumePane = () => (volumePane ??= pane++);
     const groups = new Map<string, number>();
+    const thresholds = new Set<string>();
     keys.forEach((key, index) => {
+      if (!technicalEnabled) return;
+      if (tableKeys.has(key)) return;
+      // Whitespace-only series create blank panes; zero is a valid observation.
+      if (
+        !indicators.some(
+          (point) =>
+            point.values[key] != null &&
+            Number.isFinite(Number(point.values[key])),
+        )
+      )
+        return;
       const { prefix, indicatorKey, parameters } = indicatorContext(run, key);
-      const separate =
-        /^(rsi|roc|adx|atr|macd|macd_signal|spread_bps|edge_bps|flow|zscore|probability|rank|btc_position|eth_short_position|eth_price)$/.test(
-          indicatorKey,
-        ) || /volume/i.test(key);
+      const {
+        presentation,
+        sharedVolume: sharesVolumePane,
+        quoteVolume: isQuoteVolume,
+        hidden,
+        separatePane,
+      } = seriesLayouts.get(key)!;
+      if (hidden) return;
+      const isVolume = presentation.unit === "volume" || isQuoteVolume;
+      const priceScaleId = isQuoteVolume ? "left" : "right";
       let paneIndex = 0;
-      if (separate) {
-        const group = indicatorKey.startsWith("macd")
-          ? prefix + "macd"
-          : indicatorKey.endsWith("position")
-            ? prefix + "positions"
-            : key;
+      if (sharesVolumePane) {
+        paneIndex = getVolumePane();
+      } else if (separatePane || presentation.pane !== "price") {
+        const group = separatePane ?? prefix + presentation.pane;
         if (!groups.has(group)) groups.set(group, pane++);
         paneIndex = groups.get(group)!;
+      }
+      const volumeGroup = volumeGroups.find((group) =>
+        group.keys.includes(key),
+      );
+      if (volumeGroup) {
+        if (!renderedVolume.has(volumeGroup.prefix)) {
+          chart
+            .addSeries(
+              CandlestickSeries,
+              {
+                upColor: "#13dfbe",
+                downColor: "#ff626e",
+                borderVisible: false,
+                wickUpColor: "#13dfbe",
+                wickDownColor: "#ff626e",
+                priceLineVisible: false,
+                lastValueVisible: !sharesVolumePane,
+                title: sharesVolumePane ? "" : volumeGroup.prefix,
+                priceFormat: { type: "volume" },
+                priceScaleId,
+              },
+              paneIndex,
+            )
+            .setData(
+              volumeGroup.candles.map((c) =>
+                c.open === undefined
+                  ? { time: chartTime(c.open_time_ms) }
+                  : {
+                      time: chartTime(c.open_time_ms),
+                      open: c.open,
+                      high: c.high!,
+                      low: c.low!,
+                      close: c.close!,
+                    },
+              ),
+            );
+          renderedVolume.add(volumeGroup.prefix);
+        }
+        return;
       }
       const options = {
         color: palette[index % palette.length],
         lineWidth: 2 as const,
-        title: key,
+        title: sharesVolumePane ? "" : prefix + presentation.label,
         priceLineVisible: false,
-        lastValueVisible: true,
-        ...(indicatorKey === "rsi"
+        lastValueVisible: !sharesVolumePane,
+        ...(["daily_peak", "daily_blocked"].includes(indicatorKey)
+          ? { lineType: LineType.WithSteps }
+          : {}),
+        ...(isVolume
+          ? { priceScaleId, priceFormat: { type: "volume" as const } }
+          : {}),
+        ...(presentation.bounds
           ? {
               autoscaleInfoProvider: () => ({
-                priceRange: { minValue: 0, maxValue: 100 },
+                priceRange: {
+                  minValue: presentation.bounds![0],
+                  maxValue: presentation.bounds![1],
+                },
               }),
             }
           : {}),
       };
       const data = indicators.map((i) =>
-        i.values[key] == null
+        i.values[key] == null || !Number.isFinite(Number(i.values[key]))
           ? { time: chartTime(i.open_time_ms) }
           : { time: chartTime(i.open_time_ms), value: Number(i.values[key]) },
       );
-      if (/volume/i.test(key)) {
+      if (presentation.style === "histogram") {
         chart
           .addSeries(
             HistogramSeries,
-            { color: "#13dfbe80", title: key, priceFormat: { type: "volume" } },
+            {
+              ...options,
+              color: sharesVolumePane
+                ? palette[index % palette.length]
+                : "#13dfbe80",
+              ...(presentation.unit === "volume"
+                ? { priceFormat: { type: "volume" as const } }
+                : {}),
+            },
             paneIndex,
           )
           .setData(data);
       } else {
-        const series = chart.addSeries(LineSeries, options, paneIndex);
+        const series = chart.addSeries(
+          LineSeries,
+          { ...options, visible: !hiddenSceneKeys.has(key) },
+          paneIndex,
+        );
+        sourceSeries.set(key, series);
         series.setData(data);
-        if (indicatorKey === "rsi")
+        if (presentation.bounds)
           chart
             .priceScale("right", paneIndex)
             .applyOptions({ scaleMargins: { top: 0, bottom: 0 } });
-        if (indicatorKey === "rsi" && run) {
-          [
-            "oversold",
-            "overbought",
-            "rsi_confirmation_min",
-            "recovery",
-            "rsi_min",
-            "rsi_max",
-          ].forEach((k) => {
-            if (parameters[k] != null)
+        if (presentation.threshold_parameters?.length && run) {
+          presentation.threshold_parameters.forEach((k) => {
+            const threshold = JSON.stringify([paneIndex, k, parameters[k]]);
+            if (parameters[k] != null && !thresholds.has(threshold)) {
+              thresholds.add(threshold);
               series.createPriceLine({
                 price: Number(parameters[k]),
                 color: "#a1e766",
@@ -189,11 +504,42 @@ export function Chart({
                 axisLabelVisible: true,
                 title: k,
               });
+            }
           });
         }
       }
+      // addSeries creates the pane; configuring its scale earlier throws.
+      if (isQuoteVolume)
+        chart.priceScale("left", paneIndex).applyOptions({ visible: true });
     });
-    if (equity.length) {
+    const volumeData = candles.map((c) => {
+      const value = Number(c.base_volume);
+      const time = chartTime(c.open_time_ms);
+      return c.base_volume == null || !Number.isFinite(value) || value < 0
+        ? { time }
+        : {
+            time,
+            value,
+            color:
+              Number(c.close) >= Number(c.open) ? "#13dfbe80" : "#ff626e80",
+          };
+    });
+    if (volumeEnabled && volumeData.some((point) => "value" in point)) {
+      const volume = chart.addSeries(
+        HistogramSeries,
+        {
+          title: "",
+          priceFormat: { type: "volume" },
+          priceLineVisible: false,
+          lastValueVisible: false,
+          base: 0,
+        },
+        getVolumePane(),
+      );
+      volume.setData(volumeData);
+      volume.setSeriesOrder(0);
+    }
+    if (equityEnabled && equity.length) {
       const s = chart.addSeries(
         LineSeries,
         {
@@ -210,53 +556,660 @@ export function Chart({
         })),
       );
     }
-    chart.panes().forEach((p, index) => p.setHeight(index === 0 ? 350 : 120));
-    chart.timeScale().fitContent();
+    const executionLines = chart.panes().map((p, index) => {
+      p.setStretchFactor(index === 0 ? 350 : 120);
+      const primitive = new ExecutionLinesPrimitive(candles);
+      p.attachPrimitive(primitive);
+      return { pane: p, primitive };
+    });
+    executionLinesRef.current = executionLines.map(
+      ({ primitive }) => primitive,
+    );
+    let queryAverage: ReturnType<typeof visibleAverageIndex> | undefined;
+    let averageLine: IPriceLine | undefined;
+    let active = true;
+    const updateAverage = () => {
+      if (!active) return;
+      const range = chart.timeScale().getVisibleLogicalRange();
+      let result: VisibleAverage | null = null;
+      if (averageEnabledRef.current && range) {
+        queryAverage ??= visibleAverageIndex(candles);
+        result = queryAverage(range.from, range.to);
+      }
+      if (result) {
+        const options = {
+          price: Number(result.mean),
+          color: "#f4a9d8",
+          lineWidth: 2 as const,
+          lineStyle: LineStyle.Dashed,
+          axisLabelVisible: true,
+          lineVisible: true,
+          title: "Média visível (retrospectiva)",
+        };
+        if (averageLine) averageLine.applyOptions(options);
+        else averageLine = price.createPriceLine(options);
+      } else
+        averageLine?.applyOptions({
+          lineVisible: false,
+          axisLabelVisible: false,
+        });
+      setAverage((previous) =>
+        previous?.mean === result?.mean &&
+        previous?.count === result?.count &&
+        previous?.first === result?.first &&
+        previous?.last === result?.last
+          ? previous
+          : result,
+      );
+    };
+    updateAverageRef.current = updateAverage;
+    chart.timeScale().subscribeVisibleLogicalRangeChange(updateAverage);
+    if (viewport.current?.candles === candles && viewport.current.range)
+      chart.timeScale().setVisibleLogicalRange(viewport.current.range);
+    else chart.timeScale().fitContent();
+    updateAverage();
     return () => {
+      viewport.current = {
+        candles,
+        range: chart.timeScale().getVisibleLogicalRange(),
+      };
+      if (scenePrimitive) price.detachPrimitive(scenePrimitive);
+      if (updateSceneRef.current === updateScene) updateSceneRef.current = null;
+      dailyActive = false;
+      if (updateDayBoxesRef.current === updateDayBoxes)
+        updateDayBoxesRef.current = null;
+      if (dailyPrimitive) price.detachPrimitive(dailyPrimitive);
+      styleActive = false;
+      if (updateBarStyleRef.current === updateBarStyle)
+        updateBarStyleRef.current = null;
+      active = false;
+      chart.timeScale().unsubscribeVisibleLogicalRangeChange(updateAverage);
+      if (updateAverageRef.current === updateAverage)
+        updateAverageRef.current = null;
+      if (averageLine) price.removePriceLine(averageLine);
       chartRef.current = null;
       markersRef.current = null;
+      executionLinesRef.current = [];
+      for (const { pane, primitive } of executionLines)
+        pane.detachPrimitive(primitive);
       markers.detach();
       chart.remove();
     };
-  }, [candles, indicators, equity, run]);
+  }, [
+    candles,
+    indicators,
+    equity,
+    run,
+    technicalEnabled,
+    volumeEnabled,
+    equityEnabled,
+  ]);
   useEffect(() => {
-    markersRef.current?.setMarkers(markersFor(events, signals, fills));
-  }, [candles, indicators, equity, run, events, signals, fills]);
+    const markers = markersFor(
+      events,
+      signals && operationsEnabled,
+      fills && operationsEnabled,
+      feeRate,
+    );
+    markersRef.current?.setMarkers(markers);
+    for (const primitive of executionLinesRef.current)
+      primitive.setMarkers(markers);
+    setHoveredTrade(null);
+    const chart = chartRef.current;
+    if (!chart) return;
+    const visibleIds = new Set(markers.map((marker) => marker.id));
+    const visibleEvents = new Map(
+      events
+        .filter((event) => visibleIds.has(event.id))
+        .map((event) => [event.id, event]),
+    );
+    const onCrosshairMove = (param: MouseEventParams<Time>) => {
+      const event =
+        typeof param.hoveredObjectId === "string"
+          ? visibleEvents.get(param.hoveredObjectId)
+          : undefined;
+      const point = param.point;
+      const container = host.current;
+      if (
+        !event ||
+        !point ||
+        !container ||
+        point.x < 0 ||
+        point.y < 0 ||
+        point.x > container.clientWidth ||
+        point.y > container.clientHeight
+      ) {
+        setHoveredTrade(null);
+        return;
+      }
+      setHoveredTrade({ event, x: point.x, y: point.y });
+    };
+    chart.subscribeCrosshairMove(onCrosshairMove);
+    return () => chart.unsubscribeCrosshairMove(onCrosshairMove);
+  }, [
+    candles,
+    indicators,
+    equity,
+    run,
+    events,
+    signals,
+    fills,
+    feeRate,
+    operationsEnabled,
+    technicalEnabled,
+    volumeEnabled,
+    equityEnabled,
+  ]);
+  const activeLayers = [
+    technicalEnabled && indicators.length > 0 && "Indicadores técnicos",
+    volumeEnabled && hasCandleVolume && "Barras de volume",
+    equityEnabled && equity.length > 0 && "Patrimônio",
+    !isAnalysis(run) &&
+      operationsEnabled &&
+      onSignalsChange &&
+      signals &&
+      "Sinais",
+    !isAnalysis(run) &&
+      operationsEnabled &&
+      onFillsChange &&
+      fills &&
+      "Execuções",
+    wideBars && "Barras de Bollinger",
+    dayBoxesEnabled &&
+      `Caixas UTC · ${periodLabels[boxPeriod]}${boxHeikin ? " · Heikin Ashi" : ""}`,
+    sceneEnabled && technicalEnabled && "Desenhos retrospectivos",
+    averageEnabled && "Média visível",
+  ].filter((label): label is string => typeof label === "string");
   return (
     <div>
+      {technicalEnabled && (
+        <RatingsTimeframesTable run={run} points={indicators} />
+      )}
+      {run?.diagnostics?.some((code) =>
+        code.startsWith("MOCK_PRICE_TARGET:"),
+      ) && (
+        <p role="note">
+          MOCK de Price Target: valores e analistas fictícios para teste, sem
+          consenso real.
+        </p>
+      )}
+      {run?.strategy_id === "TV_BAR_UP_DOWN@1" &&
+        indicators.length > 0 &&
+        indicators.every(
+          (point) =>
+            point.values.daily_peak == null &&
+            point.values.daily_blocked == null,
+        ) && (
+          <p role="note" className="daily-boxes-summary">
+            Este processamento não contém valores para os indicadores de
+            controle diário. Gere um novo processamento para calculá-los.
+          </p>
+        )}
       <div
         className="chart-controls"
-        role="group"
-        aria-label="Visualização do gráfico"
+        onKeyDown={(e) => {
+          if (optionsOpen && e.key === "Escape") {
+            e.stopPropagation();
+            setOptionsOpen(false);
+            optionsButton.current?.focus();
+          }
+        }}
       >
-        <button type="button" onClick={() => zoom(0.8)}>
-          <Icon name="zoomIn" />
-          Zoom +
-        </button>
-        <button type="button" onClick={() => zoom(1.25)}>
-          <Icon name="zoomOut" />
-          Zoom -
-        </button>
-        <button
-          type="button"
-          onClick={() => chartRef.current?.timeScale().fitContent()}
+        <div
+          className="chart-toolbar"
+          role="group"
+          aria-label="Visualização do gráfico"
         >
-          <Icon name="fit" />
-          Ver tudo
-        </button>
+          <div
+            className="chart-navigation"
+            role="group"
+            aria-label="Zoom e enquadramento"
+          >
+            <button
+              type="button"
+              disabled={!candles.length}
+              onClick={() => zoom(0.8)}
+            >
+              <Icon name="zoomIn" />
+              Zoom +
+            </button>
+            <button
+              type="button"
+              disabled={!candles.length}
+              onClick={() => zoom(1.25)}
+            >
+              <Icon name="zoomOut" />
+              Zoom -
+            </button>
+            <button
+              type="button"
+              disabled={!candles.length}
+              onClick={() => chartRef.current?.timeScale().fitContent()}
+            >
+              <Icon name="fit" />
+              Ver tudo
+            </button>
+          </div>
+          <button
+            type="button"
+            className="chart-options-trigger"
+            ref={optionsButton}
+            id={`${optionsId}-trigger`}
+            aria-label="Exibir opções do gráfico"
+            aria-expanded={optionsOpen}
+            aria-controls={optionsId}
+            onClick={() => setOptionsOpen(!optionsOpen)}
+          >
+            <Icon name="parameters" /> Exibir{" "}
+            <span className="chart-options-count">{activeLayers.length}</span>
+          </button>
+          <button
+            className="chart-export"
+            aria-label={
+              viewPdfBusy
+                ? "Exportando visualização…"
+                : "Exportar PDF da visualização"
+            }
+            type="button"
+            data-html2canvas-ignore="true"
+            disabled={viewPdfBusy}
+            onClick={async () => {
+              const panel = host.current?.closest(".chart-panel");
+              if (!(panel instanceof HTMLElement)) return;
+              setViewPdfBusy(true);
+              setViewPdfError(undefined);
+              try {
+                const { exportChartView } = await import("../chartViewPdf");
+                await exportChartView(panel, run?.id ?? "grafico");
+              } catch {
+                setViewPdfError("Não foi possível exportar a visualização.");
+              } finally {
+                setViewPdfBusy(false);
+              }
+            }}
+          >
+            <Icon name="pdf" />
+            {viewPdfBusy ? "Exportando visualização…" : "Exportar PDF"}
+          </button>
+        </div>
+        <div
+          className="chart-active-layers"
+          aria-label="Camadas ativas do gráfico"
+        >
+          <span>Ativas:</span>
+          {activeLayers.length ? (
+            activeLayers.map((label) => (
+              <span className="chart-layer-chip" key={label}>
+                {label}
+              </span>
+            ))
+          ) : (
+            <span>Nenhuma camada adicional</span>
+          )}
+        </div>
+        <div
+          className="chart-display-options"
+          id={optionsId}
+          hidden={!optionsOpen}
+          role="region"
+          aria-labelledby={`${optionsId}-trigger`}
+        >
+          <fieldset className="chart-option-group">
+            <legend>Camadas do gráfico</legend>
+            <label className="toggle">
+              <input
+                type="checkbox"
+                checked={technicalEnabled}
+                onChange={(e) => setTechnicalEnabled(e.target.checked)}
+              />
+              Indicadores técnicos
+            </label>
+            {!isAnalysis(run) && (
+              <label className="toggle">
+                <input
+                  type="checkbox"
+                  checked={operationsEnabled}
+                  onChange={(e) => setOperationsEnabled(e.target.checked)}
+                />
+                Indicadores de compra/venda
+              </label>
+            )}
+            <label className="toggle">
+              <input
+                type="checkbox"
+                checked={volumeEnabled}
+                onChange={(e) => setVolumeEnabled(e.target.checked)}
+              />
+              Barras de volume
+            </label>
+            {equity.length > 0 && (
+              <label className="toggle">
+                <input
+                  type="checkbox"
+                  checked={equityEnabled}
+                  onChange={(e) => setEquityEnabled(e.target.checked)}
+                />
+                Patrimônio
+              </label>
+            )}
+          </fieldset>
+          {!isAnalysis(run) && onSignalsChange && onFillsChange && (
+            <fieldset className="chart-option-group">
+              <legend>Eventos</legend>
+              <label className="toggle">
+                <input
+                  type="checkbox"
+                  checked={signals}
+                  disabled={!operationsEnabled}
+                  onChange={(e) => onSignalsChange(e.target.checked)}
+                />{" "}
+                <Icon name="signal" /> Sinais
+              </label>
+              <label className="toggle">
+                <input
+                  type="checkbox"
+                  checked={fills}
+                  disabled={!operationsEnabled}
+                  onChange={(e) => onFillsChange(e.target.checked)}
+                />{" "}
+                <Icon name="check" /> Execuções
+              </label>
+            </fieldset>
+          )}
+          <fieldset className="chart-option-group">
+            <legend>Barras</legend>
+            <label className="toggle">
+              <input
+                type="checkbox"
+                aria-label="Mostrar Barras de Bollinger com pavios largos"
+                checked={wideBars}
+                onChange={(e) => toggleWideBars(e.target.checked)}
+              />
+              Barras de Bollinger
+            </label>
+            {wideBars && (
+              <button
+                type="button"
+                disabled={!candles.length}
+                onClick={() =>
+                  chartRef.current?.timeScale().setVisibleLogicalRange({
+                    from: Math.max(0, candles.length - 60),
+                    to: Math.max(0, candles.length - 1),
+                  })
+                }
+              >
+                Últimos 60 candles
+              </button>
+            )}
+          </fieldset>
+          <fieldset className="chart-option-group">
+            <legend>Caixas UTC</legend>
+            <label className="toggle">
+              <input
+                type="checkbox"
+                aria-label="Mostrar caixas diárias UTC"
+                checked={dayBoxesEnabled}
+                onChange={(e) => toggleDayBoxes(e.target.checked)}
+              />
+              Caixas de períodos UTC
+            </label>
+            {dayBoxesEnabled && (
+              <>
+                <label>
+                  Período das caixas
+                  <select
+                    aria-label="Período das caixas UTC"
+                    value={boxPeriod}
+                    onChange={(e) => {
+                      const value = e.target.value as BoxPeriod;
+                      boxPeriodRef.current = value;
+                      setBoxPeriod(value);
+                      updateDayBoxesRef.current?.();
+                    }}
+                  >
+                    {Object.entries(periodLabels).map(([key, label]) => (
+                      <option key={key} value={key}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="toggle">
+                  <input
+                    type="checkbox"
+                    aria-label="Heikin Ashi nas caixas de período"
+                    checked={boxHeikin}
+                    onChange={(e) => {
+                      boxHeikinRef.current = e.target.checked;
+                      setBoxHeikin(e.target.checked);
+                      updateDayBoxesRef.current?.();
+                    }}
+                  />
+                  Heikin Ashi nas caixas
+                </label>
+              </>
+            )}
+          </fieldset>
+          <fieldset className="chart-option-group">
+            <legend>Desenhos</legend>
+            <label className="toggle">
+              <input
+                type="checkbox"
+                aria-label="Desenhos retrospectivos do relatório"
+                checked={sceneEnabled}
+                onChange={(e) => {
+                  sceneEnabledRef.current = e.target.checked;
+                  setSceneEnabled(e.target.checked);
+                  updateSceneRef.current?.();
+                }}
+              />
+              Desenhos retrospectivos
+            </label>
+            {sceneEnabled && technicalEnabled && (
+              <button
+                type="button"
+                onClick={() =>
+                  chartRef.current?.timeScale().setVisibleLogicalRange({
+                    from: Math.max(0, candles.length - 240),
+                    to: candles.length + 30,
+                  })
+                }
+              >
+                Ver projeções
+              </button>
+            )}
+          </fieldset>
+          <fieldset className="chart-option-group">
+            <legend>Média</legend>
+            <label className="toggle">
+              <input
+                type="checkbox"
+                aria-label="Mostrar média dos fechamentos visíveis"
+                checked={averageEnabled}
+                onChange={(e) => toggleAverage(e.target.checked)}
+              />
+              Média visível
+            </label>
+            {averageEnabled && (
+              <button
+                type="button"
+                disabled={!candles.length}
+                onClick={() =>
+                  chartRef.current?.timeScale().setVisibleLogicalRange({
+                    from: Math.max(0, candles.length - 240),
+                    to: Math.max(0, candles.length - 1),
+                  })
+                }
+              >
+                Últimos 240 candles
+              </button>
+            )}
+          </fieldset>
+        </div>
       </div>
+      {sceneEnabled && technicalEnabled && (
+        <p className="daily-boxes-summary">
+          Apresentação retrospectiva:{" "}
+          {sceneNotes.length
+            ? sceneNotes.join(" ")
+            : "Selecione um estudo geométrico e suas saídas de origem temporal para desenhar objetos."}{" "}
+          Sem alteração dos sinais ou das séries persistidas.
+        </p>
+      )}
+      {viewPdfError && <p role="alert">{viewPdfError}</p>}
+      {sceneEnabled && technicalEnabled && activeGaps.length > 0 && (
+        <details className="daily-boxes-summary">
+          <summary>Gaps ativos ({activeGaps.length})</summary>
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Origem UTC</th>
+                  <th>Inferior</th>
+                  <th>Superior</th>
+                  <th>Direção</th>
+                </tr>
+              </thead>
+              <tbody>
+                {activeGaps.slice(0, gapLimit).map((gap, i) => (
+                  <tr key={i}>
+                    <td>{utc(gap.origin_time_ms)}</td>
+                    <td>{format(gap.lower)}</td>
+                    <td>{format(gap.upper)}</td>
+                    <td>{gap.up ? "Alta" : "Baixa"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {gapLimit < activeGaps.length && (
+            <button
+              type="button"
+              onClick={() => setGapLimit((value) => value + 100)}
+            >
+              Mostrar mais 100 gaps
+            </button>
+          )}
+        </details>
+      )}
+
+      {wideBars && (
+        <p className="bollinger-bars-note">
+          Barras de Bollinger: os mesmos dados OHLC, com corpo e pavios da mesma
+          largura. É um modo visual, sem cálculo de bandas estatísticas.
+        </p>
+      )}
+      {dayBoxesEnabled && (
+        <UTCDayBoxesSummary
+          boxes={dayBoxes}
+          period={boxPeriod}
+          heikinAshi={boxHeikin}
+        />
+      )}
+      {averageEnabled && (
+        <div className="visible-average-summary">
+          <output
+            aria-label="Resumo da média visível"
+            data-count={average?.count ?? 0}
+            data-first={average?.first}
+            data-last={average?.last}
+            data-mean={average?.mean}
+          >
+            {average
+              ? `${average.count} candles · Média (até 12 casas): ${format(average.mean)} · ${utc(average.first)} a ${utc(average.last)}`
+              : "Nenhum candle válido na área visível."}
+          </output>
+          <p className="muted">
+            Visualização retrospectiva: muda com zoom e rolagem. Não integra
+            sinais nem exportações do processamento.
+          </p>
+        </div>
+      )}
+      {((volumeEnabled && hasCandleVolume) ||
+        (technicalEnabled && volumeLegend.length > 0)) && (
+        <div
+          className="chart-volume-legend"
+          role="group"
+          aria-label="Legenda do painel de volume"
+        >
+          {volumeEnabled && hasCandleVolume && (
+            <span>
+              <i className="chart-volume-bars-key" aria-hidden="true" />
+              Volume por candle · ativo base · eixo direito
+            </span>
+          )}
+          {technicalEnabled &&
+            volumeLegend.map((item) => (
+              <span key={item.key}>
+                <i style={{ backgroundColor: item.color }} aria-hidden="true" />
+                {item.label} ·{" "}
+                {item.quoteVolume
+                  ? "moeda de cotação · eixo esquerdo"
+                  : "ativo base · eixo direito"}
+              </span>
+            ))}
+        </div>
+      )}
       <div
-        ref={host}
-        className="chart"
-        role="img"
-        aria-label="Gráfico de candles com indicadores e painéis sincronizados"
-      />
+        className="chart-container"
+        onMouseLeave={() => setHoveredTrade(null)}
+      >
+        <div
+          ref={host}
+          className="chart"
+          role="img"
+          aria-label="Gráfico de candles com indicadores e painéis sincronizados"
+        />
+        {hoveredTrade && (
+          <div
+            role="tooltip"
+            className="chart-trade-tooltip"
+            style={{
+              left: Math.max(
+                8,
+                Math.min(
+                  hoveredTrade.x + 16,
+                  (host.current?.clientWidth ?? 0) - 288,
+                ),
+              ),
+              top:
+                hoveredTrade.y > 240
+                  ? hoveredTrade.y - 16
+                  : hoveredTrade.y + 16,
+              transform: hoveredTrade.y > 240 ? "translateY(-100%)" : undefined,
+            }}
+          >
+            <strong>
+              {hoveredTrade.event.side === "BUY" ? "Compra" : "Venda"}
+              {hoveredTrade.event.reason && ` · ${hoveredTrade.event.reason}`}
+            </strong>
+            <dl>
+              {hoveredTrade.event.price != null && (
+                <>
+                  <dt>Preço</dt>
+                  <dd>
+                    <strong>{format(hoveredTrade.event.price)}</strong>
+                  </dd>
+                </>
+              )}
+              {hoveredTrade.event.quantity != null && (
+                <>
+                  <dt>Quantidade</dt>
+                  <dd>{format(hoveredTrade.event.quantity)}</dd>
+                </>
+              )}
+            </dl>
+          </div>
+        )}
+      </div>
       <div className="chart-credit">
         Gráficos por{" "}
         <a href="https://www.tradingview.com/" target="_blank" rel="noreferrer">
           TradingView Lightweight Charts™ <Icon name="external" standalone />
         </a>{" "}
-        · Horários em UTC · Setas = sinais · Círculos = execuções
+        {isAnalysis(run)
+          ? "· Horários em UTC · Valores conhecidos no fechamento"
+          : "· Horários em UTC · ↑ Compra · ↓ Venda · Seta simples: sinal · Seta dentro do círculo: execução · Sinais e compras: cinza · Venda executada: verde = lucro líquido, vermelho = prejuízo, cinza = zero ou indisponível"}
       </div>
     </div>
   );

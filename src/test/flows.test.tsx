@@ -587,9 +587,28 @@ it("exclui o processamento selecionado, atualiza a URL e persiste a exclusão", 
   await userEvent.click(
     screen.getByRole("button", { name: "Excluir processamento" }),
   );
-  await screen.findByText("Nenhum resultado concluído para comparar.");
+  await waitFor(() =>
+    expect(
+      screen.queryByRole("heading", { name: "Comparar processamentos" }),
+    ).not.toBeInTheDocument(),
+  );
   await waitFor(() => expect(location.hash).toBe(`#/sessions/${session.id}`));
   await screen.findByText(/Nenhum processamento\. Inicie/);
+  expect(
+    screen.queryByRole("heading", { name: "Histórico de sinais e execuções" }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("heading", { name: "Resumo financeiro" }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("heading", { name: "Parâmetros efetivos" }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "Parâmetros" }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByText("Selecionar processamento"),
+  ).not.toBeInTheDocument();
 });
 
 it("preserva a linha ao cancelar ou falhar a exclusão e permite tentar novamente", async () => {
@@ -867,3 +886,145 @@ it("consulta o detalhe completo da execução ao exportar, preservando os parâm
     expect.objectContaining({ run: execution }),
   );
 });
+
+it("oculta controles e painéis de resultados quando a sessão não tem processamentos", async () => {
+  server.use(
+    http.get(apiBase + `/sessions/${session.id}/runs`, () =>
+      HttpResponse.json({ items: [], next_cursor: null }),
+    ),
+  );
+  render(<SessionDetail id={session.id} runId={null} navigate={vi.fn()} />);
+  await screen.findByText(/Nenhum processamento\. Inicie/);
+  expect(
+    screen.queryByRole("heading", { name: "Comparar processamentos" }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("heading", { name: "Histórico de sinais e execuções" }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByLabelText("Buscar no histórico"),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("heading", { name: "Resumo financeiro" }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("heading", { name: "Parâmetros efetivos" }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "Parâmetros" }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByText("Selecionar processamento"),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByText("Processamento", { exact: true }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.getByRole("button", { name: "Novo processamento" }),
+  ).toBeInTheDocument();
+  expect(await screen.findByTestId("chart")).toBeInTheDocument();
+});
+
+it("mantém resultados concluídos e oculta o histórico quando não há eventos", async () => {
+  server.use(
+    http.get(apiBase + `/runs/${runs[0].id}/series`, ({ request }) =>
+      HttpResponse.json({
+        items:
+          new URL(request.url).searchParams.get("kind") === "indicators"
+            ? [{ open_time_ms: candles[0].open_time_ms, values: {} }]
+            : [],
+        next_cursor: null,
+      }),
+    ),
+  );
+  render(
+    <SessionDetail id={session.id} runId={runs[0].id} navigate={vi.fn()} />,
+  );
+  await screen.findByText(`Gráfico ${runs[0].id} · 1 indicadores`);
+  expect(
+    screen.getByRole("heading", { name: "Comparar processamentos" }),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole("heading", { name: "Histórico de sinais e execuções" }),
+  ).not.toBeInTheDocument();
+});
+
+it("preserva candles e indicadores quando os eventos falham e recupera apenas o histórico ao retentar", async () => {
+  const data = makeSeries(runs[0], candles);
+  let failEvents = true;
+  const calls: Record<string, number> = {};
+  server.use(
+    http.get(apiBase + `/runs/${runs[0].id}/series`, ({ request }) => {
+      const kind = new URL(request.url).searchParams.get("kind")!;
+      calls[kind] = (calls[kind] ?? 0) + 1;
+      if (kind === "events" && failEvents)
+        return HttpResponse.json(
+          {
+            error: {
+              code: "INTERNAL_ERROR",
+              message: "Falha nos eventos",
+              details: null,
+            },
+          },
+          { status: 500 },
+        );
+      return HttpResponse.json({
+        items: data[kind as keyof typeof data],
+        next_cursor: null,
+      });
+    }),
+  );
+  render(
+    <SessionDetail id={session.id} runId={runs[0].id} navigate={vi.fn()} />,
+  );
+  const alert = await screen.findByRole("alert");
+  expect(alert).toHaveTextContent(
+    "Não foi possível carregar os sinais e as execuções.",
+  );
+  await screen.findByText(
+    `Gráfico ${runs[0].id} · ${data.indicators.length} indicadores`,
+  );
+  expect(screen.getByTestId("chart")).toBeVisible();
+  const before = { ...calls };
+  failEvents = false;
+  await userEvent.click(
+    within(alert).getByRole("button", { name: "Tentar novamente" }),
+  );
+  await screen.findByRole("button", {
+    name: `Ver detalhes do evento ${data.events[0].id}`,
+  });
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  expect(calls.indicators).toBe(before.indicators);
+  expect(calls.equity).toBe(before.equity);
+  expect(calls.events).toBe(before.events + 1);
+});
+
+it.each(["indicators", "equity"])(
+  "mantém os candles visíveis quando a série %s falha",
+  async (failedKind) => {
+    server.use(
+      http.get(apiBase + `/runs/${runs[0].id}/series`, ({ request }) => {
+        const kind = new URL(request.url).searchParams.get("kind")!;
+        if (kind === failedKind)
+          return HttpResponse.json(
+            {
+              error: {
+                code: "UNAVAILABLE",
+                message: "Série indisponível",
+                details: null,
+              },
+            },
+            { status: 503 },
+          );
+        return HttpResponse.json({ items: [], next_cursor: null });
+      }),
+    );
+    render(
+      <SessionDetail id={session.id} runId={runs[0].id} navigate={vi.fn()} />,
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Não foi possível carregar os indicadores e o patrimônio.",
+    );
+    expect(screen.getByTestId("chart")).toBeVisible();
+  },
+);

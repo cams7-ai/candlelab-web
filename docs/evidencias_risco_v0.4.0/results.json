@@ -1,0 +1,296 @@
+{
+  "version": "0.4.0",
+  "browser": "158.0.8127.88",
+  "results": [
+    {
+      "id": "TV_BAR_UP_DOWN@1",
+      "runId": "8fa952ab82df43b39faadbfffe090103",
+      "points": 865,
+      "metadata": {
+        "daily_peak": {
+          "label": "Pico diário",
+          "unit": "quote_currency",
+          "pane": "daily_equity",
+          "style": "line",
+          "bounds": null,
+          "threshold_parameters": []
+        },
+        "daily_blocked": {
+          "label": "Bloqueio diário",
+          "unit": "state",
+          "pane": "daily_blocked",
+          "style": "line",
+          "bounds": [
+            0,
+            1
+          ],
+          "threshold_parameters": []
+        }
+      },
+      "stop_fill": {
+        "id": "event-2",
+        "seq": 2,
+        "kind": "fill",
+        "side": "BUY",
+        "open_time_ms": 1787169600000,
+        "occurred_at_ms": 1787169600000,
+        "asset": null,
+        "signal_id": "event-1",
+        "price": "68463.65472",
+        "quantity": "0.013862",
+        "fee": "0.94904318172864",
+        "gross": "949.04318172864",
+        "reason": "MARKET_ENTRY",
+        "order_type": "REPORT_MARKET_RISK@1",
+        "time_resolution": "OPEN"
+      },
+      "execution_policy": "REPORT_MARKET_RISK@1",
+      "buy_fills": 14,
+      "sell_fills": 13,
+      "viewports": [
+        1440,
+        390
+      ]
+    },
+    {
+      "id": "TV_GREEDY@1",
+      "runId": "017a7f50955848cd9c9f3da0e24f36aa",
+      "points": 865,
+      "metadata": {
+        "entry_count": {
+          "label": "Entradas na posição",
+          "unit": "count",
+          "pane": "entry_count",
+          "style": "line",
+          "bounds": null,
+          "threshold_parameters": []
+        },
+        "average_entry": {
+          "label": "Preço médio",
+          "unit": "price",
+          "pane": "price",
+          "style": "line",
+          "bounds": null,
+          "threshold_parameters": []
+        },
+        "protective_stop": {
+          "label": "Stop de proteção",
+          "unit": "price",
+          "pane": "price",
+          "style": "line",
+          "bounds": null,
+          "threshold_parameters": []
+        },
+        "take_profit": {
+          "label": "Alvo",
+          "unit": "price",
+          "pane": "price",
+          "style": "line",
+          "bounds": null,
+          "threshold_parameters": []
+        },
+        "daily_fills": {
+          "label": "Execuções no dia",
+          "unit": "count",
+          "pane": "daily_fills",
+          "style": "line",
+          "bounds": null,
+          "threshold_parameters": []
+        }
+      },
+      "stop_fill": {
+        "id": "event-2",
+        "seq": 2,
+        "kind": "fill",
+        "side": "BUY",
+        "open_time_ms": 1787212800000,
+        "occurred_at_ms": 1787212800000,
+        "asset": null,
+        "signal_id": "event-1",
+        "price": "69851.358225",
+        "quantity": "0.00143",
+        "fee": "0.09988744226175",
+        "gross": "99.88744226175",
+        "reason": "MARKET_ENTRY",
+        "order_type": "REPORT_MARKET_RISK@1",
+        "time_resolution": "OPEN"
+      },
+      "execution_policy": "REPORT_MARKET_RISK@1",
+      "buy_fills": 1,
+      "sell_fills": 1,
+      "viewports": [
+        1440,
+        390
+      ]
+    },
+    {
+      "id": "TV_ADX_BREAKOUT@1",
+      "runId": "f56ada951e454f7d94183aa43b9c445e",
+      "points": 865,
+      "metadata": {
+        "adx": {
+          "label": "ADX",
+          "unit": "index",
+          "pane": "adx",
+          "style": "line",
+          "bounds": null,
+          "threshold_parameters": []
+        },
+        "plus_di": {
+          "label": "+DI",
+          "unit": "index",
+          "pane": "dmi",
+          "style": "line",
+          "bounds": [
+            0,
+            100
+          ],
+          "threshold_parameters": []
+        },
+        "minus_di": {
+          "label": "−DI",
+          "unit": "index",
+          "pane": "dmi",
+          "style": "line",
+          "bounds": [
+            0,
+            100
+          ],
+          "threshold_parameters": []
+        },
+        "range_upper": {
+          "label": "Máxima da janela",
+          "unit": "price",
+          "pane": "price",
+          "style": "line",
+          "bounds": null,
+          "threshold_parameters": []
+        },
+        "range_lower": {
+          "label": "Mínima da janela",
+          "unit": "price",
+          "pane": "price",
+          "style": "line",
+          "bounds": null,
+          "threshold_parameters": []
+        },
+        "box_upper": {
+          "label": "Caixa superior",
+          "unit": "price",
+          "pane": "price",
+          "style": "line",
+          "bounds": null,
+          "threshold_parameters": []
+        },
+        "box_lower": {
+          "label": "Caixa inferior",
+          "unit": "price",
+          "pane": "price",
+          "style": "line",
+          "bounds": null,
+          "threshold_parameters": []
+        }
+      },
+      "stop_fill": {
+        "id": "event-2",
+        "seq": 2,
+        "kind": "fill",
+        "side": "BUY",
+        "open_time_ms": 1787190600000,
+        "occurred_at_ms": 1787190600000,
+        "asset": null,
+        "signal_id": "event-1",
+        "price": "69820.01",
+        "quantity": "0.014308",
+        "fee": "0.99898470308",
+        "gross": "998.98470308",
+        "reason": null
+      },
+      "execution_policy": "NEXT_OPEN_ALL_IN_KEEP_OPEN@1",
+      "buy_fills": 4,
+      "sell_fills": 3,
+      "viewports": [
+        1440,
+        390
+      ]
+    },
+    {
+      "id": "TV_TECHNICAL_RATINGS@1",
+      "runId": "79b411dc7b8d4e4abc980fd96eaf4f3a",
+      "points": 865,
+      "metadata": {
+        "rating": {
+          "label": "Rating de médias",
+          "unit": "rating",
+          "pane": "rating",
+          "style": "line",
+          "bounds": [
+            -1,
+            1
+          ],
+          "threshold_parameters": [
+            "buy_threshold",
+            "sell_threshold"
+          ]
+        },
+        "atr": {
+          "label": "ATR",
+          "unit": "price",
+          "pane": "atr",
+          "style": "line",
+          "bounds": null,
+          "threshold_parameters": []
+        },
+        "entry_atr": {
+          "label": "ATR da entrada",
+          "unit": "price",
+          "pane": "atr",
+          "style": "line",
+          "bounds": null,
+          "threshold_parameters": []
+        },
+        "protective_stop": {
+          "label": "Stop de proteção",
+          "unit": "price",
+          "pane": "price",
+          "style": "line",
+          "bounds": null,
+          "threshold_parameters": []
+        },
+        "trailing_stop": {
+          "label": "Stop móvel",
+          "unit": "price",
+          "pane": "price",
+          "style": "line",
+          "bounds": null,
+          "threshold_parameters": []
+        }
+      },
+      "stop_fill": {
+        "id": "event-2",
+        "seq": 2,
+        "kind": "fill",
+        "side": "BUY",
+        "open_time_ms": 1787169600000,
+        "occurred_at_ms": 1787169600000,
+        "asset": null,
+        "signal_id": "event-1",
+        "price": "68463.65472",
+        "quantity": "0.013862",
+        "fee": "0.94904318172864",
+        "gross": "949.04318172864",
+        "reason": "MARKET_ENTRY",
+        "order_type": "REPORT_MARKET_RISK@1",
+        "time_resolution": "OPEN"
+      },
+      "execution_policy": "REPORT_MARKET_RISK@1",
+      "buy_fills": 18,
+      "sell_fills": 17,
+      "viewports": [
+        1440,
+        390
+      ]
+    }
+  ],
+  "errors": []
+}

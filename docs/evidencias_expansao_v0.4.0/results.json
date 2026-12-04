@@ -1,0 +1,85 @@
+{
+  "version": "0.4.0",
+  "browser": "158.0.8127.88",
+  "results": [
+    {
+      "id": "TV_STOCHASTIC_SLOW@1",
+      "runId": "7ad08d8c225a4443af463b73950a2b3e",
+      "points": 865,
+      "metadata": {
+        "stoch_k": {
+          "label": "stoch_k",
+          "unit": "index",
+          "pane": "stochastic",
+          "style": "line",
+          "bounds": [
+            0,
+            100
+          ],
+          "threshold_parameters": [
+            "oversold",
+            "overbought"
+          ]
+        },
+        "stoch_d": {
+          "label": "stoch_d",
+          "unit": "index",
+          "pane": "stochastic",
+          "style": "line",
+          "bounds": [
+            0,
+            100
+          ],
+          "threshold_parameters": [
+            "oversold",
+            "overbought"
+          ]
+        }
+      },
+      "buy_fills": 9,
+      "sell_fills": 9,
+      "viewports": [
+        1440,
+        390
+      ]
+    },
+    {
+      "id": "TV_MACD@1",
+      "runId": "63cd004bf13f40eb9f482768b9343648",
+      "points": 865,
+      "metadata": {
+        "macd": {
+          "label": "macd",
+          "unit": "price",
+          "pane": "macd",
+          "style": "line",
+          "bounds": null,
+          "threshold_parameters": []
+        },
+        "macd_signal": {
+          "label": "macd_signal",
+          "unit": "price",
+          "pane": "macd",
+          "style": "line",
+          "bounds": null,
+          "threshold_parameters": []
+        },
+        "macd_histogram": {
+          "label": "macd_histogram",
+          "unit": "price",
+          "pane": "macd",
+          "style": "histogram",
+          "bounds": null,
+          "threshold_parameters": []
+        }
+      },
+      "buy_fills": 25,
+      "sell_fills": 25,
+      "viewports": [
+        1440,
+        390
+      ]
+    }
+  ],
+  "errors": []
+}

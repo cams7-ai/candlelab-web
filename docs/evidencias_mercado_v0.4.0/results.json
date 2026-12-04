@@ -1,0 +1,42 @@
+{
+  "version": "0.4.0",
+  "browser": "158.0.8127.88",
+  "runId": "411ecb9cd8884ca292b9d004f0caa77c",
+  "kind": "analysis",
+  "policy": {
+    "engine_version": "CANDLELAB_ANALYSIS@1",
+    "execution_policy": "NO_ORDERS@1",
+    "analysis_contract": "INDICATOR_ANALYSIS@1",
+    "numeric_policy": "DECIMAL50_HALF_EVEN_MONEY120_V1",
+    "quantity_step": "0.000001",
+    "instrument_version": "SIMULATED_STEP_V1",
+    "strategy_data_policy": "OHLCV_CLOSE@1",
+    "slippage": "0"
+  },
+  "parameters": {
+    "indicators_json": "{\"indicators\":[{\"key\":\"indicador_1\",\"indicator_id\":\"SMA@1\",\"parameters\":{\"period\":2}},{\"key\":\"indicador_2\",\"indicator_id\":\"ALMA@1\",\"parameters\":{\"period\":10,\"offset\":\"0.7\",\"sigma\":\"6\"}},{\"key\":\"indicador_3\",\"indicator_id\":\"MFI@1\",\"parameters\":{\"period\":14}},{\"key\":\"indicador_4\",\"indicator_id\":\"AROON@1\",\"parameters\":{\"period\":25},\"outputs\":[\"oscillator\"]},{\"key\":\"indicador_5\",\"indicator_id\":\"VOLUME@1\",\"parameters\":{\"period\":20}},{\"key\":\"indicador_6\",\"indicator_id\":\"TAKER_VOLUME@1\",\"parameters\":{},\"outputs\":[\"delta\"]}]}"
+  },
+  "points": 865,
+  "selected_columns": [
+    "indicador_1__value",
+    "indicador_2__value",
+    "indicador_3__value",
+    "indicador_4__oscillator",
+    "indicador_5__value",
+    "indicador_5__mean",
+    "indicador_6__delta"
+  ],
+  "export_pages": 10,
+  "exports": [
+    "CSV",
+    "JSON"
+  ],
+  "events": 0,
+  "equity": 0,
+  "summary": null,
+  "viewports": [
+    1440,
+    390
+  ],
+  "errors": []
+}

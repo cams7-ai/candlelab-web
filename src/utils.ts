@@ -93,9 +93,10 @@ export function parameterDisplayValue(
 
 export function parameterValue(value: string, schema: ParameterSchema) {
   if (schema.enum) {
-    if (!schema.enum.includes(value))
+    const option = schema.enum.find((candidate) => String(candidate) === value);
+    if (option === undefined)
       throw new Error("Selecione uma opção válida do catálogo.");
-    return value;
+    return option;
   }
   if (schema.maxLength != null && value.length > schema.maxLength)
     throw new Error("Parâmetro excede o tamanho máximo do catálogo.");
@@ -106,11 +107,20 @@ export function parameterValue(value: string, schema: ParameterSchema) {
     } catch {
       throw new Error("Dados auxiliares: JSON inválido.");
     }
-    if (!Array.isArray(parsed) || parsed.length === 0)
+    if (
+      !Array.isArray(parsed) ||
+      (parsed.length === 0 && !schema["x-allow-empty"])
+    )
       throw new Error(
         "Importe uma lista JSON não vazia de observações auxiliares.",
       );
     return value;
+  }
+  if (schema.contentMediaType === "text/plain") {
+    const text = value.trim();
+    if (!text || (schema.pattern && !new RegExp(schema.pattern).test(text)))
+      throw new Error("Formato de texto inválido para o parâmetro.");
+    return text;
   }
   const normalized = value.trim().replace(",", ".");
   if (!/^-?\d+(\.\d+)?$/.test(normalized))
@@ -174,6 +184,22 @@ const parameterTitleTranslations: Record<string, string> = {
   "every candles": "Intervalo entre aportes (candles)",
   "start index": "Índice inicial",
   "top n": "Quantidade de ativos selecionados",
+  "warmup bars": "Aquecimento (candles)",
+  confirmations: "Fechamentos de confirmação",
+  count: "Fechamentos consecutivos",
+  fast: "Período rápido",
+  slow: "Período lento",
+  signal: "Período do sinal",
+  "smooth k": "Suavização de K",
+  "smooth d": "Suavização de D",
+  multiplier: "Multiplicador",
+  tick: "Acréscimo ao gatilho",
+  deviations: "Desvios-padrão",
+  start: "Aceleração inicial",
+  increment: "Incremento de aceleração",
+  maximum: "Aceleração máxima",
+  left: "Barras à esquerda do pivô",
+  right: "Barras à direita do pivô",
 };
 
 export function parameterLabel(key: string, strategy?: Strategy): string {

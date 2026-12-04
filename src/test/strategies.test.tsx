@@ -7,7 +7,7 @@ import { api, apiBase, request } from "../api";
 import { Strategies } from "../components/Strategies";
 import { StrategyDetail } from "../components/StrategyDetail";
 import { Combinations } from "../components/Combinations";
-import { session } from "../mocks/fixtures";
+import { session, strategies as catalog } from "../mocks/fixtures";
 import type { CombinationDefinition, Run } from "../types";
 import { server } from "./setup";
 
@@ -40,7 +40,9 @@ it("lista o catálogo completo e cadastros, com busca sem acentos e filtros", as
   expect(
     screen.getByRole("link", { name: "Saída trailing ATR" }),
   ).toBeInTheDocument();
-  expect(screen.getByText(`35 de 35 estratégias`)).toBeInTheDocument();
+  expect(
+    screen.getByText(`1–50 de ${catalog.length + 1} estratégias`),
+  ).toBeInTheDocument();
   expect(
     screen.getByRole("columnheader", { name: "Ações" }),
   ).toBeInTheDocument();
@@ -54,7 +56,9 @@ it("lista o catálogo completo e cadastros, com busca sem acentos e filtros", as
   expect(
     screen.getByRole("link", { name: "Recuperação Bollinger" }),
   ).toBeInTheDocument();
-  expect(screen.getByText("2 de 35 estratégias")).toBeInTheDocument();
+  expect(
+    screen.getByText(`1–4 de 4 estratégias · ${catalog.length + 1} no total`),
+  ).toBeInTheDocument();
   expect(
     screen.queryByRole("columnheader", { name: "Ações" }),
   ).not.toBeInTheDocument();
@@ -199,6 +203,10 @@ it("cancela e bloqueia exclusão na lista quando há processamento vinculado", a
   const saved = await api.saveCombination(definition());
   const run = await api.createRun(session.id, { combination_id: saved.id });
   render(<Strategies />);
+  await userEvent.selectOptions(
+    await screen.findByLabelText("Linhas por página: Catálogo"),
+    "100",
+  );
   const remove = await screen.findByRole("button", {
     name: "Excluir combinação Minha combinação",
   });

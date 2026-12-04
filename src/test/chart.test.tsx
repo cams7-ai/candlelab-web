@@ -1,24 +1,49 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { useState } from "react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { vi, it, expect } from "vitest";
 import { candles, makeSeries, runs } from "../mocks/fixtures";
+import { createChart } from "lightweight-charts";
 const mocks = vi.hoisted(() => {
-  const series = () => ({ setData: vi.fn(), createPriceLine: vi.fn() });
+  const series = () => ({
+    setData: vi.fn(),
+    attachPrimitive: vi.fn(),
+    detachPrimitive: vi.fn(),
+    applyOptions: vi.fn(),
+    setSeriesOrder: vi.fn(),
+    createPriceLine: vi.fn(
+      (_options: { price: number; [key: string]: unknown }) => ({
+        applyOptions: vi.fn(),
+      }),
+    ),
+    removePriceLine: vi.fn(),
+  });
   const price = series();
   const lines: ReturnType<typeof series>[] = [];
   const timeScale = {
     fitContent: vi.fn(),
+    subscribeVisibleLogicalRangeChange: vi.fn(),
+    unsubscribeVisibleLogicalRangeChange: vi.fn(),
     getVisibleLogicalRange: vi.fn(() => ({ from: 0, to: 100 })),
     setVisibleLogicalRange: vi.fn(),
   };
   const chart = {
+    addCustomSeries: vi.fn(() => series()),
     addSeries: vi.fn((type: unknown) => {
       const s = type === "candles" ? price : series();
       if (type !== "candles") lines.push(s);
       return s;
     }),
     priceScale: () => ({ applyOptions: vi.fn() }),
-    panes: () => [{ setHeight: vi.fn() }],
+    panes: () => [
+      {
+        setStretchFactor: vi.fn(),
+        attachPrimitive: vi.fn(),
+        detachPrimitive: vi.fn(),
+      },
+    ],
     timeScale: () => timeScale,
+    subscribeCrosshairMove: vi.fn(),
+    unsubscribeCrosshairMove: vi.fn(),
     remove: vi.fn(),
   };
   return {
@@ -36,14 +61,458 @@ vi.mock("lightweight-charts", () => ({
   HistogramSeries: "histogram",
   ColorType: { Solid: "solid" },
   LineStyle: { Dashed: 2 },
+  LineType: { WithSteps: 1 },
   createChart: vi.fn(() => mocks.chart),
-  createSeriesMarkers: vi.fn(() => ({
-    detach: mocks.detach,
-    setMarkers: mocks.setMarkers,
-  })),
 }));
+vi.mock("../tradeMarkersPrimitive", async (importOriginal) => {
+  const original =
+    await importOriginal<typeof import("../tradeMarkersPrimitive")>();
+  return {
+    ...original,
+    TradeMarkersPrimitive: class extends original.TradeMarkersPrimitive {
+      setMarkers(markers: import("../tradeMarkersPrimitive").TradeMarker[]) {
+        mocks.setMarkers(markers);
+        super.setMarkers(markers);
+      }
+      detach() {
+        mocks.detach();
+        super.detach();
+      }
+    },
+  };
+});
 import type { Run } from "../types";
 import { Chart, chartTime, markersFor } from "../components/Chart";
+import { tradeColors } from "../tradeOutcomes";
+it("exibe o volume original dos candles mesmo sem indicadores", () => {
+  const source = [
+    { ...candles[0], open: "10", close: "11", base_volume: "125.5" },
+    { ...candles[1], open: "11", close: "10", base_volume: "0" },
+    { ...candles[2], base_volume: "invalid" },
+  ];
+  render(
+    <Chart
+      candles={source}
+      indicators={[]}
+      events={[]}
+      equity={[]}
+      signals
+      fills
+    />,
+  );
+  const volumeStart = mocks.chart.addSeries.mock.calls.length;
+  enableVolumeBars();
+  const index = mocks.chart.addSeries.mock.calls.findIndex(
+    (call, index) =>
+      index >= volumeStart && (call as unknown[])[0] === "histogram",
+  );
+  expect(index).toBeGreaterThanOrEqual(0);
+  expect(mocks.chart.addSeries.mock.calls[index]).toEqual([
+    "histogram",
+    expect.objectContaining({ priceFormat: { type: "volume" }, base: 0 }),
+    1,
+  ]);
+  expect(
+    mocks.chart.addSeries.mock.results[index].value.setData,
+  ).toHaveBeenCalledWith([
+    {
+      time: chartTime(source[0].open_time_ms),
+      value: 125.5,
+      color: "#13dfbe80",
+    },
+    { time: chartTime(source[1].open_time_ms), value: 0, color: "#ff626e80" },
+    { time: chartTime(source[2].open_time_ms) },
+  ]);
+});
+it("sobrepõe indicadores às barras de volume com escalas próprias para BTC e USDT", () => {
+  const start = mocks.chart.addSeries.mock.calls.length;
+  const scale = vi
+    .spyOn(mocks.chart, "priceScale")
+    .mockImplementation((...args: unknown[]) => {
+      const paneIndex = args[1] ?? 0;
+      const calls = mocks.chart.addSeries.mock.calls.slice(
+        start,
+      ) as unknown[][];
+      if (!calls.some((call) => (call[2] ?? 0) === paneIndex))
+        throw new Error(
+          "O painel precisa existir antes de configurar sua escala.",
+        );
+      return { applyOptions: vi.fn() };
+    });
+  render(
+    <Chart
+      candles={candles}
+      indicators={[
+        {
+          open_time_ms: candles[0].open_time_ms,
+          values: { indicador_1__value: "1000000", volume_mean: "100" },
+        },
+      ]}
+      events={[]}
+      equity={[]}
+      run={{
+        ...runs[0],
+        kind: "analysis",
+        parameters: {
+          indicators_json: JSON.stringify({
+            indicators: [
+              {
+                key: "indicador_1",
+                indicator_id: "VOLUME_24H@1",
+                parameters: {},
+              },
+            ],
+          }),
+        },
+        series_metadata: {
+          indicador_1__value: {
+            label: "Volume 24h (USDT)",
+            unit: "quote_currency",
+            pane: "indicador_1",
+            style: "line",
+            bounds: null,
+            threshold_parameters: [],
+          },
+        },
+      }}
+      signals={false}
+      fills={false}
+    />,
+  );
+  const volumeStart = mocks.chart.addSeries.mock.calls.length;
+  enableVolumeBars();
+  const calls = mocks.chart.addSeries.mock.calls.slice(
+    volumeStart,
+  ) as unknown[][];
+  expect(createChart).toHaveBeenLastCalledWith(
+    expect.any(HTMLElement),
+    expect.objectContaining({
+      leftPriceScale: expect.objectContaining({
+        visible: true,
+        minimumWidth: 72,
+      }),
+    }),
+  );
+  expect(calls).toHaveLength(4);
+  expect(calls.slice(1).map((call) => call[2])).toEqual([1, 1, 1]);
+  expect(calls[1][1]).toMatchObject({ priceScaleId: "left" });
+  expect(calls[2][1]).toMatchObject({ priceScaleId: "right" });
+  expect(calls[3][0]).toBe("histogram");
+  for (const call of calls.slice(1))
+    expect(call[1]).toMatchObject({ lastValueVisible: false, title: "" });
+  const legend = screen.getByRole("group", {
+    name: "Legenda do painel de volume",
+  });
+  expect(legend).toHaveTextContent(
+    "Volume por candle · ativo base · eixo direito",
+  );
+  expect(legend).toHaveTextContent(
+    "Volume 24h (USDT) · moeda de cotação · eixo esquerdo",
+  );
+  expect(
+    mocks.chart.addSeries.mock.results[volumeStart + 3].value.setSeriesOrder,
+  ).toHaveBeenCalledWith(0);
+  scale.mockRestore();
+});
+it("mantém ADL acumulado em painel próprio sem misturá-lo ao volume por candle", () => {
+  const start = mocks.chart.addSeries.mock.calls.length;
+  const points = [
+    {
+      open_time_ms: candles[0].open_time_ms,
+      values: { adl__value: "-12214.79", media__value: "100" },
+    },
+  ];
+  render(
+    <Chart
+      candles={candles}
+      indicators={points}
+      events={[]}
+      equity={[]}
+      run={{
+        ...runs[0],
+        kind: "analysis",
+        parameters: {
+          indicators_json: JSON.stringify({
+            indicators: [
+              { key: "adl", indicator_id: "ADL@1", parameters: {} },
+              { key: "media", indicator_id: "VOLUME_MEAN@1", parameters: {} },
+            ],
+          }),
+        },
+        series_metadata: {
+          adl__value: {
+            label: "ADL",
+            unit: "volume",
+            pane: "adl",
+            style: "line",
+            bounds: null,
+            threshold_parameters: [],
+          },
+          media__value: {
+            label: "Média de volume",
+            unit: "volume",
+            pane: "media",
+            style: "line",
+            bounds: null,
+            threshold_parameters: [],
+          },
+        },
+      }}
+      signals={false}
+      fills={false}
+    />,
+  );
+  const volumeStart = mocks.chart.addSeries.mock.calls.length;
+  enableVolumeBars();
+  const calls = mocks.chart.addSeries.mock.calls.slice(
+    volumeStart,
+  ) as unknown[][];
+  expect(calls).toHaveLength(4);
+  expect(calls[1]).toEqual([
+    "line",
+    expect.objectContaining({
+      title: "ADL",
+      lastValueVisible: true,
+      priceFormat: { type: "volume" },
+    }),
+    1,
+  ]);
+  expect(calls[2][2]).toBe(2);
+  expect(calls[3][2]).toBe(2);
+  expect(
+    mocks.chart.addSeries.mock.results[volumeStart + 1].value.setData,
+  ).toHaveBeenCalledWith([
+    { time: chartTime(points[0].open_time_ms), value: -12214.79 },
+  ]);
+  const legend = screen.getByRole("group", {
+    name: "Legenda do painel de volume",
+  });
+  expect(legend).not.toHaveTextContent("ADL");
+  expect(legend).toHaveTextContent("Média de volume");
+});
+it("organiza uma análise mista sem duplicar barras ou unir acumulativos e osciladores", () => {
+  const start = mocks.chart.addSeries.mock.calls.length;
+  const selected = [
+    ["vol", "VOLUME@1", ["value", "mean"]],
+    ["obv", "OBV@1", ["value"]],
+    ["cvd", "CVD@1", ["value"]],
+    ["pvo", "PVO@1", ["value", "signal"]],
+    ["vwma", "VWMA@1", ["value"]],
+    ["net", "NET_VOLUME@1", ["value"]],
+    ["taker", "TAKER_VOLUME@1", ["buy", "sell", "delta"]],
+  ] as const;
+  const metadata = Object.fromEntries(
+    selected.flatMap(([key, , outputs]) =>
+      outputs.map((output) => [
+        key + "__" + output,
+        {
+          label: key + " " + output,
+          unit: key === "vwma" ? "price" : "volume",
+          pane: key,
+          style:
+            key === "taker" || key === "net" || key === "vol"
+              ? ("histogram" as const)
+              : ("line" as const),
+          bounds: null,
+        },
+      ]),
+    ),
+  );
+  render(
+    <Chart
+      candles={candles}
+      indicators={[
+        {
+          open_time_ms: candles[0].open_time_ms,
+          values: Object.fromEntries(
+            Object.keys(metadata).map((key) => [key, "10"]),
+          ),
+        },
+      ]}
+      events={[]}
+      equity={[]}
+      signals={false}
+      fills={false}
+      run={{
+        ...runs[0],
+        kind: "analysis",
+        parameters: {
+          indicators_json: JSON.stringify({
+            indicators: selected.map(([key, indicator_id]) => ({
+              key,
+              indicator_id,
+              parameters: {},
+            })),
+          }),
+        },
+        series_metadata: metadata,
+      }}
+    />,
+  );
+  const volumeStart = mocks.chart.addSeries.mock.calls.length;
+  enableVolumeBars();
+  const calls = mocks.chart.addSeries.mock.calls.slice(
+    volumeStart,
+  ) as unknown[][];
+  // Price, mean, OBV, CVD, PVO + signal, VWMA, net, taker x3, original bars.
+  expect(calls).toHaveLength(12);
+  expect(calls.map((call) => call[2] ?? 0)).toEqual([
+    0, 1, 2, 3, 4, 4, 0, 1, 1, 1, 1, 1,
+  ]);
+  expect(calls[1][0]).toBe("line");
+  expect(calls[11][0]).toBe("histogram");
+  const legend = screen.getByRole("group", {
+    name: "Legenda do painel de volume",
+  });
+  expect(legend).toHaveTextContent("vol mean");
+  expect(legend).not.toHaveTextContent("vol value");
+  for (const label of ["obv", "cvd", "pvo", "vwma"])
+    expect(legend).not.toHaveTextContent(label);
+  const takerColors = calls
+    .slice(8, 11)
+    .map((call) => (call[1] as { color: string }).color);
+  expect(new Set(takerColors).size).toBe(3);
+});
+it("controla indicadores, operações e volume com os padrões solicitados e preserva o enquadramento", () => {
+  const events = makeSeries(runs[0], candles).events;
+  render(
+    <Chart
+      candles={candles}
+      indicators={[
+        {
+          open_time_ms: candles[0].open_time_ms,
+          values: { daily_peak: "10000" },
+        },
+      ]}
+      events={events}
+      equity={[{ open_time_ms: candles[0].open_time_ms, equity: "10000" }]}
+      signals
+      fills
+      run={{
+        ...runs[0],
+        series_metadata: {
+          daily_peak: {
+            label: "Pico diário",
+            unit: "quote_currency",
+            pane: "daily",
+            style: "line",
+            bounds: null,
+          },
+        },
+      }}
+    />,
+  );
+  openChartOptions();
+  const technical = screen.getByRole("checkbox", {
+    name: "Indicadores técnicos",
+  });
+  const operations = screen.getByRole("checkbox", {
+    name: "Indicadores de compra/venda",
+  });
+  const volume = screen.getByRole("checkbox", { name: "Barras de volume" });
+  const equity = screen.getByRole("checkbox", { name: "Patrimônio" });
+  expect(equity).toBeChecked();
+  expect(technical).toBeChecked();
+  expect(operations).toBeChecked();
+  expect(volume).not.toBeChecked();
+  expect(
+    screen.queryByRole("group", { name: "Legenda do painel de volume" }),
+  ).not.toBeInTheDocument();
+  let start = mocks.chart.addSeries.mock.calls.length;
+  mocks.timeScale.getVisibleLogicalRange.mockReturnValueOnce({
+    from: 1,
+    to: 9,
+  });
+  fireEvent.click(volume);
+  expect(mocks.timeScale.setVisibleLogicalRange).toHaveBeenLastCalledWith({
+    from: 1,
+    to: 9,
+  });
+  expect(
+    mocks.chart.addSeries.mock.calls.slice(start).map((call) => call[0]),
+  ).toEqual(["candles", "line", "histogram", "line"]);
+  start = mocks.chart.addSeries.mock.calls.length;
+  fireEvent.click(technical);
+  expect(
+    mocks.chart.addSeries.mock.calls.slice(start).map((call) => call[0]),
+  ).toEqual(["candles", "histogram", "line"]);
+  const creations = vi.mocked(createChart).mock.calls.length;
+  fireEvent.click(operations);
+  expect(mocks.setMarkers).toHaveBeenLastCalledWith([]);
+  expect(createChart).toHaveBeenCalledTimes(creations);
+  fireEvent.click(operations);
+  expect(mocks.setMarkers.mock.calls.at(-1)![0].length).toBeGreaterThan(0);
+  start = mocks.chart.addSeries.mock.calls.length;
+  fireEvent.click(volume);
+  expect(
+    mocks.chart.addSeries.mock.calls.slice(start).map((call) => call[0]),
+  ).toEqual(["candles", "line"]);
+  start = mocks.chart.addSeries.mock.calls.length;
+  fireEvent.click(equity);
+  expect(
+    mocks.chart.addSeries.mock.calls.slice(start).map((call) => call[0]),
+  ).toEqual(["candles"]);
+  fireEvent.click(equity);
+  expect(equity).toBeChecked();
+  fireEvent.click(technical);
+  expect(technical).toBeChecked();
+  expect(operations).toBeChecked();
+});
+function enableVolumeBars() {
+  openChartOptions();
+  fireEvent.click(screen.getByRole("checkbox", { name: "Barras de volume" }));
+}
+function openChartOptions() {
+  const button = screen.getByRole("button", {
+    name: "Exibir opções do gráfico",
+  });
+  if (button.getAttribute("aria-expanded") === "false") fireEvent.click(button);
+}
+it("colore vendas executadas pelo resultado líquido e mantém todos os sinais neutros", () => {
+  const base = {
+    open_time_ms: candles[0].open_time_ms,
+    occurred_at_ms: candles[0].open_time_ms,
+    quantity: "1",
+  };
+  const events: import("../types").TradeEvent[] = [
+    { ...base, id: "buy-signal", seq: 0, kind: "signal", side: "BUY" },
+    { ...base, id: "buy", seq: 1, kind: "fill", side: "BUY", price: "100" },
+    { ...base, id: "signal", seq: 2, kind: "signal", side: "SELL" },
+    { ...base, id: "sell", seq: 3, kind: "fill", side: "SELL", price: "101" },
+  ];
+  const markers = markersFor(events, true, true, "0.01");
+  expect(markers.find((marker) => marker.id === "buy-signal")).toMatchObject({
+    color: tradeColors.unknown,
+    execution: false,
+    shape: "arrowUp",
+  });
+  expect(markers.find((marker) => marker.id === "buy")).toMatchObject({
+    color: tradeColors.unknown,
+    execution: true,
+    shape: "arrowUp",
+  });
+  expect(markers.find((marker) => marker.id === "signal")?.color).toBe(
+    tradeColors.unknown,
+  );
+  expect(markers.find((marker) => marker.id === "sell")).toMatchObject({
+    color: tradeColors.loss,
+    execution: true,
+    shape: "arrowDown",
+  });
+  expect(
+    markersFor(events, false, true, "0.01").find(
+      (marker) => marker.id === "sell",
+    )?.color,
+  ).toBe(tradeColors.loss);
+  expect(
+    markersFor(events, false, true, "0").find((marker) => marker.id === "sell")
+      ?.color,
+  ).toBe(tradeColors.profit);
+  expect(
+    markersFor(events, true, true).find((marker) => marker.id === "sell")
+      ?.color,
+  ).toBe(tradeColors.unknown);
+});
 it("separa RSI de cada membro e usa seus limiares sem misturar com o preço", () => {
   const run: Run = {
     ...runs[0],
@@ -174,7 +643,15 @@ it("ancora sinais e fills em candles distintos com ordem estável", () => {
   const markers = markersFor([...events].reverse(), true, true);
   expect(markers).toHaveLength(8);
   expect(markers[0].shape).toBe("arrowUp");
-  expect(markers[1].shape).toBe("circle");
+  expect(markers[1].shape).toBe("arrowUp");
+  for (const expected of [
+    { text: "", shape: "arrowUp", position: "belowBar", execution: false },
+    { text: "", shape: "arrowDown", position: "aboveBar", execution: false },
+    { text: "", shape: "arrowUp", position: "belowBar", execution: true },
+    { text: "", shape: "arrowDown", position: "aboveBar", execution: true },
+  ]) {
+    expect(markers).toContainEqual(expect.objectContaining(expected));
+  }
   expect(Number(markers[1].time) - Number(markers[0].time)).toBe(300);
   expect(markersFor(events, false, true)).toHaveLength(4);
   expect(markersFor(events, true, false)).toHaveLength(4);
@@ -300,5 +777,719 @@ it("separa RSI aninhado e usa os limiares do membro interno", () => {
   );
   expect(series.createPriceLine).toHaveBeenCalledWith(
     expect.objectContaining({ price: 73 }),
+  );
+});
+
+it("renders a new histogram and shared pane from the run's metadata", () => {
+  const start = mocks.chart.addSeries.mock.calls.length;
+  render(
+    <Chart
+      candles={candles}
+      indicators={[
+        {
+          open_time_ms: candles[0].open_time_ms,
+          values: { custom: "0.5", reference: "0.2" },
+        },
+      ]}
+      events={[]}
+      equity={[]}
+      run={{
+        ...runs[0],
+        series_metadata: {
+          custom: {
+            label: "Impulso",
+            unit: "ratio",
+            pane: "custom-panel",
+            style: "histogram",
+            bounds: [-1, 1],
+          },
+          reference: {
+            label: "Sinal",
+            unit: "ratio",
+            pane: "custom-panel",
+            style: "line",
+          },
+        },
+      }}
+      signals
+      fills
+    />,
+  );
+  const calls = mocks.chart.addSeries.mock.calls.slice(start) as unknown[][];
+  const histogram = calls.find(
+    (c) => (c[1] as { title?: string }).title === "Impulso",
+  )!;
+  const line = calls.find(
+    (c) => (c[1] as { title?: string }).title === "Sinal",
+  )!;
+  expect(histogram[0]).toBe("histogram");
+  expect(histogram[2]).toBeGreaterThan(0);
+  expect(histogram[2]).toBe(line[2]);
+});
+
+it("shows shared stochastic thresholds once per pane", () => {
+  const start = mocks.chart.addSeries.mock.results.length;
+  render(
+    <Chart
+      candles={candles}
+      indicators={[
+        {
+          open_time_ms: candles[0].open_time_ms,
+          values: { stoch_k: "25", stoch_d: "30" },
+        },
+      ]}
+      events={[]}
+      equity={[]}
+      run={{
+        ...runs[0],
+        parameters: { oversold: "20", overbought: "80" },
+        series_metadata: Object.fromEntries(
+          ["stoch_k", "stoch_d"].map((key) => [
+            key,
+            {
+              label: key,
+              unit: "index",
+              pane: "stochastic",
+              style: "line" as const,
+              bounds: [0, 100] as [number, number],
+              threshold_parameters: ["oversold", "overbought"],
+            },
+          ]),
+        ),
+      }}
+      signals
+      fills
+    />,
+  );
+  const priceLines = mocks.chart.addSeries.mock.results
+    .slice(start)
+    .flatMap((r) => r.value.createPriceLine.mock.calls);
+  expect(priceLines).toHaveLength(2);
+  expect(priceLines.map(([options]) => options.price)).toEqual([20, 80]);
+});
+
+it("representa proteção por níveis e identifica entradas e execuções nos marcadores de risco", () => {
+  const base = {
+    id: "armed",
+    seq: 1,
+    kind: "signal" as const,
+    side: "SELL" as const,
+    signal_id: "s",
+    open_time_ms: 60000,
+    occurred_at_ms: 59999,
+  };
+  const markers = markersFor(
+    [
+      { ...base, order_type: "PROTECTIVE_STOP@1" },
+      { ...base, id: "target", order_type: "TAKE_PROFIT@1" },
+      { ...base, id: "uniform-stop", order_type: "PROTECTIVE_STOP" },
+      { ...base, id: "uniform-target", order_type: "TAKE_PROFIT" },
+      { ...base, id: "entry", side: "BUY", order_type: "REPORT_MARKET_RISK@1" },
+      { ...base, id: "fill", kind: "fill", order_type: "PROTECTIVE_STOP@1" },
+    ],
+    true,
+    true,
+  );
+  expect(markers.map((m) => m.id)).toEqual(["entry", "fill"]);
+  expect(markers.map((m) => m.text)).toEqual(["", ""]);
+  expect(markers.map((m) => m.execution)).toEqual([false, true]);
+});
+
+it("mantém a origem temporal do pivô fora das escalas numéricas do gráfico", () => {
+  const before = mocks.lines.length;
+  render(
+    <Chart
+      candles={candles}
+      indicators={[
+        {
+          open_time_ms: candles[0].open_time_ms,
+          values: {
+            pivot__high: "100",
+            pivot__pivot_time_ms: String(candles[0].open_time_ms),
+          },
+        },
+      ]}
+      events={[]}
+      equity={[]}
+      run={{
+        ...runs[0],
+        kind: "analysis",
+        series_metadata: {
+          pivot__high: {
+            label: "Pivô",
+            unit: "price",
+            pane: "price",
+            style: "line",
+          },
+          pivot__pivot_time_ms: {
+            label: "Origem",
+            unit: "timestamp_ms",
+            pane: "pivot_time",
+            style: "line",
+          },
+        },
+      }}
+      signals={false}
+      fills={false}
+    />,
+  );
+  expect(mocks.lines.length).toBe(before + 1);
+  expect(
+    screen.getByText(/Valores conhecidos no fechamento/),
+  ).toBeInTheDocument();
+});
+
+it("mantém as séries da tabela sazonal fora dos painéis numéricos do gráfico", () => {
+  const before = mocks.lines.length;
+  const run = {
+    ...runs[0],
+    kind: "analysis" as const,
+    strategy_id: "INDICATOR_ANALYSIS@1",
+    summary: null,
+    parameters: {
+      indicators_json: JSON.stringify({
+        indicators: [
+          {
+            key: "ano",
+            indicator_id: "SEASONALITY_CALENDAR@1",
+            parameters: {},
+          },
+        ],
+      }),
+    },
+  };
+  render(
+    <Chart
+      candles={candles}
+      indicators={[
+        {
+          open_time_ms: candles[0].open_time_ms,
+          values: {
+            ano__m01_sample_count: "0",
+            ano__m01_mean_return_pct: null,
+          },
+        },
+      ]}
+      events={[]}
+      equity={[]}
+      run={run}
+      signals={false}
+      fills={false}
+    />,
+  );
+  expect(mocks.lines.length - before).toBe(0);
+});
+
+it("atualiza a média pelo viewport sem recriar o gráfico e oculta a linha ao desmarcar", () => {
+  mocks.timeScale.getVisibleLogicalRange.mockReturnValue({ from: 0, to: 1 });
+  const source = [
+    { ...candles[0], close: "1" },
+    { ...candles[1], close: "3" },
+    { ...candles[2], close: "8" },
+  ];
+  render(
+    <Chart
+      candles={source}
+      indicators={[]}
+      events={[]}
+      equity={[]}
+      signals={false}
+      fills={false}
+    />,
+  );
+  const before = mocks.chart.addSeries.mock.calls.length;
+  openChartOptions();
+  fireEvent.click(
+    screen.getByRole("checkbox", {
+      name: "Mostrar média dos fechamentos visíveis",
+    }),
+  );
+  expect(screen.getByLabelText("Resumo da média visível")).toHaveAttribute(
+    "data-mean",
+    "2",
+  );
+  const line = mocks.price.createPriceLine.mock.results.at(-1)!.value;
+  mocks.timeScale.getVisibleLogicalRange.mockReturnValue({ from: 1, to: 2 });
+  act(() =>
+    mocks.timeScale.subscribeVisibleLogicalRangeChange.mock.calls.at(-1)![0](),
+  );
+  expect(screen.getByLabelText("Resumo da média visível")).toHaveAttribute(
+    "data-mean",
+    "5.5",
+  );
+  expect(line.applyOptions).toHaveBeenCalledWith(
+    expect.objectContaining({ price: 5.5, lineVisible: true }),
+  );
+  expect(mocks.chart.addSeries.mock.calls.length).toBe(before);
+  openChartOptions();
+  fireEvent.click(
+    screen.getByRole("checkbox", {
+      name: "Mostrar média dos fechamentos visíveis",
+    }),
+  );
+  expect(
+    screen.queryByLabelText("Resumo da média visível"),
+  ).not.toBeInTheDocument();
+  expect(line.applyOptions).toHaveBeenCalledWith({
+    lineVisible: false,
+    axisLabelVisible: false,
+  });
+});
+it("remove a assinatura e a linha de média no descarte e permite selecionar os últimos 240", () => {
+  mocks.timeScale.getVisibleLogicalRange.mockReturnValue({ from: 0, to: 100 });
+  const { unmount } = render(
+    <Chart
+      candles={candles}
+      indicators={[]}
+      events={[]}
+      equity={[]}
+      signals={false}
+      fills={false}
+    />,
+  );
+  openChartOptions();
+  fireEvent.click(
+    screen.getByRole("checkbox", {
+      name: "Mostrar média dos fechamentos visíveis",
+    }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Últimos 240 candles" }));
+  expect(mocks.timeScale.setVisibleLogicalRange).toHaveBeenCalledWith({
+    from: 0,
+    to: candles.length - 1,
+  });
+  const callback =
+    mocks.timeScale.subscribeVisibleLogicalRangeChange.mock.calls.at(-1)![0];
+  const line = mocks.price.createPriceLine.mock.results.at(-1)!.value;
+  unmount();
+  expect(
+    mocks.timeScale.unsubscribeVisibleLogicalRangeChange,
+  ).toHaveBeenCalledWith(callback);
+  expect(mocks.price.removePriceLine).toHaveBeenCalledWith(line);
+  const calls = line.applyOptions.mock.calls.length;
+  act(() => callback());
+  expect(line.applyOptions.mock.calls.length).toBe(calls);
+});
+
+it("mantém a média indisponível em fonte vazia e recalcula quando a fonte muda", () => {
+  mocks.timeScale.getVisibleLogicalRange.mockReturnValue({ from: 0, to: 1 });
+  const { rerender } = render(
+    <Chart
+      candles={[]}
+      indicators={[]}
+      events={[]}
+      equity={[]}
+      signals={false}
+      fills={false}
+    />,
+  );
+  openChartOptions();
+  fireEvent.click(
+    screen.getByRole("checkbox", {
+      name: "Mostrar média dos fechamentos visíveis",
+    }),
+  );
+  expect(screen.getByLabelText("Resumo da média visível")).toHaveAttribute(
+    "data-count",
+    "0",
+  );
+  expect(
+    screen.getByRole("button", { name: "Últimos 240 candles" }),
+  ).toBeDisabled();
+  rerender(
+    <Chart
+      candles={[
+        { ...candles[0], close: "1" },
+        { ...candles[1], close: "3" },
+      ]}
+      indicators={[]}
+      events={[]}
+      equity={[]}
+      signals={false}
+      fills={false}
+    />,
+  );
+  expect(screen.getByLabelText("Resumo da média visível")).toHaveAttribute(
+    "data-mean",
+    "2",
+  );
+  rerender(
+    <Chart
+      candles={[
+        { ...candles[0], close: "2" },
+        { ...candles[1], close: "4" },
+      ]}
+      indicators={[]}
+      events={[]}
+      equity={[]}
+      signals={false}
+      fills={false}
+    />,
+  );
+  expect(screen.getByLabelText("Resumo da média visível")).toHaveAttribute(
+    "data-mean",
+    "3",
+  );
+});
+
+it("alterna para Barras de Bollinger sem recriar gráfico ou marcadores e restaura candles", () => {
+  render(
+    <Chart
+      candles={candles}
+      indicators={[]}
+      events={[]}
+      equity={[]}
+      signals={true}
+      fills={true}
+    />,
+  );
+  const before = mocks.chart.addSeries.mock.calls.length,
+    removed = mocks.chart.remove.mock.calls.length,
+    detached = mocks.detach.mock.calls.length;
+  openChartOptions();
+  fireEvent.click(
+    screen.getByRole("checkbox", {
+      name: "Mostrar Barras de Bollinger com pavios largos",
+    }),
+  );
+  const custom = mocks.chart.addCustomSeries.mock.results.at(-1)!.value;
+  expect(custom.setSeriesOrder).toHaveBeenCalledWith(1);
+  expect(custom.setData).toHaveBeenCalledWith(
+    mocks.price.setData.mock.calls.at(-1)![0],
+  );
+  expect(mocks.price.applyOptions).toHaveBeenCalledWith(
+    expect.objectContaining({ upColor: "#00000000", wickVisible: false }),
+  );
+  expect(mocks.chart.addSeries.mock.calls.length).toBe(before);
+  expect(mocks.chart.remove.mock.calls.length).toBe(removed);
+  expect(mocks.detach.mock.calls.length).toBe(detached);
+  fireEvent.click(screen.getByRole("button", { name: "Últimos 60 candles" }));
+  expect(mocks.timeScale.setVisibleLogicalRange).toHaveBeenCalledWith({
+    from: candles.length - 60,
+    to: candles.length - 1,
+  });
+  openChartOptions();
+  fireEvent.click(
+    screen.getByRole("checkbox", {
+      name: "Mostrar Barras de Bollinger com pavios largos",
+    }),
+  );
+  expect(custom.applyOptions).toHaveBeenCalledWith({ visible: false });
+  expect(mocks.price.applyOptions).toHaveBeenCalledWith(
+    expect.objectContaining({ upColor: "#13dfbe", wickVisible: true }),
+  );
+});
+it("alterna caixas UTC sem recriar séries e solta a primitiva ao desmontar", () => {
+  const view = render(
+    <Chart
+      candles={candles}
+      indicators={[]}
+      events={[]}
+      equity={[]}
+      signals={true}
+      fills={true}
+    />,
+  );
+  const count = mocks.chart.addSeries.mock.calls.length,
+    removed = mocks.chart.remove.mock.calls.length;
+  const attached = mocks.price.attachPrimitive.mock.calls.length;
+  openChartOptions();
+  const toggle = screen.getByRole("checkbox", {
+    name: "Mostrar caixas diárias UTC",
+  });
+  expect(
+    screen.queryByLabelText("Resumo das caixas diárias UTC"),
+  ).not.toBeInTheDocument();
+  fireEvent.click(toggle);
+  expect(screen.getByText(/Desenho retrospectivo/)).toBeInTheDocument();
+  expect(mocks.price.attachPrimitive.mock.calls.length).toBe(attached + 1);
+  const primitive = mocks.price.attachPrimitive.mock.calls.at(-1)![0];
+  fireEvent.click(toggle);
+  fireEvent.click(toggle);
+  expect(mocks.price.attachPrimitive.mock.calls.length).toBe(attached + 1);
+  expect(mocks.chart.addSeries.mock.calls.length).toBe(count);
+  expect(mocks.chart.remove.mock.calls.length).toBe(removed);
+  view.unmount();
+  expect(mocks.price.detachPrimitive).toHaveBeenCalledWith(primitive);
+});
+
+it("recolhe opções sem ocultar zoom, preserva camadas e devolve foco com Escape", () => {
+  const data = makeSeries(runs[0], candles);
+  function InteractiveChart() {
+    const [signals, setSignals] = useState(true);
+    const [fills, setFills] = useState(true);
+    return (
+      <Chart
+        candles={candles}
+        {...data}
+        run={runs[0]}
+        signals={signals}
+        fills={fills}
+        onSignalsChange={setSignals}
+        onFillsChange={setFills}
+      />
+    );
+  }
+  render(<InteractiveChart />);
+  const trigger = screen.getByRole("button", {
+    name: "Exibir opções do gráfico",
+  });
+  const active = screen.getByLabelText("Camadas ativas do gráfico");
+  expect(trigger).toHaveAttribute("aria-expanded", "false");
+  expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Zoom +" })).toBeVisible();
+  expect(
+    screen.getByRole("button", { name: "Exportar PDF da visualização" }),
+  ).toBeVisible();
+  expect(active).toHaveTextContent("Sinais");
+  expect(active).toHaveTextContent("Execuções");
+  const rangeCalls = mocks.timeScale.setVisibleLogicalRange.mock.calls.length;
+  const removeCalls = mocks.chart.remove.mock.calls.length;
+  openChartOptions();
+  fireEvent.click(screen.getByRole("checkbox", { name: "Sinais" }));
+  expect(mocks.setMarkers).toHaveBeenLastCalledWith(
+    markersFor(data.events, false, true),
+  );
+  expect(within(active).queryByText("Sinais")).not.toBeInTheDocument();
+  fireEvent.click(
+    screen.getByRole("checkbox", { name: "Mostrar caixas diárias UTC" }),
+  );
+  const boxes = screen.getByRole("group", { name: "Caixas UTC" });
+  fireEvent.change(within(boxes).getByRole("combobox"), {
+    target: { value: "week" },
+  });
+  fireEvent.click(
+    within(boxes).getByRole("checkbox", {
+      name: "Heikin Ashi nas caixas de período",
+    }),
+  );
+  fireEvent.keyDown(within(boxes).getByRole("combobox"), { key: "Escape" });
+  expect(trigger).toHaveFocus();
+  expect(trigger).toHaveAttribute("aria-expanded", "false");
+  expect(active).toHaveTextContent("Caixas UTC · Semana · Heikin Ashi");
+  expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+  openChartOptions();
+  expect(screen.getByRole("checkbox", { name: "Sinais" })).not.toBeChecked();
+  expect(
+    screen.getByRole("combobox", { name: "Período das caixas UTC" }),
+  ).toHaveValue("week");
+  expect(mocks.timeScale.setVisibleLogicalRange).toHaveBeenCalledTimes(
+    rangeCalls,
+  );
+  expect(mocks.chart.remove).toHaveBeenCalledTimes(removeCalls);
+  fireEvent.keyDown(trigger, { key: "Escape" });
+  expect(trigger).toHaveAttribute("aria-expanded", "false");
+});
+
+it("omite controles de operações nas análises de indicadores", () => {
+  render(
+    <Chart
+      candles={candles}
+      indicators={[]}
+      events={[]}
+      equity={[]}
+      run={{ ...runs[0], kind: "analysis" }}
+      signals
+      fills
+      onSignalsChange={vi.fn()}
+      onFillsChange={vi.fn()}
+    />,
+  );
+  openChartOptions();
+  expect(
+    screen.queryByRole("checkbox", { name: "Sinais" }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("checkbox", { name: "Execuções" }),
+  ).not.toBeInTheDocument();
+  expect(screen.getByLabelText("Camadas ativas do gráfico")).toHaveTextContent(
+    "Nenhuma camada adicional",
+  );
+});
+
+it("omite painéis de indicadores sem valores e preserva séries válidas de zero", () => {
+  const start = mocks.chart.addSeries.mock.calls.length;
+  const run: Run = {
+    ...runs[0],
+    series_metadata: {
+      daily_peak: {
+        label: "Pico diário",
+        unit: "quote_currency",
+        pane: "daily_equity",
+        style: "line",
+        bounds: null,
+        threshold_parameters: [],
+      },
+      daily_blocked: {
+        label: "Bloqueio diário",
+        unit: "state",
+        pane: "daily_blocked",
+        style: "line",
+        bounds: [0, 1],
+        threshold_parameters: [],
+      },
+      invalid: {
+        label: "Inválido",
+        unit: "price",
+        pane: "invalid",
+        style: "line",
+        bounds: null,
+        threshold_parameters: [],
+      },
+    },
+  };
+  const points = [
+    {
+      open_time_ms: candles[0].open_time_ms,
+      values: { daily_peak: null, daily_blocked: "0", invalid: "Infinity" },
+    },
+    {
+      open_time_ms: candles[1].open_time_ms,
+      values: { daily_peak: null, daily_blocked: "0", invalid: null },
+    },
+  ];
+  const view = render(
+    <Chart
+      candles={candles}
+      indicators={points}
+      events={[]}
+      equity={[]}
+      run={run}
+      signals
+      fills
+    />,
+  );
+  let calls = mocks.chart.addSeries.mock.calls.slice(start) as unknown[][];
+  expect(calls).toHaveLength(2);
+  expect((calls[1][1] as { title: string }).title).toBe("Bloqueio diário");
+  expect(calls[1][2]).toBe(1);
+  expect(calls[1][1]).toMatchObject({ lineType: 1 });
+  const before = mocks.chart.addSeries.mock.calls.length;
+  view.rerender(
+    <Chart
+      candles={candles}
+      indicators={points.map((point) => ({
+        ...point,
+        values: { ...point.values, daily_peak: "1000" },
+      }))}
+      events={[]}
+      equity={[]}
+      run={run}
+      signals
+      fills
+    />,
+  );
+  calls = mocks.chart.addSeries.mock.calls.slice(before) as unknown[][];
+  expect(calls).toHaveLength(3);
+  expect((calls[1][1] as { title: string }).title).toBe("Pico diário");
+  expect(calls[1][1]).toMatchObject({ lineType: 1 });
+  expect(calls[1][2]).toBe(1);
+  expect((calls[2][1] as { title: string }).title).toBe("Bloqueio diário");
+  expect(calls[2][2]).toBe(2);
+});
+
+it("explica a ausência das séries diárias em processamentos antigos sem criar painéis vazios", () => {
+  const before = mocks.chart.addSeries.mock.calls.length;
+  render(
+    <Chart
+      candles={candles}
+      indicators={[
+        {
+          open_time_ms: candles[0].open_time_ms,
+          values: { daily_peak: null, daily_blocked: null },
+        },
+      ]}
+      events={[]}
+      equity={[]}
+      run={{ ...runs[0], strategy_id: "TV_BAR_UP_DOWN@1" }}
+      signals
+      fills
+    />,
+  );
+  expect(screen.getByRole("note")).toHaveTextContent(
+    "Gere um novo processamento para calculá-los.",
+  );
+  expect(mocks.chart.addSeries.mock.calls.length - before).toBe(1);
+});
+
+it("mostra os dados do marcador sob o mouse e limpa o tooltip ao sair ou ocultar a camada", () => {
+  const events = [
+    {
+      id: "hover-buy",
+      seq: 1,
+      kind: "fill" as const,
+      side: "BUY" as const,
+      open_time_ms: candles[0].open_time_ms,
+      occurred_at_ms: candles[0].open_time_ms,
+      reason: "MARKET_ENTRY",
+      price: "123.45000001",
+      quantity: "0.00250000",
+    },
+    {
+      id: "hover-sell",
+      seq: 2,
+      kind: "signal" as const,
+      side: "SELL" as const,
+      open_time_ms: candles[0].open_time_ms,
+      occurred_at_ms: candles[0].open_time_ms,
+    },
+  ];
+  const props = {
+    candles,
+    indicators: [],
+    events,
+    equity: [],
+    signals: true,
+    fills: true,
+  };
+  const view = render(<Chart {...props} />);
+  const host = screen.getByRole("img", { name: /Gráfico de candles/ });
+  Object.defineProperties(host, {
+    clientWidth: { value: 390, configurable: true },
+    clientHeight: { value: 580, configurable: true },
+  });
+  const hover = mocks.chart.subscribeCrosshairMove.mock.calls.at(-1)![0];
+  act(() => hover({ hoveredObjectId: "hover-buy", point: { x: 380, y: 560 } }));
+  const tooltip = screen.getByRole("tooltip");
+  expect(tooltip).toHaveTextContent("Compra");
+  expect(within(tooltip).queryByText("Tipo")).not.toBeInTheDocument();
+  expect(
+    within(tooltip).getByText("Compra · MARKET_ENTRY"),
+  ).toBeInTheDocument();
+  expect(
+    within(tooltip).queryByText("Código do motivo"),
+  ).not.toBeInTheDocument();
+  expect(tooltip).toHaveTextContent("Preço123,45000001");
+  expect(tooltip).toHaveTextContent("Quantidade0,00250000");
+  expect(tooltip.style.left).toBe("102px");
+  act(() => hover({ hoveredObjectId: "hover-sell", point: { x: 50, y: 50 } }));
+  expect(screen.getByRole("tooltip")).toHaveTextContent("Venda");
+  expect(
+    within(screen.getByRole("tooltip")).getAllByText("Venda"),
+  ).toHaveLength(1);
+  expect(
+    within(screen.getByRole("tooltip")).queryByText("Preço"),
+  ).not.toBeInTheDocument();
+  expect(
+    within(screen.getByRole("tooltip")).queryByText("Quantidade"),
+  ).not.toBeInTheDocument();
+  act(() => hover({ point: { x: 50, y: 50 } }));
+  expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+  act(() => hover({ hoveredObjectId: "hover-buy", point: { x: 50, y: 50 } }));
+  fireEvent.mouseLeave(host.parentElement!);
+  expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+  act(() => hover({ hoveredObjectId: "hover-buy", point: { x: 50, y: 50 } }));
+  view.rerender(<Chart {...props} fills={false} />);
+  expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+  expect(mocks.chart.unsubscribeCrosshairMove).toHaveBeenCalledWith(hover);
+  const filteredHover =
+    mocks.chart.subscribeCrosshairMove.mock.calls.at(-1)![0];
+  act(() =>
+    filteredHover({ hoveredObjectId: "hover-buy", point: { x: 50, y: 50 } }),
+  );
+  expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+  view.unmount();
+  expect(mocks.chart.unsubscribeCrosshairMove).toHaveBeenCalledWith(
+    filteredHover,
   );
 });

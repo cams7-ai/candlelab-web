@@ -22,7 +22,7 @@ export function ParameterSelect({
       aria-describedby={describedBy}
       onChange={(event) => onChange(event.target.value)}
     >
-      {!schema.enum?.includes(value) && (
+      {!schema.enum?.some((option) => String(option) === value) && (
         <option value="">Selecione uma opção</option>
       )}
       {schema.enum?.map((option) => (

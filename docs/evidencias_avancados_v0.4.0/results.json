@@ -1,0 +1,42 @@
+{
+  "version": "0.4.0",
+  "browser": "158.0.8127.88",
+  "runId": "3a259d35f3404851b815682a0175001c",
+  "kind": "analysis",
+  "policy": {
+    "engine_version": "CANDLELAB_ANALYSIS@1",
+    "execution_policy": "NO_ORDERS@1",
+    "analysis_contract": "INDICATOR_ANALYSIS@1",
+    "numeric_policy": "DECIMAL50_HALF_EVEN_MONEY120_V1",
+    "quantity_step": "0.000001",
+    "instrument_version": "SIMULATED_STEP_V1",
+    "strategy_data_policy": "OHLCV_CLOSE@1",
+    "slippage": "0"
+  },
+  "parameters": {
+    "indicators_json": "{\"indicators\":[{\"key\":\"indicador_1\",\"indicator_id\":\"SMA@1\",\"parameters\":{\"period\":2}},{\"key\":\"indicador_2\",\"indicator_id\":\"MCGINLEY@1\",\"parameters\":{\"period\":14}},{\"key\":\"indicador_3\",\"indicator_id\":\"STOCH_RSI@1\",\"parameters\":{\"rsi_period\":14,\"stoch_period\":14,\"k_period\":3,\"d_period\":3},\"outputs\":[\"k\"]},{\"key\":\"indicador_4\",\"indicator_id\":\"RCI@1\",\"parameters\":{\"period\":14}},{\"key\":\"indicador_5\",\"indicator_id\":\"KLINGER@1\",\"parameters\":{\"fast\":34,\"slow\":55,\"signal\":13},\"outputs\":[\"value\"]},{\"key\":\"indicador_6\",\"indicator_id\":\"STOCHASTIC_MOMENTUM@1\",\"parameters\":{\"period\":10,\"smooth\":3,\"signal\":3}}]}"
+  },
+  "points": 865,
+  "selected_columns": [
+    "indicador_1__value",
+    "indicador_2__value",
+    "indicador_3__k",
+    "indicador_4__value",
+    "indicador_5__value",
+    "indicador_6__value",
+    "indicador_6__signal"
+  ],
+  "export_pages": 10,
+  "exports": [
+    "CSV",
+    "JSON"
+  ],
+  "events": 0,
+  "equity": 0,
+  "summary": null,
+  "viewports": [
+    1440,
+    390
+  ],
+  "errors": []
+}

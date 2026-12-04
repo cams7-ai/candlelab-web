@@ -1,0 +1,64 @@
+{
+  "version": "0.4.0",
+  "browser": "158.0.8127.88",
+  "runId": "633e74f9d093475f87feab068d95a8c8",
+  "kind": "analysis",
+  "policy": {
+    "engine_version": "CANDLELAB_ANALYSIS@1",
+    "execution_policy": "NO_ORDERS@1",
+    "analysis_contract": "INDICATOR_ANALYSIS@1",
+    "numeric_policy": "DECIMAL50_HALF_EVEN_MONEY120_V1",
+    "quantity_step": "0.000001",
+    "instrument_version": "SIMULATED_STEP_V1",
+    "strategy_data_policy": "OHLCV_CLOSE@1",
+    "slippage": "0"
+  },
+  "parameters": {
+    "indicators_json": "{\"indicators\":[{\"key\":\"indicador_1\",\"indicator_id\":\"SMA@1\",\"parameters\":{\"period\":2}},{\"key\":\"indicador_2\",\"indicator_id\":\"PIVOT_FIB_EXTENSION@1\",\"parameters\":{\"left\":3,\"right\":3},\"outputs\":[\"r_1618\",\"c_time_ms\"]},{\"key\":\"indicador_3\",\"indicator_id\":\"PIVOT_FIB_RETRACEMENT@1\",\"parameters\":{\"left\":3,\"right\":3},\"outputs\":[\"r_0618\",\"c_time_ms\"]},{\"key\":\"indicador_4\",\"indicator_id\":\"PIVOT_PITCHFORK@1\",\"parameters\":{\"left\":3,\"right\":3},\"outputs\":[\"median\",\"c_time_ms\"]},{\"key\":\"indicador_5\",\"indicator_id\":\"PIVOT_TRENDLINE@1\",\"parameters\":{\"left\":3,\"right\":3,\"side\":\"low\"},\"outputs\":[\"value\",\"second_time_ms\"]},{\"key\":\"indicador_6\",\"indicator_id\":\"CHOP_ZONE@1\",\"parameters\":{\"ema_period\":34,\"atr_period\":14,\"threshold\":\"0.1\"}},{\"key\":\"indicador_7\",\"indicator_id\":\"RANGE_GAPS@1\",\"parameters\":{},\"outputs\":[\"direction\"]}]}"
+  },
+  "points": 1200,
+  "selected_columns": [
+    "indicador_1__value",
+    "indicador_2__r_1618",
+    "indicador_2__c_time_ms",
+    "indicador_3__r_0618",
+    "indicador_3__c_time_ms",
+    "indicador_4__median",
+    "indicador_4__c_time_ms",
+    "indicador_5__value",
+    "indicador_5__second_time_ms",
+    "indicador_6__value",
+    "indicador_6__zone",
+    "indicador_7__direction"
+  ],
+  "export_pages": 12,
+  "pdf_indicator_pages": 6,
+  "pdf_candle_pages": 6,
+  "exports": [
+    "CSV",
+    "JSON"
+  ],
+  "events": 0,
+  "equity": 0,
+  "summary": null,
+  "viewports": [
+    1440,
+    390
+  ],
+  "errors": [],
+  "pdf_pages": 8,
+  "pdf_panel_pages": 5,
+  "pdf_origin_pages": 1,
+  "rendered_and_visually_reviewed_pages": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+  ],
+  "pdf_sha256": "4af3792b676ed3b8dccdd2378a0b0198272f55638124df2758198cfc53861a5c",
+  "pdf_all_selected_columns_verified": true
+}

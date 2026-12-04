@@ -1,0 +1,126 @@
+{
+  "version": "0.4.0",
+  "browser": "158.0.8127.88",
+  "runId": "bd0ba05a98804d1ca5b2f891c25d608a",
+  "points": 10176,
+  "selected": [
+    {
+      "key": "indicador_1",
+      "indicator_id": "SEASONALITY_MONTH@1",
+      "parameters": {
+        "month": 1
+      }
+    },
+    {
+      "key": "indicador_2",
+      "indicator_id": "SEASONALITY_MONTH@1",
+      "parameters": {
+        "month": 2
+      }
+    }
+  ],
+  "metadata": {
+    "indicador_1__mean_return_pct": {
+      "label": "indicador_1 · Retorno médio mensal (%)",
+      "unit": "percent",
+      "pane": "indicador_1",
+      "style": "line",
+      "bounds": null,
+      "threshold_parameters": []
+    },
+    "indicador_1__stddev_sample_pct": {
+      "label": "indicador_1 · Desvio amostral (%)",
+      "unit": "percent",
+      "pane": "indicador_1_deviation",
+      "style": "line",
+      "bounds": null,
+      "threshold_parameters": []
+    },
+    "indicador_1__sample_count": {
+      "label": "indicador_1 · Meses completos na amostra",
+      "unit": "count",
+      "pane": "indicador_1_samples",
+      "style": "line",
+      "bounds": null,
+      "threshold_parameters": []
+    },
+    "indicador_1__last_return_pct": {
+      "label": "indicador_1 · Último retorno mensal (%)",
+      "unit": "percent",
+      "pane": "indicador_1",
+      "style": "line",
+      "bounds": null,
+      "threshold_parameters": []
+    },
+    "indicador_1__last_month_time_ms": {
+      "label": "indicador_1 · Origem do último mês (UTC ms)",
+      "unit": "timestamp_ms",
+      "pane": "indicador_1_time",
+      "style": "line",
+      "bounds": null,
+      "threshold_parameters": []
+    },
+    "indicador_2__mean_return_pct": {
+      "label": "indicador_2 · Retorno médio mensal (%)",
+      "unit": "percent",
+      "pane": "indicador_2",
+      "style": "line",
+      "bounds": null,
+      "threshold_parameters": []
+    },
+    "indicador_2__stddev_sample_pct": {
+      "label": "indicador_2 · Desvio amostral (%)",
+      "unit": "percent",
+      "pane": "indicador_2_deviation",
+      "style": "line",
+      "bounds": null,
+      "threshold_parameters": []
+    },
+    "indicador_2__sample_count": {
+      "label": "indicador_2 · Meses completos na amostra",
+      "unit": "count",
+      "pane": "indicador_2_samples",
+      "style": "line",
+      "bounds": null,
+      "threshold_parameters": []
+    },
+    "indicador_2__last_return_pct": {
+      "label": "indicador_2 · Último retorno mensal (%)",
+      "unit": "percent",
+      "pane": "indicador_2",
+      "style": "line",
+      "bounds": null,
+      "threshold_parameters": []
+    },
+    "indicador_2__last_month_time_ms": {
+      "label": "indicador_2 · Origem do último mês (UTC ms)",
+      "unit": "timestamp_ms",
+      "pane": "indicador_2_time",
+      "style": "line",
+      "bounds": null,
+      "threshold_parameters": []
+    }
+  },
+  "finalValues": {
+    "indicador_1__mean_return_pct": "-0.350497409160665000635057103432950834248727596754",
+    "indicador_1__stddev_sample_pct": "13.876058444467525537956596081826773963094297638247",
+    "indicador_1__sample_count": "2",
+    "indicador_1__last_return_pct": "-10.162352431384508594071687259785453690383408856838",
+    "indicador_1__last_month_time_ms": "1767225600000",
+    "indicador_2__mean_return_pct": "-16.297880765030605776852063122328376432627174272718",
+    "indicador_2__stddev_sample_pct": "1.9132935681170503624987514511249014550247017315312",
+    "indicador_2__sample_count": "2",
+    "indicador_2__last_return_pct": "-14.944977908614433885226393840065734413159074485878",
+    "indicador_2__last_month_time_ms": "1769904000000"
+  },
+  "exports": [
+    "CSV",
+    "JSON"
+  ],
+  "export_pages": 42,
+  "viewports": [
+    1440,
+    390
+  ],
+  "errors": []
+}

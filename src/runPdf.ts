@@ -1,3 +1,5 @@
+import { isAnalysis, analysisParameters } from "./analysis";
+import { eventDetails } from "./eventPresentation";
 import {
   isAuxiliaryParameter,
   runAuxiliaryFiles,
@@ -5,11 +7,25 @@ import {
   runCombination,
 } from "./combinations";
 import { jsPDF } from "jspdf";
+import {
+  prepareAnalysisPdf,
+  prepareReportPanels,
+  drawAnalysisPdf,
+  preparePdfTradeMarkers,
+  drawPdfTradeLegend,
+  drawPdfExecutionLines,
+  drawPdfSeries,
+  isPdfPriceOverlay,
+  pdfMutedColor,
+  PDF_TRADE_MARKER_STYLE,
+} from "./analysisPdf";
+import { prepareBacktestPdf } from "./backtestPdf";
 import type {
   Candle,
   CombinationDefinition,
   Dataset,
   Equity,
+  Indicator,
   Run,
   Session,
   Strategy,
@@ -34,6 +50,7 @@ export interface RunReport {
   candles: Candle[];
   events: TradeEvent[];
   equity: Equity[];
+  indicators?: Indicator[];
 }
 
 // Group consecutive candles into OHLC bars so long histories remain readable on paper.
@@ -56,8 +73,15 @@ export function reportBars(candles: Candle[], maxBars = 160) {
 
 export function buildRunPdf(report: RunReport) {
   const { session, dataset, run, candles, events, equity } = report;
-  if (run.status !== "completed" || !run.summary)
+  if (run.status !== "completed" || (!run.summary && !isAnalysis(run)))
     throw new Error("O PDF está disponível para processamentos concluídos.");
+  const analysis = isAnalysis(run)
+    ? prepareAnalysisPdf(run, dataset, report.indicators ?? [], candles)
+    : undefined;
+  const backtest =
+    !isAnalysis(run) && report.indicators !== undefined
+      ? prepareBacktestPdf(run, dataset, report.indicators, candles)
+      : undefined;
   const doc = new jsPDF({
     orientation: "landscape",
     unit: "mm",
@@ -65,7 +89,7 @@ export function buildRunPdf(report: RunReport) {
     compress: true,
   });
   doc.setProperties({
-    title: `Processamento ${run.id}`,
+    title: `CandleLab | ${isAnalysis(run) ? "Análise de indicadores" : "Backtest histórico"} | ${run.id}`,
     author: "CandleLab",
     subject: session.name,
   });
@@ -80,8 +104,17 @@ export function buildRunPdf(report: RunReport) {
   };
   const header = () => {
     doc.setFillColor("#0c2632").rect(0, 0, width, 21, "F");
+    doc.setFillColor("#14b8a6").rect(0, 21, width, 1, "F");
     doc.setFont("helvetica", "bold").setTextColor("#ffffff").setFontSize(15);
-    doc.text("CandleLab | Relatório de processamento", margin, 14);
+    doc.text("CandleLab", margin, 14);
+    doc
+      .setFontSize(9)
+      .text(
+        isAnalysis(run) ? "ANÁLISE DE INDICADORES" : "BACKTEST HISTÓRICO",
+        width - margin,
+        13,
+        { align: "right" },
+      );
     doc.setFont("helvetica", "normal");
   };
   const newPage = () => {
@@ -99,7 +132,8 @@ export function buildRunPdf(report: RunReport) {
       y += 5;
     });
     doc.setFont("helvetica", "normal");
-    y += 2;
+    doc.setFillColor("#14b8a6").rect(margin + indent, y - 1, 12, 0.7, "F");
+    y += 4;
   };
   const paragraph = (value: string) => {
     doc.setFont("helvetica", "normal").setFontSize(9);
@@ -118,6 +152,9 @@ export function buildRunPdf(report: RunReport) {
     widths: number[],
     indent = 0,
   ) => {
+    rows = rows.map((row) =>
+      row.map((cell) => (cell === "Indisponível" ? "" : cell)),
+    );
     // Keep short tables intact; very long rows still paginate with repeated headers.
     doc.setFont("helvetica", "normal").setFontSize(9);
     const rowsHeight = rows.reduce(
@@ -153,14 +190,20 @@ export function buildRunPdf(report: RunReport) {
       y += 9;
     };
     tableHead();
-    rows.forEach((row) => {
+    rows.forEach((row, rowIndex) => {
       doc.setFontSize(9);
       const cells: string[][] = row.map((cell, i) =>
         doc.splitTextToSize(cell, widths[i] - 4),
       );
       const length = Math.max(...cells.map((cell) => cell.length));
       for (let offset = 0; offset < length; ) {
-        if (y + 6 > bottom) {
+        // Start a row on the next page if it fits there in full.
+        if (
+          y + 6 > bottom ||
+          (offset === 0 &&
+            length * 4 + 2 <= bottom - 55 &&
+            y + length * 4 + 2 > bottom)
+        ) {
           newPage();
           title(`${heading} (continuação)`, indent);
           tableHead();
@@ -169,6 +212,16 @@ export function buildRunPdf(report: RunReport) {
           length - offset,
           Math.max(1, Math.floor((bottom - y - 2) / 4)),
         );
+        if (rowIndex % 2 === 0)
+          doc
+            .setFillColor("#f4f7f9")
+            .rect(
+              margin + indent,
+              y - 3,
+              contentWidth - indent,
+              count * 4 + 2,
+              "F",
+            );
         let x = margin + indent;
         cells.forEach((cell, i) => {
           cell
@@ -215,6 +268,68 @@ export function buildRunPdf(report: RunReport) {
     return rows.length ? rows : [["Parâmetros", "Sem parâmetros adicionais."]];
   };
   header();
+  title("Relatório de processamento");
+  paragraph(snapshot?.name ?? report.strategyName);
+  const overview = isAnalysis(run)
+    ? [
+        ["Candles no relatório", String(candles.length)],
+        [
+          "Séries de indicadores",
+          String(
+            analysis?.panels.reduce(
+              (total, panel) => total + panel.series.length,
+              0,
+            ) ?? 0,
+          ),
+        ],
+        ["Ativo de referência", `${dataset.base_asset}/${dataset.quote_asset}`],
+        ["Intervalo dos candles", dataset.interval],
+      ]
+    : [
+        [
+          "Patrimônio final",
+          `${Number(run.summary!.final_equity).toLocaleString("pt-BR", { maximumFractionDigits: 2 })} ${dataset.quote_asset}`,
+        ],
+        [
+          "Retorno",
+          run.summary!.return_pct == null
+            ? "-"
+            : `${Number(run.summary!.return_pct).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`,
+        ],
+        [
+          "Drawdown máximo",
+          run.summary!.max_drawdown_pct == null
+            ? "-"
+            : `${Number(run.summary!.max_drawdown_pct).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`,
+        ],
+        ["Trades encerrados", format(run.summary!.closed_trades)],
+      ];
+  const cardWidth = (contentWidth - 15) / 4;
+  if (y + 38 > bottom) newPage();
+  overview.forEach(([label, value], index) => {
+    const x = margin + index * (cardWidth + 5);
+    doc.setFillColor("#f0f5f7").roundedRect(x, y, cardWidth, 25, 2, 2, "F");
+    text(label, x + 4, y + 7, 8);
+    doc.setFont("helvetica", "bold");
+    // Fit long asset symbols or amounts without colliding with adjacent cards.
+    const size = Math.min(
+      16,
+      (16 * (cardWidth - 8)) /
+        Math.max(1, doc.setFontSize(16).getTextWidth(value)),
+    );
+    text(value, x + 4, y + 18, size);
+    doc.setFont("helvetica", "normal");
+  });
+  y += 32;
+  if (!isAnalysis(run)) {
+    text(
+      "Destaques arredondados a até 2 casas decimais. Valores completos no resumo financeiro.",
+      margin,
+      y,
+      8,
+    );
+    y += 9;
+  }
   table(
     "Identificação",
     ["Campo", "Informação"],
@@ -223,10 +338,19 @@ export function buildRunPdf(report: RunReport) {
       ["Processamento", run.id],
       [
         "Tipo de configuração",
-        snapshot ? kindLabel(snapshot) : "Estratégia do catálogo",
+        isAnalysis(run)
+          ? "Análise independente de indicadores"
+          : snapshot
+            ? kindLabel(snapshot)
+            : "Estratégia do catálogo",
       ],
       ["Nome de referência", snapshot?.name ?? report.strategyName],
-      ["Estratégia executada (ID)", run.strategy_id],
+      [
+        isAnalysis(run)
+          ? "Análise executada (ID)"
+          : "Estratégia executada (ID)",
+        run.strategy_id,
+      ],
       ...(run.combination_snapshot
         ? [["Cadastro de origem (ID)", run.combination_snapshot.id]]
         : []),
@@ -245,49 +369,62 @@ export function buildRunPdf(report: RunReport) {
     ],
     [48, contentWidth - 48],
   );
-  table(
-    "Condições da simulação",
-    ["Condição", "Valor"],
-    [
+  if (!isAnalysis(run)) {
+    newPage();
+    table(
+      "Condições da simulação",
+      ["Condição", "Valor"],
       [
-        "Caixa inicial do processamento",
-        `${format(run.summary.initial_cash)} ${dataset.quote_asset}`,
+        [
+          "Caixa inicial do processamento",
+          `${format(run.summary!.initial_cash)} ${dataset.quote_asset}`,
+        ],
+        [
+          "Taxa por preenchimento da sessão",
+          `${format(rateToPercent(session.fee_rate))}%`,
+        ],
+        ...runAuxiliaryFiles(run),
       ],
-      [
-        "Taxa por preenchimento da sessão",
-        `${format(rateToPercent(session.fee_rate))}%`,
-      ],
-      ...runAuxiliaryFiles(run),
-    ],
-    [80, contentWidth - 80],
-  );
+      [80, contentWidth - 80],
+    );
+  }
+  if (!isAnalysis(run))
+    table(
+      "Resumo financeiro",
+      ["Métrica", "Valor", "Métrica", "Valor"],
+      Array.from({ length: Math.ceil(summaryOrder.length / 2) }, (_, index) => {
+        const metric = (key: (typeof summaryOrder)[number] | undefined) => {
+          if (!key) return ["", ""];
+          const value = run.summary![key];
+          const unit =
+            value == null
+              ? ""
+              : key.endsWith("_pct")
+                ? "%"
+                : typeof value === "number" || key === "final_position_qty"
+                  ? ""
+                  : ` ${dataset.quote_asset}`;
+          return [summaryLabels[key], format(value) + unit];
+        };
+        return [
+          ...metric(summaryOrder[index]),
+          ...metric(summaryOrder[index + Math.ceil(summaryOrder.length / 2)]),
+        ];
+      }),
+      [58, contentWidth / 2 - 58, 58, contentWidth / 2 - 58],
+    );
   paragraph(
     snapshot
       ? "A composição e os parâmetros abaixo correspondem aos valores efetivos registrados neste processamento. O nome é uma referência; valores incluídos nele não substituem as tabelas de parâmetros. Edições posteriores do cadastro de origem não alteram esta execução."
       : "Os parâmetros abaixo correspondem aos valores efetivos registrados neste processamento.",
   );
-  table(
-    "Resumo financeiro",
-    ["Métrica", "Valor"],
-    summaryOrder.map((key) => {
-      const value = run.summary![key];
-      const unit =
-        value == null
-          ? ""
-          : key.endsWith("_pct")
-            ? "%"
-            : typeof value === "number" || key === "final_position_qty"
-              ? ""
-              : ` ${dataset.quote_asset}`;
-      return [summaryLabels[key], format(value) + unit];
-    }),
-    [65, contentWidth - 65],
-  );
   if (!snapshot) {
     table(
       "Parâmetros efetivos",
       ["Parâmetro", "Valor"],
-      parameterRows(run.parameters, run.strategy_id),
+      isAnalysis(run)
+        ? analysisParameters(run)
+        : parameterRows(run.parameters, run.strategy_id),
       [80, contentWidth - 80],
     );
   } else {
@@ -351,24 +488,67 @@ export function buildRunPdf(report: RunReport) {
   }
 
   newPage();
-  title("Candles e operações executadas");
+  title(
+    isAnalysis(run) ? "Candles da análise" : "Candles e operações executadas",
+  );
+  const originalIndicatorModel = analysis ?? backtest?.model;
+  const indicatorModel =
+    analysis && originalIndicatorModel
+      ? prepareReportPanels(
+          run,
+          dataset,
+          report.indicators ?? [],
+          candles,
+          originalIndicatorModel,
+        )
+      : originalIndicatorModel;
+  const overlaySeries =
+    indicatorModel?.panels
+      .filter(isPdfPriceOverlay)
+      .flatMap((panel) => panel.series) ?? [];
+  const hasOverlays = overlaySeries.length > 0;
+  const combinedCharts = !!indicatorModel?.panels.length && !hasOverlays;
+  const tradeMarkers = analysis
+    ? []
+    : preparePdfTradeMarkers(
+        candles,
+        events,
+        dataset.base_asset,
+        session.fee_rate,
+      );
   const bars = reportBars(candles);
   const green = "#087f65";
   const red = "#bf3545";
   const left = margin + 24;
   const top = 47;
-  const chartWidth = contentWidth - 28;
-  const chartHeight = 87;
+  const chartWidth = width - margin - left;
+  const extraSeriesSpace = combinedCharts
+    ? Math.min(8, Math.max(0, indicatorModel!.panels[0].series.length - 2) * 4)
+    : 0;
+  const chartHeight = hasOverlays
+    ? 70
+    : combinedCharts
+      ? 38 - extraSeriesSpace
+      : 96;
   if (bars.length) {
     let min = Math.min(...bars.map((b) => b.low));
     let max = Math.max(...bars.map((b) => b.high));
+    for (const series of overlaySeries) {
+      if (series.min !== null) min = Math.min(min, Number(series.min));
+      if (series.max !== null) max = Math.max(max, Number(series.max));
+    }
     const padding = (max - min || Math.abs(max) * 0.01 || 1) * 0.14;
     min -= padding;
     max += padding;
     const priceY = (value: number) =>
       top + chartHeight - ((value - min) / (max - min)) * chartHeight;
     const step = chartWidth / bars.length;
-    const candleX = (index: number) => left + (index + 0.5) * step;
+    const groupSize = Math.max(1, Math.ceil(candles.length / 160));
+    const timeX = (index: number) =>
+      left +
+      (candles.length === 1 ? 0.5 : index / (candles.length - 1)) * chartWidth;
+    const candleX = (index: number) =>
+      timeX(index * groupSize + (bars[index].count - 1) / 2);
     for (let i = 0; i <= 4; i++) {
       const level = min + ((max - min) * i) / 4;
       const lineY = priceY(level);
@@ -383,49 +563,55 @@ export function buildRunPdf(report: RunReport) {
         8,
       );
     }
-    const markers = new Map<number, Set<string>>();
-    const candleIndices = new Map(
-      [...candles]
-        .sort((a, b) => a.open_time_ms - b.open_time_ms)
-        .map((c, i) => [c.open_time_ms, i]),
-    );
-    const groupSize = Math.max(1, Math.ceil(candles.length / 160));
-    events
-      .filter(
-        (event) =>
-          event.kind === "fill" &&
-          (!event.asset || event.asset === dataset.base_asset),
-      )
-      .forEach((event) => {
-        const index = candleIndices.get(event.open_time_ms);
-        if (index === undefined) return;
-        const group = Math.floor(index / groupSize);
-        if (!markers.has(group)) markers.set(group, new Set());
-        markers.get(group)!.add(event.side);
+    const markers = new Map<
+      number,
+      Map<string, ReturnType<typeof preparePdfTradeMarkers>[number]>
+    >();
+    for (const marker of tradeMarkers) {
+      const group = Math.floor(marker.index / groupSize);
+      if (!markers.has(group)) markers.set(group, new Map());
+      markers.get(group)!.set(`${marker.side}:${marker.color}`, marker);
+    }
+    drawPdfExecutionLines(doc, tradeMarkers, timeX, top, chartHeight);
+    // Keep the candle bodies and wicks in the foreground.
+    if (hasOverlays)
+      drawPdfSeries(doc, overlaySeries, timeX, priceY, chartWidth, {
+        subtle: true,
+        connectWhitespace: true,
       });
     bars.forEach((bar, i) => {
       const x = candleX(i);
       const color = bar.close >= bar.open ? green : red;
-      doc.setDrawColor(color).setFillColor(color).setLineWidth(0.25);
+      doc.setDrawColor(color).setFillColor(color).setLineWidth(0.28);
       doc.line(x, priceY(bar.high), x, priceY(bar.low));
       doc.rect(
-        x - step * 0.3,
+        x - step * 0.34,
         Math.min(priceY(bar.open), priceY(bar.close)),
-        step * 0.6,
+        step * 0.68,
         Math.max(0.25, Math.abs(priceY(bar.open) - priceY(bar.close))),
         "F",
       );
-      if (markers.get(i)?.has("BUY")) {
-        const cy = priceY(bar.low) + 2;
+      const offsets = { BUY: 0, SELL: 0 };
+      for (const marker of markers.get(i)?.values() ?? []) {
+        const buy = marker.side === "BUY";
+        const offset = offsets[marker.side];
+        offsets[marker.side] += 2;
+        const cy = buy
+          ? priceY(bar.low) + 2 + offset
+          : priceY(bar.high) - 2 - offset;
+        const { halfWidth, height, strength } = PDF_TRADE_MARKER_STYLE;
+        const base = cy + (buy ? height : -height);
         doc
-          .setFillColor(green)
-          .triangle(x, cy, x - 1.1, cy + 2, x + 1.1, cy + 2, "F");
-      }
-      if (markers.get(i)?.has("SELL")) {
-        const cy = priceY(bar.high) - 2;
-        doc
-          .setFillColor(red)
-          .triangle(x, cy, x - 1.1, cy - 2, x + 1.1, cy - 2, "F");
+          .setFillColor(pdfMutedColor(marker.color, strength))
+          .triangle(
+            timeX(marker.index),
+            cy,
+            timeX(marker.index) - halfWidth,
+            base,
+            timeX(marker.index) + halfWidth,
+            base,
+            "F",
+          );
       }
     });
     [
@@ -442,48 +628,137 @@ export function buildRunPdf(report: RunReport) {
             i === 0 ? "left" : i === indices.length - 1 ? "right" : "center",
         });
     });
-    text(`Preço (${dataset.quote_asset}) | Tempo (UTC)`, left, 41, 9);
     text(
-      "Triângulo verde: compra | Triângulo vermelho: venda | Uma marca por lado em cada barra.",
-      margin,
-      151,
+      `Preço (${dataset.quote_asset}) | Tempo (UTC)${hasOverlays ? " | Indicadores técnicos sobrepostos" : ""}`,
+      left,
+      41,
       9,
     );
+    if (isAnalysis(run))
+      text(
+        "Análise independente: sem ordens ou resultados financeiros.",
+        margin,
+        hasOverlays ? 131 : combinedCharts ? 99 - extraSeriesSpace : 163,
+        9,
+      );
+    else
+      drawPdfTradeLegend(
+        doc,
+        hasOverlays ? 131 : combinedCharts ? 99 - extraSeriesSpace : 163,
+      );
     text(
       `Visão do período completo: ${candles.length} candles em ${bars.length} barras OHLC${bars.some((b) => b.count > 1) ? " agregadas" : ""}.`,
       margin,
-      157,
+      hasOverlays ? 138 : combinedCharts ? 106 - extraSeriesSpace : 170,
       9,
     );
   } else text("Nenhum candle disponível.", margin, 50);
+  y = 180;
+  if (indicatorModel) {
+    drawAnalysisPdf(
+      doc,
+      indicatorModel,
+      newPage,
+      tradeMarkers,
+      hasOverlays
+        ? { overlayStatisticsY: 148 }
+        : combinedCharts
+          ? { firstPanelY: 114 - extraSeriesSpace }
+          : undefined,
+    );
+    y = bottom;
+  }
   if (equity.length) {
     titleAtEquity();
   }
   function titleAtEquity() {
+    newPage();
+    title(`Evolução do patrimônio (${dataset.quote_asset})`);
+    paragraph(
+      "Valores da série patrimonial ao longo do período, incluindo a posição em aberto.",
+    );
     const points = [...equity].sort((a, b) => a.open_time_ms - b.open_time_ms);
-    text(`Evolução do patrimônio (${dataset.quote_asset})`, left, 168, 10);
     const values = points.map((p) => Number(p.equity));
     const min = values.reduce((a, b) => Math.min(a, b), Infinity),
       max = values.reduce((a, b) => Math.max(a, b), -Infinity);
-    const range = max - min || 1;
+    const padding = (max - min || Math.abs(max) * 0.01 || 1) * 0.1;
+    const lower = min - padding,
+      upper = max + padding;
     const first = points[0].open_time_ms,
       span = points.at(-1)!.open_time_ms - first || 1;
-    doc.setDrawColor("#3167a3").setLineWidth(0.5);
+    const plotTop = 58,
+      plotHeight = 105;
+    const priceY = (value: number) =>
+      plotTop + plotHeight - ((value - lower) / (upper - lower)) * plotHeight;
+    for (let i = 0; i <= 4; i++) {
+      const level = lower + ((upper - lower) * i) / 4;
+      const lineY = priceY(level);
+      doc
+        .setDrawColor("#dfe7eb")
+        .setLineWidth(0.2)
+        .line(left, lineY, left + chartWidth, lineY);
+      text(
+        level.toLocaleString("pt-BR", { maximumFractionDigits: 2 }),
+        margin,
+        lineY + 1,
+        8,
+      );
+    }
+    const candleTimes = [...candles]
+      .sort((a, b) => a.open_time_ms - b.open_time_ms)
+      .map((candle) => candle.open_time_ms);
+    drawPdfExecutionLines(
+      doc,
+      tradeMarkers,
+      (index) => {
+        const time = candleTimes[index];
+        return time == null ||
+          time < first ||
+          time > points.at(-1)!.open_time_ms
+          ? NaN
+          : left + ((time - first) / span) * chartWidth;
+      },
+      plotTop,
+      plotHeight,
+    );
+    doc.setDrawColor("#3167a3").setLineWidth(0.6);
     points.forEach((point, i) => {
       const x = left + ((point.open_time_ms - first) / span) * chartWidth;
-      const py = 186 - ((Number(point.equity) - min) / range) * 12;
+      const py = priceY(Number(point.equity));
       if (i) {
         const previous = points[i - 1];
         doc.line(
           left + ((previous.open_time_ms - first) / span) * chartWidth,
-          186 - ((Number(previous.equity) - min) / range) * 12,
+          priceY(Number(previous.equity)),
           x,
           py,
         );
+      } else if (points.length === 1) {
+        doc.setFillColor("#3167a3").circle(x, py, 1, "F");
       }
     });
-    text(`Mín.: ${format(min)} | Máx.: ${format(max)}`, margin, 193, 8);
+    [
+      ...new Set([0, Math.floor((points.length - 1) / 2), points.length - 1]),
+    ].forEach((index, i, indices) => {
+      doc
+        .setFontSize(8)
+        .setTextColor("#182d3c")
+        .text(
+          utc(points[index].open_time_ms).slice(0, 16),
+          left + ((points[index].open_time_ms - first) / span) * chartWidth,
+          plotTop + plotHeight + 7,
+          {
+            align:
+              i === 0 ? "left" : i === indices.length - 1 ? "right" : "center",
+          },
+        );
+    });
+    y = 183;
+    paragraph(
+      `Mínimo: ${format(min)} ${dataset.quote_asset} | Máximo: ${format(max)} ${dataset.quote_asset} | Tempo em UTC`,
+    );
   }
+
   if (events.length) {
     newPage();
     table(
@@ -502,16 +777,34 @@ export function buildRunPdf(report: RunReport) {
           `${event.kind === "fill" ? "Execução" : event.kind === "signal" ? "Sinal" : "Sem execução"} / ${event.side === "BUY" ? "Compra" : "Venda"}${event.asset ? ` / ${event.asset}` : ""}`,
           format(event.price),
           format(event.quantity),
-          [event.signal_id, event.reason].filter(Boolean).join(" | ") || "-",
+          eventDetails(event).join(" | ") || "-",
         ]),
       [57, 52, 40, 40, contentWidth - 189],
     );
   }
+  if (backtest?.notes.length) {
+    title("Apresentação das séries do backtest");
+    for (const note of backtest.notes) {
+      const lines: string[] = doc.splitTextToSize(note, contentWidth);
+      for (const line of lines) {
+        if (y > bottom - 5) newPage();
+        text(line, margin, y);
+        y += 5;
+      }
+      y += 3;
+    }
+  }
   const pageCount = doc.getNumberOfPages();
   for (let page = 1; page <= pageCount; page++) {
     doc.setPage(page);
+    doc
+      .setDrawColor("#d7e1e6")
+      .setLineWidth(0.2)
+      .line(margin, height - 13, width - margin, height - 13);
     text(
-      "CandleLab | Backtest histórico | Horários em UTC",
+      isAnalysis(run)
+        ? "CandleLab | Análise de indicadores | Horários em UTC"
+        : "CandleLab | Backtest histórico | Horários em UTC",
       margin,
       height - 7,
       8,

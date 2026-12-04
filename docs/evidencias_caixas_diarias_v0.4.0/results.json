@@ -1,0 +1,158 @@
+{
+  "version": "0.4.0",
+  "browser": "158.0.8127.88",
+  "runId": "e926295adb094c13ae26beafc0685d74",
+  "points": 1200,
+  "selected": [
+    {
+      "key": "indicador_1",
+      "indicator_id": "SMA@1",
+      "parameters": {
+        "period": 2
+      }
+    }
+  ],
+  "metadata": {
+    "indicador_1__value": {
+      "label": "indicador_1 · Valor",
+      "unit": "price",
+      "pane": "price",
+      "style": "line",
+      "bounds": null,
+      "threshold_parameters": []
+    }
+  },
+  "finalValues": {
+    "indicador_1__value": "60080.805"
+  },
+  "summaries": [
+    {
+      "label": "initial",
+      "count": "1200",
+      "first": "1791216000000",
+      "last": "1795532400000",
+      "mean": "76139.3346",
+      "expected": 76139.33460000016
+    },
+    {
+      "label": "annex-240",
+      "count": "240",
+      "first": "1794672000000",
+      "last": "1795532400000",
+      "mean": "62469.487416666667",
+      "expected": 62469.487416666605
+    },
+    {
+      "label": "zoom",
+      "count": "192",
+      "first": "1794758400000",
+      "last": "1795446000000",
+      "mean": "62395.8359375",
+      "expected": 62395.83593749992
+    },
+    {
+      "label": "pan",
+      "count": "239",
+      "first": "1794495600000",
+      "last": "1795352400000",
+      "mean": "64084.638577405858",
+      "expected": 64084.638577405865
+    },
+    {
+      "label": "all",
+      "count": "1200",
+      "first": "1791216000000",
+      "last": "1795532400000",
+      "mean": "76139.3346",
+      "expected": 76139.33460000016
+    },
+    {
+      "label": "wide-60",
+      "count": "60",
+      "first": "1795320000000",
+      "last": "1795532400000",
+      "mean": "60916.3285",
+      "expected": 60916.328499999996
+    },
+    {
+      "label": "wide-1440",
+      "count": "60",
+      "first": "1795320000000",
+      "last": "1795532400000",
+      "mean": "60916.3285",
+      "expected": 60916.328499999996
+    },
+    {
+      "label": "native-1440",
+      "count": "60",
+      "first": "1795320000000",
+      "last": "1795532400000",
+      "mean": "60916.3285",
+      "expected": 60916.328499999996
+    },
+    {
+      "label": "wide-390",
+      "count": "60",
+      "first": "1795320000000",
+      "last": "1795532400000",
+      "mean": "60916.3285",
+      "expected": 60916.328499999996
+    },
+    {
+      "label": "native-390",
+      "count": "60",
+      "first": "1795320000000",
+      "last": "1795532400000",
+      "mean": "60916.3285",
+      "expected": 60916.328499999996
+    }
+  ],
+  "annex_mean": 62469.48741666667,
+  "bars_reference": 21,
+  "daily_reference": 66,
+  "daily_rectangles_have_nonzero_width": true,
+  "daily_summary": {
+    "total": "51",
+    "partial": "2",
+    "lastDay": "20781",
+    "lastOpen": "61270.92",
+    "lastHigh": "61682.01",
+    "lastLow": "59390.86",
+    "lastClose": "59721.61",
+    "lastComplete": "false"
+  },
+  "daily_annex_matches": 50,
+  "daily_boxes_exported": false,
+  "backtestId": "4a505f418c8342d090afd68103c45447",
+  "backtest_summary": {
+    "initial_cash": "1000",
+    "final_cash": "788.45943678952",
+    "final_position_qty": "0",
+    "final_position_value": "0",
+    "initial_equity": "1000",
+    "final_equity": "788.45943678952",
+    "total_fees": "72.56998295048",
+    "realized_pnl": "-211.54056321048",
+    "unrealized_pnl": "0",
+    "return_pct": "-21.154056321048",
+    "buy_fills": 40,
+    "sell_fills": 40,
+    "closed_trades": 40,
+    "win_rate_pct": "17.5",
+    "max_drawdown_pct": "22.187083908765516344004187496742017644496252499750356266121045537573805727515186403739466057139615532716463398497628686"
+  },
+  "backtest_snapshot_unchanged": true,
+  "original_canvas_preserved": true,
+  "processing_snapshot_unchanged": true,
+  "visible_mean_exported": false,
+  "exports": [
+    "CSV",
+    "JSON"
+  ],
+  "export_pages": 12,
+  "viewports": [
+    1440,
+    390
+  ],
+  "errors": []
+}

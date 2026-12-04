@@ -1,4 +1,8 @@
+import type { AnalysisExportFormat } from "../analysisExport";
+import { isAnalysis } from "../analysis";
+import { EventHistory } from "./EventHistory";
 import { Icon } from "./Icon";
+import { RowDragHandle, SortableHeader, useTableSort } from "./SortableHeader";
 import {
   isAuxiliaryParameter,
   runAuxiliaryFiles,
@@ -23,6 +27,8 @@ import type {
 } from "../types";
 import { format, utc } from "../utils";
 import { Chart } from "./Chart";
+import { SeasonalityTables } from "./SeasonalityTables";
+import { AuxiliaryData } from "./AuxiliaryData";
 import { summaryLabels, summaryOrder } from "../financialSummary";
 import { Empty, ErrorNotice, Loading } from "./common";
 import { DeleteConfirmationDialog } from "./DeleteConfirmationDialog";
@@ -62,22 +68,18 @@ export function FinancialSummary({ summary }: { summary: Summary }) {
     </dl>
   );
 }
-export async function loadSeries(id: string, signal: AbortSignal) {
+async function loadChartSeries(id: string, signal: AbortSignal) {
   const path = `/runs/${resource(id)}/series`;
-  const [indicators, events, equity] = await Promise.all([
+  const [indicators, equity] = await Promise.all([
     allPages<Indicator>(path + "?kind=indicators", signal, (i) =>
       String(i.open_time_ms),
     ),
-    allPages<TradeEvent>(path + "?kind=events", signal, (e) => e.id),
     allPages<Equity>(path + "?kind=equity", signal, (e) =>
       String(e.open_time_ms),
     ),
   ]);
   return {
     indicators: indicators.sort((a, b) => a.open_time_ms - b.open_time_ms),
-    events: events.sort(
-      (a, b) => a.open_time_ms - b.open_time_ms || a.seq - b.seq,
-    ),
     equity: equity.sort((a, b) => a.open_time_ms - b.open_time_ms),
   };
 }
@@ -131,6 +133,9 @@ export function SessionDetail({
   const [fills, setFills] = useState(true);
   const [showParameters, setShowParameters] = useState(true);
   const [exportingId, setExportingId] = useState<string>();
+  const [exportFormat, setExportFormat] = useState<
+    "pdf" | AnalysisExportFormat
+  >();
   const [exportError, setExportError] = useState<unknown>();
   const [deletingId, setDeletingId] = useState<string>();
   const [deleteTarget, setDeleteTarget] = useState<Run>();
@@ -144,17 +149,63 @@ export function SessionDetail({
     setExportError(undefined);
     return () => exportController.current?.abort();
   }, [id]);
-  async function exportPdf(result: Run) {
-    if (!query.data || exportingId) return;
-    const { session, dataset, candles } = query.data;
+  async function exportIndicators(result: Run, format: AnalysisExportFormat) {
+    if (exportingId || deletingId) return;
     const controller = new AbortController();
     exportController.current = controller;
     setExportingId(result.id);
+    setExportFormat(format);
     setExportError(undefined);
     try {
+      const { downloadAnalysisExport } = await import("../analysisExport");
+      await downloadAnalysisExport(result.id, format, controller.signal);
+    } catch (error) {
+      if (!controller.signal.aborted) setExportError(error);
+    } finally {
+      if (!controller.signal.aborted) {
+        setExportingId(undefined);
+        setExportFormat(undefined);
+      }
+    }
+  }
+  async function exportPdf(result: Run) {
+    if (!query.data || exportingId) return;
+    const { session, dataset } = query.data;
+    const controller = new AbortController();
+    exportController.current = controller;
+    setExportingId(result.id);
+    setExportFormat("pdf");
+    setExportError(undefined);
+    try {
+      if (isAnalysis(result)) {
+        const [{ loadAnalysisData }, { downloadRunPdf }] = await Promise.all([
+          import("../analysisExport"),
+          import("../runPdf"),
+        ]);
+        const data = await loadAnalysisData(result.id, controller.signal);
+        if (data.run.session_id !== session.id)
+          throw new Error("A análise não pertence a esta sessão.");
+        const sourceCandles = await allPages<Candle>(
+          `/datasets/${resource(data.dataset.id)}/candles?limit=1000`,
+          controller.signal,
+        );
+        if (!controller.signal.aborted)
+          downloadRunPdf({
+            session,
+            dataset: data.dataset,
+            candles: sourceCandles,
+            run: data.run,
+            indicators: data.points,
+            events: [],
+            equity: [],
+            strategyName: runStrategyName(data.run, query.data.strategies),
+            strategies: query.data.strategies,
+          });
+        return;
+      }
       const path = `/runs/${resource(result.id)}/series`;
-      const [execution, events, equity, { downloadRunPdf }] = await Promise.all(
-        [
+      const [execution, events, equity, indicators, { downloadRunPdf }] =
+        await Promise.all([
           request<Run>(`/runs/${resource(result.id)}`, {
             signal: controller.signal,
           }),
@@ -166,14 +217,32 @@ export function SessionDetail({
           allPages<Equity>(path + "?kind=equity", controller.signal, (point) =>
             String(point.open_time_ms),
           ),
+          allPages<Indicator>(
+            path + "?kind=indicators&limit=1000",
+            controller.signal,
+          ),
           import("../runPdf"),
-        ],
+        ]);
+      if (
+        execution.id !== result.id ||
+        execution.session_id !== session.id ||
+        isAnalysis(execution)
+      )
+        throw new Error("O backtest não corresponde à sessão selecionada.");
+      const sourceDataset = await request<Dataset>(
+        `/datasets/${resource(execution.dataset_snapshot?.id ?? dataset.id)}`,
+        { signal: controller.signal },
+      );
+      const sourceCandles = await allPages<Candle>(
+        `/datasets/${resource(sourceDataset.id)}/candles?limit=1000`,
+        controller.signal,
       );
       if (!controller.signal.aborted)
         downloadRunPdf({
           session,
-          dataset,
-          candles,
+          dataset: sourceDataset,
+          candles: sourceCandles,
+          indicators,
           run: execution,
           events,
           equity,
@@ -217,8 +286,22 @@ export function SessionDetail({
   const series = useQuery(
     (signal) =>
       run?.status === "completed"
-        ? loadSeries(run.id, signal)
-        : Promise.resolve({ indicators: [], events: [], equity: [] }),
+        ? loadChartSeries(run.id, signal)
+        : Promise.resolve({ indicators: [], equity: [] }),
+    [run?.id, run?.status],
+  );
+  const eventSeries = useQuery(
+    async (signal) => {
+      if (run?.status !== "completed") return [];
+      const events = await allPages<TradeEvent>(
+        `/runs/${resource(run.id)}/series?kind=events`,
+        signal,
+        (event) => event.id,
+      );
+      return events.sort(
+        (a, b) => a.open_time_ms - b.open_time_ms || a.seq - b.seq,
+      );
+    },
     [run?.id, run?.status],
   );
   const name = (r: Run) =>
@@ -230,18 +313,47 @@ export function SessionDetail({
       `/sessions/${encodeURIComponent(id)}?run=${encodeURIComponent(next)}`,
     );
   }
-  if (query.loading) return <Loading />;
-  if (query.error)
-    return <ErrorNotice error={query.error} retry={query.retry} />;
-  if (!query.data) return null;
-  const { session, dataset, strategies } = query.data;
-  const runsById = new Map(query.data.runs.map((r) => [r.id, r]));
+  const runsById = new Map((query.data?.runs ?? []).map((r) => [r.id, r]));
   Object.values(updatedRuns).forEach((r) => {
     if (r.session_id === id) runsById.set(r.id, r);
   });
   const runs = Array.from(runsById.values()).filter(
     (r) => !deletedIds.includes(r.id),
   );
+  const hasRuns = runs.length > 0;
+  const completedRuns = runs.filter(
+    (r) => r.status === "completed" && (r.summary || isAnalysis(r)),
+  );
+  const parameterEntries = (r: Run) => [
+    ...runAuxiliaryFiles(r).map(([label, filename]) => `${label}: ${filename}`),
+    ...runParameters(r)
+      .filter(([key]) => !isAuxiliaryParameter(key))
+      .map(
+        ([k, v]) =>
+          `${runParameterLabel(r, k, query.data?.strategies ?? [])}: ${format(runParameterValue(r, k, v, query.data?.strategies ?? []))}`,
+      ),
+  ];
+  const parametersText = (r: Run) => parameterEntries(r).join(" · ");
+  const comparisonSort = useTableSort(
+    completedRuns,
+    {
+      strategy: name,
+      parameters: parametersText,
+      equity: (r) => (r.summary ? Number(r.summary.final_equity) : undefined),
+      return: (r) => (r.summary ? Number(r.summary.return_pct) : undefined),
+      fees: (r) => (r.summary ? Number(r.summary.total_fees) : undefined),
+      drawdown: (r) =>
+        r.summary ? Number(r.summary.max_drawdown_pct) : undefined,
+    },
+    undefined,
+    undefined,
+    { storageKey: `session-runs:${id}`, getId: (r) => r.id },
+  );
+  if (query.loading) return <Loading />;
+  if (query.error)
+    return <ErrorNotice error={query.error} retry={query.retry} />;
+  if (!query.data) return null;
+  const { session, dataset, strategies } = query.data;
   async function deleteRun(result: Run) {
     if (deletingId || exportingId) return;
     const controller = new AbortController();
@@ -304,82 +416,67 @@ export function SessionDetail({
           Novo processamento
         </button>
       </header>
-      <div className="detail-grid">
+      <div
+        className={hasRuns ? "detail-grid" : "detail-grid detail-grid-empty"}
+      >
         <section className="chart-column">
-          <div className="panel toolbar">
-            <strong>Processamento</strong>
-            <details className="run-selector" ref={selector}>
-              <summary>
-                <Icon name="history" />
-                {run
-                  ? name(run)
-                  : selectedId
-                    ? "Carregando…"
-                    : "Selecionar processamento"}
-              </summary>
-              <div className="selector-menu">
-                <span className="search-field">
-                  <Icon name="search" standalone />
-                  <input
-                    aria-label="Buscar estratégia"
-                    placeholder="Buscar estratégia"
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                  />
-                </span>
-                {runs
-                  .filter((r) =>
+          {hasRuns && (
+            <div className="panel toolbar">
+              <strong>Processamento</strong>
+              <details className="run-selector" ref={selector}>
+                <summary>
+                  <Icon name="history" />
+                  {run
+                    ? name(run)
+                    : selectedId
+                      ? "Carregando…"
+                      : "Selecionar processamento"}
+                </summary>
+                <div className="selector-menu">
+                  <span className="search-field">
+                    <Icon name="search" standalone />
+                    <input
+                      aria-label="Buscar estratégia"
+                      placeholder="Buscar estratégia"
+                      value={search}
+                      onChange={(e) => setSearch(e.target.value)}
+                    />
+                  </span>
+                  {runs
+                    .filter((r) =>
+                      name(r).toLowerCase().includes(search.toLowerCase()),
+                    )
+                    .map((r) => (
+                      <button
+                        className={r.id === selectedId ? "selected" : ""}
+                        aria-pressed={r.id === selectedId}
+                        key={r.id}
+                        onClick={() => select(r.id)}
+                      >
+                        {r.id === selectedId && <Icon name="check" />}
+                        {name(r)}
+                        <small>
+                          {r.id} · {statusLabels[r.status]}
+                        </small>
+                      </button>
+                    ))}
+                  {!runs.some((r) =>
                     name(r).toLowerCase().includes(search.toLowerCase()),
-                  )
-                  .map((r) => (
-                    <button
-                      className={r.id === selectedId ? "selected" : ""}
-                      aria-pressed={r.id === selectedId}
-                      key={r.id}
-                      onClick={() => select(r.id)}
-                    >
-                      {r.id === selectedId && <Icon name="check" />}
-                      {name(r)}
-                      <small>
-                        {r.id} · {statusLabels[r.status]}
-                      </small>
-                    </button>
-                  ))}
-                {!runs.some((r) =>
-                  name(r).toLowerCase().includes(search.toLowerCase()),
-                ) && <p className="muted">Nenhum processamento encontrado.</p>}
-              </div>
-            </details>
-            <button
-              aria-pressed={showParameters}
-              onClick={() => setShowParameters(!showParameters)}
-            >
-              <Icon name="parameters" />
-              Parâmetros
-            </button>
-            <label className="toggle">
-              <input
-                type="checkbox"
-                checked={signals}
-                onChange={(e) => setSignals(e.target.checked)}
-              />
-              <span>
-                <Icon name="signal" />
-                Sinais
-              </span>
-            </label>
-            <label className="toggle">
-              <input
-                type="checkbox"
-                checked={fills}
-                onChange={(e) => setFills(e.target.checked)}
-              />
-              <span>
-                <Icon name="check" />
-                Execuções
-              </span>
-            </label>
-          </div>
+                  ) && (
+                    <p className="muted">Nenhum processamento encontrado.</p>
+                  )}
+                </div>
+              </details>
+              <button
+                className="parameters-toggle"
+                aria-pressed={showParameters}
+                onClick={() => setShowParameters(!showParameters)}
+              >
+                <Icon name="parameters" />
+                Parâmetros
+              </button>
+            </div>
+          )}
           {pollError != null ? (
             <ErrorNotice
               error={pollError}
@@ -411,6 +508,14 @@ export function SessionDetail({
                 : ""}
             </p>
           )}
+          {isAnalysis(run) &&
+            run?.diagnostics?.map((code) => (
+              <p className="muted" key={code}>
+                {code.startsWith("MOCK_PRICE_TARGET:")
+                  ? "MOCK de Price Target: dados fictícios, sem consenso real de analistas."
+                  : `Sem valores válidos para ${code.replace("NO_VALID_VALUES:", "")}: verifique o aquecimento e as condições dos dados.`}
+              </p>
+            ))}
           {run?.error && (
             <ErrorNotice
               error={
@@ -422,26 +527,40 @@ export function SessionDetail({
               }
             />
           )}
-          {series.error ? (
-            <ErrorNotice error={series.error} retry={series.retry} />
-          ) : series.loading ? (
-            <Loading />
-          ) : (
-            <div className="panel chart-panel">
-              {!query.data.candles.length ? (
-                <Empty>Nenhum candle disponível.</Empty>
-              ) : (
-                <Chart
-                  candles={query.data.candles}
-                  indicators={series.data?.indicators ?? []}
-                  events={series.data?.events ?? []}
-                  equity={series.data?.equity ?? []}
-                  run={run}
-                  signals={signals}
-                  fills={fills}
-                />
-              )}
-            </div>
+          {series.error && (
+            <ErrorNotice
+              error={
+                new Error(
+                  `Não foi possível carregar os indicadores e o patrimônio. ${series.error.message}`,
+                )
+              }
+              retry={series.retry}
+            />
+          )}
+          {series.loading && run?.status === "completed" && <Loading />}
+          <div className="panel chart-panel">
+            {!query.data.candles.length ? (
+              <Empty>Nenhum candle disponível.</Empty>
+            ) : (
+              <Chart
+                candles={query.data.candles}
+                indicators={series.data?.indicators ?? []}
+                events={eventSeries.data ?? []}
+                equity={series.data?.equity ?? []}
+                run={run}
+                feeRate={query.data.session.fee_rate}
+                signals={signals}
+                fills={fills}
+                onSignalsChange={hasRuns ? setSignals : undefined}
+                onFillsChange={hasRuns ? setFills : undefined}
+              />
+            )}
+          </div>
+          {!series.loading && !series.error && (
+            <SeasonalityTables
+              run={run}
+              points={series.data?.indicators ?? []}
+            />
           )}
           {!runs.length && (
             <Empty>
@@ -450,54 +569,70 @@ export function SessionDetail({
             </Empty>
           )}
         </section>
-        <aside className="results-column">
-          <section className="panel">
-            <h2>
-              <Icon name="money" />
-              Resumo financeiro
-            </h2>
-            {run?.summary ? (
-              <FinancialSummary summary={run.summary} />
-            ) : (
-              <Empty>
-                O resumo estará disponível após a conclusão do processamento.
-              </Empty>
-            )}
-          </section>
-          {showParameters && (
+        {hasRuns && (
+          <aside className="results-column">
             <section className="panel">
               <h2>
-                <Icon name="parameters" />
-                Parâmetros efetivos
+                <Icon name="money" />
+                {isAnalysis(run)
+                  ? "Análise de indicadores"
+                  : "Resumo financeiro"}
               </h2>
-              {run ? (
-                <>
-                  <p className="muted">{name(run)}</p>
-                  <dl>
-                    {runAuxiliaryFiles(run).map(([label, filename]) => (
-                      <div className="metric" key={label}>
-                        <dt>{label}</dt>
-                        <dd className="auxiliary-filename">{filename}</dd>
-                      </div>
-                    ))}
-                    {runParameters(run)
-                      .filter(([key]) => !isAuxiliaryParameter(key))
-                      .map(([k, v]) => (
+              {isAnalysis(run) ? (
+                <p>
+                  Valores calculados no fechamento de cada candle, sem ordens ou
+                  resumo de rentabilidade. Consulte os gráficos e os parâmetros
+                  efetivos.
+                </p>
+              ) : run?.summary ? (
+                <FinancialSummary summary={run.summary} />
+              ) : (
+                <Empty>
+                  O resumo estará disponível após a conclusão do processamento.
+                </Empty>
+              )}
+            </section>
+            {showParameters && (
+              <section className="panel">
+                <h2>
+                  <Icon name="parameters" />
+                  Parâmetros efetivos
+                </h2>
+                {run ? (
+                  <>
+                    <p className="muted">{name(run)}</p>
+                    <dl>
+                      {runAuxiliaryFiles(run).map(([label, filename]) => (
+                        <div className="metric" key={label}>
+                          <dt>{label}</dt>
+                          <dd className="auxiliary-filename">{filename}</dd>
+                        </div>
+                      ))}
+                      {runParameters(run).map(([k, v]) => (
                         <div className="metric" key={k}>
-                          <dt>{runParameterLabel(run, k, strategies)}</dt>
+                          <dt>
+                            {isAuxiliaryParameter(k)
+                              ? "Observações auxiliares"
+                              : runParameterLabel(run, k, strategies)}
+                          </dt>
                           <dd>
-                            {format(runParameterValue(run, k, v, strategies))}
+                            {isAuxiliaryParameter(k) ? (
+                              <AuxiliaryData value={v} summaryOnly />
+                            ) : (
+                              format(runParameterValue(run, k, v, strategies))
+                            )}
                           </dd>
                         </div>
                       ))}
-                  </dl>
-                </>
-              ) : (
-                <Empty>Selecione um processamento.</Empty>
-              )}
-            </section>
-          )}
-        </aside>
+                    </dl>
+                  </>
+                ) : (
+                  <Empty>Selecione um processamento.</Empty>
+                )}
+              </section>
+            )}
+          </aside>
+        )}
       </div>
       {run?.strategy_id === "PAIRS_TRADING@1" && (
         <p className="panel muted">
@@ -507,35 +642,53 @@ export function SessionDetail({
           indicadores e no histórico.
         </p>
       )}
-      <section className="panel">
-        <h2>
-          <Icon name="compare" />
-          Comparar processamentos
-        </h2>
-        {exportError != null && <ErrorNotice error={exportError} />}
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Estratégia / versão</th>
-                <th>Parâmetros</th>
-                <th>Patrimônio final</th>
-                <th>Retorno</th>
-                <th>Taxas</th>
-                <th>Drawdown</th>
-                <th>Relatório</th>
-                <th>Ações</th>
-              </tr>
-            </thead>
-            <tbody>
-              {runs
-                .filter((r) => r.status === "completed" && r.summary)
-                .map((r) => (
+      {completedRuns.length > 0 && (
+        <section className="panel">
+          <h2>
+            <Icon name="compare" />
+            Comparar processamentos
+          </h2>
+          {exportError != null && <ErrorNotice error={exportError} />}
+          <div className="table-wrap responsive-list-wrap">
+            <table className="comparison-table stable-list-table">
+              <colgroup>
+                {[20, 24, 10, 8, 9, 9, 12, 8].map((width, index) => (
+                  <col key={index} style={{ width: `${width}%` }} />
+                ))}
+              </colgroup>
+              <thead>
+                <tr>
+                  <SortableHeader {...comparisonSort.header("strategy")}>
+                    Estratégia / versão
+                  </SortableHeader>
+                  <SortableHeader {...comparisonSort.header("parameters")}>
+                    Parâmetros
+                  </SortableHeader>
+                  <SortableHeader {...comparisonSort.header("equity")}>
+                    Patrimônio final
+                  </SortableHeader>
+                  <SortableHeader {...comparisonSort.header("return")}>
+                    Retorno
+                  </SortableHeader>
+                  <SortableHeader {...comparisonSort.header("fees")}>
+                    Taxas
+                  </SortableHeader>
+                  <SortableHeader {...comparisonSort.header("drawdown")}>
+                    Drawdown
+                  </SortableHeader>
+                  <th>Relatório</th>
+                  <th>Ações</th>
+                </tr>
+              </thead>
+              <tbody>
+                {comparisonSort.items.map((r) => (
                   <tr
                     key={r.id}
+                    {...comparisonSort.rowProps(r.id)}
                     className={r.id === selectedId ? "selected" : ""}
                   >
-                    <td>
+                    <td data-label="Estratégia / versão">
+                      <RowDragHandle {...comparisonSort.handleProps(r.id)} />
                       <button
                         className="text-button"
                         onClick={() => select(r.id)}
@@ -545,32 +698,59 @@ export function SessionDetail({
                         <small>{r.id}</small>
                       </button>
                     </td>
-                    <td className="parameters-cell">
-                      {[
-                        ...runAuxiliaryFiles(r).map(
-                          ([label, filename]) => `${label}: ${filename}`,
-                        ),
-                        ...runParameters(r)
-                          .filter(([key]) => !isAuxiliaryParameter(key))
-                          .map(
-                            ([k, v]) =>
-                              `${runParameterLabel(r, k, strategies)}: ${format(runParameterValue(r, k, v, strategies))}`,
-                          ),
-                      ].join(" · ")}
+                    <td data-label="Parâmetros" className="parameters-cell">
+                      <span
+                        className="comparison-parameters-preview"
+                        title={`Parâmetros do processamento\n\n${parameterEntries(
+                          r,
+                        )
+                          .map((entry) => `• ${entry}`)
+                          .join("\n")}`}
+                      >
+                        {parametersText(r)}
+                      </span>
                     </td>
-                    <td title={`${format(r.summary!.final_equity)} USDT`}>
-                      {format(Number(r.summary!.final_equity).toFixed(2))} USDT
-                    </td>
-                    <td title={`${format(r.summary!.return_pct)}%`}>
-                      {format(Number(r.summary!.return_pct).toFixed(2))}%
-                    </td>
-                    <td title={`${format(r.summary!.total_fees)} USDT`}>
-                      {format(Number(r.summary!.total_fees).toFixed(2))} USDT
-                    </td>
-                    <td title={`${format(r.summary!.max_drawdown_pct)}%`}>
-                      {format(Number(r.summary!.max_drawdown_pct).toFixed(2))}%
-                    </td>
-                    <td>
+                    {isAnalysis(r) ? (
+                      <>
+                        <td data-label="Patrimônio final">Não se aplica</td>
+                        <td data-label="Retorno">—</td>
+                        <td data-label="Taxas">—</td>
+                        <td data-label="Drawdown">—</td>
+                      </>
+                    ) : (
+                      <>
+                        <td
+                          data-label="Patrimônio final"
+                          title={`${format(r.summary!.final_equity)} USDT`}
+                        >
+                          {format(Number(r.summary!.final_equity).toFixed(2))}{" "}
+                          USDT
+                        </td>
+                        <td
+                          data-label="Retorno"
+                          title={`${format(r.summary!.return_pct)}%`}
+                        >
+                          {format(Number(r.summary!.return_pct).toFixed(2))}%
+                        </td>
+                        <td
+                          data-label="Taxas"
+                          title={`${format(r.summary!.total_fees)} USDT`}
+                        >
+                          {format(Number(r.summary!.total_fees).toFixed(2))}{" "}
+                          USDT
+                        </td>
+                        <td
+                          data-label="Drawdown"
+                          title={`${format(r.summary!.max_drawdown_pct)}%`}
+                        >
+                          {format(
+                            Number(r.summary!.max_drawdown_pct).toFixed(2),
+                          )}
+                          %
+                        </td>
+                      </>
+                    )}
+                    <td data-label="Relatório">
                       <button
                         type="button"
                         disabled={exportingId != null || deletingId != null}
@@ -580,10 +760,25 @@ export function SessionDetail({
                           name={exportingId === r.id ? "loading" : "pdf"}
                           spin={exportingId === r.id}
                         />
-                        {exportingId === r.id ? "Gerando PDF…" : "Exportar PDF"}
+                        {exportingId === r.id && exportFormat === "pdf"
+                          ? "Gerando PDF…"
+                          : "Exportar PDF"}
                       </button>
+                      {isAnalysis(r) &&
+                        (["csv", "json"] as const).map((format) => (
+                          <button
+                            key={format}
+                            type="button"
+                            disabled={exportingId != null || deletingId != null}
+                            onClick={() => void exportIndicators(r, format)}
+                          >
+                            {exportingId === r.id && exportFormat === format
+                              ? `Exportando ${format.toUpperCase()}…`
+                              : `Exportar ${format.toUpperCase()}`}
+                          </button>
+                        ))}
                     </td>
-                    <td>
+                    <td data-label="Ações">
                       <button
                         type="button"
                         className="negative"
@@ -602,72 +797,43 @@ export function SessionDetail({
                     </td>
                   </tr>
                 ))}
-            </tbody>
-          </table>
-        </div>
-        {!runs.some((r) => r.status === "completed") && (
-          <Empty>Nenhum resultado concluído para comparar.</Empty>
-        )}
-      </section>
-      <section className="panel">
-        <h2>
-          <Icon name="history" />
-          Histórico de sinais e execuções
-        </h2>
-        <p className="muted">
-          A âncora identifica o candle. A disponibilidade do sinal e o
-          preenchimento seguem seus próprios horários.
-        </p>
-        {series.loading ? (
-          <Loading />
-        ) : series.error ? (
-          <ErrorNotice error={series.error} retry={series.retry} />
-        ) : (
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Tipo</th>
-                  <th>Lado</th>
-                  <th>Candle (UTC)</th>
-                  <th>Ocorrência / disponibilidade (UTC)</th>
-                  <th>Preço</th>
-                  <th>Quantidade</th>
-                  <th>Vínculo / motivo</th>
-                </tr>
-              </thead>
-              <tbody>
-                {series.data?.events.map((e) => (
-                  <tr key={e.id}>
-                    <td>
-                      {e.kind === "signal"
-                        ? "Sinal"
-                        : e.kind === "fill"
-                          ? "Execução"
-                          : "Sem execução"}
-                    </td>
-                    <td className={e.side === "BUY" ? "accent" : "negative"}>
-                      {e.side === "BUY" ? "Compra" : "Venda"}
-                    </td>
-                    <td>{utc(e.open_time_ms)}</td>
-                    <td>{utc(e.occurred_at_ms)}</td>
-                    <td>{format(e.price)}</td>
-                    <td>
-                      {format(e.quantity)} {e.asset ?? ""}
-                    </td>
-                    <td>
-                      {e.signal_id} {e.reason}
-                    </td>
-                  </tr>
-                ))}
               </tbody>
             </table>
-            {!series.data?.events.length && (
-              <Empty>Nenhum evento disponível.</Empty>
-            )}
           </div>
+        </section>
+      )}
+      {selectedId &&
+        run?.id === selectedId &&
+        !eventSeries.loading &&
+        (eventSeries.error || Boolean(eventSeries.data?.length)) && (
+          <section className="panel">
+            <h2>
+              <Icon name="history" />
+              Histórico de sinais e execuções
+            </h2>
+            <p className="muted">
+              A âncora identifica o candle. A disponibilidade do sinal e o
+              preenchimento seguem seus próprios horários.
+            </p>
+            {eventSeries.error ? (
+              <ErrorNotice
+                error={
+                  new Error(
+                    `Não foi possível carregar os sinais e as execuções. ${eventSeries.error.message}`,
+                  )
+                }
+                retry={eventSeries.retry}
+              />
+            ) : (
+              <EventHistory
+                key={selectedId}
+                events={eventSeries.data ?? []}
+                initialCash={run.summary?.initial_cash}
+                feeRate={query.data.session.fee_rate}
+              />
+            )}
+          </section>
         )}
-      </section>
     </>
   );
 }

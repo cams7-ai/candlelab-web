@@ -1,5 +1,14 @@
 import { Icon } from "./Icon";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { RowDragHandle, SortableHeader, useTableSort } from "./SortableHeader";
+import { Pagination, PaginationSummary, usePagination } from "./Pagination";
+import {
+  Fragment,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import { allPages, api, request } from "../api";
 import { useQuery } from "../hooks";
 import type { Dataset, Instrument, Session } from "../types";
@@ -15,6 +24,8 @@ function LoadedDatasets({
   onSelect: (dataset: Dataset) => void;
   onDelete: (id: string) => void;
 }) {
+  const detailsPrefix = useId();
+  const [expanded, setExpanded] = useState<string[]>([]);
   const [deleteTarget, setDeleteTarget] = useState<Dataset>();
   const [deleting, setDeleting] = useState(false);
   const [checkingBeforeDelete, setCheckingBeforeDelete] = useState(false);
@@ -72,6 +83,30 @@ function LoadedDatasets({
         `${datasetName(dataset)} ${dataset.id} ${dataset.symbol} ${dataset.base_asset}/${dataset.quote_asset} ${dataset.source}`,
       ).includes(term),
   );
+  const sorting = useTableSort(
+    filtered,
+    {
+      name: (d) => datasetName(d),
+      pair: (d) => `${d.base_asset}/${d.quote_asset} ${d.interval}`,
+      period: (d) => d.first_open_time_ms,
+    },
+    undefined,
+    undefined,
+    { storageKey: "datasets", getId: (d) => d.id },
+  );
+  const pagination = usePagination(
+    sorting.items,
+    JSON.stringify([search, interval, sorting.resetKey]),
+  );
+  useEffect(() => {
+    setExpanded([]);
+  }, [
+    search,
+    interval,
+    sorting.resetKey,
+    pagination.page,
+    pagination.pageSize,
+  ]);
   async function deleteDataset() {
     if (!deleteTarget || deleting || blocked) return;
     const controller = new AbortController();
@@ -204,75 +239,142 @@ function LoadedDatasets({
               </select>
             </label>
           </div>
-          <p className="muted" role="status">
-            {filtered.length} de {datasets.length} conjuntos de candles
-          </p>
-          <div className="table-wrap">
-            <table className="loaded-datasets-table">
+          <PaginationSummary
+            pagination={pagination}
+            label="Candles carregados"
+            noun="conjuntos de candles"
+            total={datasets.length}
+          />
+          <div className="table-wrap responsive-list-wrap loaded-datasets-wrap">
+            <table className="loaded-datasets-table stable-list-table">
+              <colgroup>
+                {[38, 16, 24, 22].map((width, index) => (
+                  <col key={index} style={{ width: `${width}%` }} />
+                ))}
+              </colgroup>
               <caption className="sr-only">
                 Conjuntos de candles carregados
               </caption>
               <thead>
                 <tr>
-                  <th>Nome</th>
-                  <th>Par / intervalo</th>
-                  <th>Candles</th>
-                  <th>Período (UTC)</th>
-                  <th>Origem</th>
+                  <SortableHeader {...sorting.header("name")}>
+                    Nome
+                  </SortableHeader>
+                  <SortableHeader {...sorting.header("pair")}>
+                    Par/intervalo
+                  </SortableHeader>
+                  <SortableHeader {...sorting.header("period")}>
+                    Período (UTC)
+                  </SortableHeader>
                   <th>Ações</th>
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((d) => (
-                  <tr
-                    key={d.id}
-                    className={selectedId === d.id ? "selected" : ""}
-                  >
-                    <td>
-                      <button
-                        type="button"
-                        className="text-button dataset-name"
-                        aria-pressed={selectedId === d.id}
-                        onClick={() => onSelect(d)}
+                {pagination.visible.map((d) => {
+                  const open = expanded.includes(d.id);
+                  const detailId = `${detailsPrefix}-${encodeURIComponent(d.id)}`;
+                  return (
+                    <Fragment key={d.id}>
+                      <tr
+                        {...sorting.rowProps(d.id)}
+                        className={selectedId === d.id ? "selected" : ""}
                       >
-                        <Icon
-                          name={selectedId === d.id ? "check" : "database"}
-                        />
-                        {datasetName(d)}
-                      </button>
-                    </td>
-                    <td>
-                      {d.base_asset}/{d.quote_asset} · {d.interval}
-                    </td>
-                    <td>{d.candle_count}</td>
-                    <td>
-                      {utc(d.first_open_time_ms)}
-                      <br />
-                      {utc(d.last_open_time_ms)}
-                    </td>
-                    <td>{d.source}</td>
-                    <td>
-                      <div className="actions table-row-actions">
-                        <button
-                          type="button"
-                          className="table-row-action danger-outline"
-                          disabled={deleting}
-                          onClick={() => {
-                            setDeleteError(undefined);
-                            setValidation(undefined);
-                            setDeleteTarget(d);
-                          }}
-                        >
-                          <Icon name="delete" />
-                          Excluir
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                        <td data-label="Nome">
+                          <RowDragHandle {...sorting.handleProps(d.id)} />
+                          <button
+                            type="button"
+                            className="text-button dataset-name"
+                            aria-pressed={selectedId === d.id}
+                            onClick={() => onSelect(d)}
+                          >
+                            <Icon
+                              name={selectedId === d.id ? "check" : "database"}
+                            />
+                            {datasetName(d)}
+                          </button>
+                        </td>
+                        <td data-label="Par/intervalo">
+                          {d.base_asset}/{d.quote_asset} · {d.interval}
+                        </td>
+                        <td data-label="Período (UTC)">
+                          {utc(d.first_open_time_ms)}
+                          <br />
+                          {utc(d.last_open_time_ms)}
+                        </td>
+                        <td data-label="Ações">
+                          <div className="actions table-row-actions">
+                            <button
+                              type="button"
+                              className="table-row-action"
+                              aria-expanded={open}
+                              aria-controls={open ? detailId : undefined}
+                              aria-label={`${open ? "Ocultar" : "Ver"} detalhes do conjunto ${datasetName(d)}`}
+                              onClick={() =>
+                                setExpanded((current) =>
+                                  open
+                                    ? current.filter((id) => id !== d.id)
+                                    : [...current, d.id],
+                                )
+                              }
+                            >
+                              {open ? "Ocultar detalhes" : "Ver detalhes"}
+                            </button>
+                            <button
+                              type="button"
+                              className="table-row-action danger-outline"
+                              disabled={deleting}
+                              onClick={() => {
+                                setDeleteError(undefined);
+                                setValidation(undefined);
+                                setDeleteTarget(d);
+                              }}
+                            >
+                              <Icon name="delete" />
+                              Excluir
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                      {open && (
+                        <tr className="event-history-detail">
+                          <td colSpan={4} id={detailId}>
+                            <dl>
+                              {[
+                                ["Nome", datasetName(d)],
+                                ["Identificador", d.id],
+                                [
+                                  "Candles",
+                                  d.candle_count.toLocaleString("pt-BR"),
+                                ],
+                                ["Origem", d.source],
+                                ["Símbolo", d.symbol],
+                                ["Intervalo", d.interval],
+                                [
+                                  "Primeira abertura (UTC)",
+                                  utc(d.first_open_time_ms),
+                                ],
+                                [
+                                  "Última abertura (UTC)",
+                                  utc(d.last_open_time_ms),
+                                ],
+                                ["Hash do conteúdo", d.content_hash],
+                              ].map(([label, value]) => (
+                                <div key={label}>
+                                  <dt>{label}</dt>
+                                  <dd>{value}</dd>
+                                </div>
+                              ))}
+                            </dl>
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  );
+                })}
               </tbody>
             </table>
           </div>
+          <Pagination pagination={pagination} label="Candles carregados" />
           {!datasets.length ? (
             <Empty>
               Nenhum conjunto carregado. Busque candles na Binance ou envie um

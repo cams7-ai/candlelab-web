@@ -1,0 +1,43 @@
+{
+  "version": "0.4.0",
+  "browser": "158.0.8127.88",
+  "runId": "d3075879da6f44708ae6012733fbf0a4",
+  "kind": "analysis",
+  "policy": {
+    "engine_version": "CANDLELAB_ANALYSIS@1",
+    "execution_policy": "NO_ORDERS@1",
+    "analysis_contract": "INDICATOR_ANALYSIS@1",
+    "numeric_policy": "DECIMAL50_HALF_EVEN_MONEY120_V1",
+    "quantity_step": "0.000001",
+    "instrument_version": "SIMULATED_STEP_V1",
+    "strategy_data_policy": "OHLCV_CLOSE@1",
+    "slippage": "0"
+  },
+  "parameters": {
+    "indicators_json": "{\"indicators\":[{\"key\":\"indicador_1\",\"indicator_id\":\"SMA@1\",\"parameters\":{\"period\":2}},{\"key\":\"indicador_2\",\"indicator_id\":\"MA_CROSS@1\",\"parameters\":{\"fast\":9,\"slow\":21},\"outputs\":[\"crossing\"]},{\"key\":\"indicador_3\",\"indicator_id\":\"MA_RIBBON@1\",\"parameters\":{\"short\":5,\"medium\":10,\"long\":20,\"longest\":40},\"outputs\":[\"longest\"]},{\"key\":\"indicador_4\",\"indicator_id\":\"ROLLING_REGRESSION_CHANNEL@1\",\"parameters\":{\"period\":120,\"multiplier\":\"2\"},\"outputs\":[\"mean\"]},{\"key\":\"indicador_5\",\"indicator_id\":\"WILLIAMS_FRACTAL@1\",\"parameters\":{\"wing\":2},\"outputs\":[\"high\",\"pivot_time_ms\"]},{\"key\":\"indicador_6\",\"indicator_id\":\"RELATIVE_VOLUME_TIME@1\",\"parameters\":{\"days\":2,\"mode\":\"cumulative\"}},{\"key\":\"indicador_7\",\"indicator_id\":\"UTC_SESSIONS@1\",\"parameters\":{\"start_a\":7,\"end_a\":15,\"start_b\":13,\"end_b\":21},\"outputs\":[\"active_a\"]}]}"
+  },
+  "points": 865,
+  "selected_columns": [
+    "indicador_1__value",
+    "indicador_2__crossing",
+    "indicador_3__longest",
+    "indicador_4__mean",
+    "indicador_5__high",
+    "indicador_5__pivot_time_ms",
+    "indicador_6__value",
+    "indicador_7__active_a"
+  ],
+  "export_pages": 10,
+  "exports": [
+    "CSV",
+    "JSON"
+  ],
+  "events": 0,
+  "equity": 0,
+  "summary": null,
+  "viewports": [
+    1440,
+    390
+  ],
+  "errors": []
+}

@@ -1,4 +1,6 @@
 import { Icon } from "./Icon";
+import { RowDragHandle, SortableHeader, useTableSort } from "./SortableHeader";
+import { Pagination, PaginationSummary, usePagination } from "./Pagination";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { allPages, api, ApiError } from "../api";
 import { useQuery } from "../hooks";
@@ -45,6 +47,29 @@ export function Sessions({ navigate }: { navigate: (path: string) => void }) {
         !deletedIds.includes(s.id) &&
         s.name.toLowerCase().includes(search.toLowerCase()),
     ) ?? [];
+  const datasetFor = (s: Session) =>
+    query.data?.datasets.find((d) => d.id === s.dataset_id);
+  const sorting = useTableSort(
+    sessions,
+    {
+      name: (s) => s.name,
+      pair: (s) => {
+        const d = datasetFor(s);
+        return d ? `${d.base_asset}/${d.quote_asset}` : undefined;
+      },
+      interval: (s) => datasetFor(s)?.interval,
+      cash: (s) => Number(s.initial_cash),
+      fee: (s) => Number(s.fee_rate),
+      runs: (s) => query.data?.counts.get(s.id),
+    },
+    undefined,
+    undefined,
+    { storageKey: "sessions", getId: (s) => s.id },
+  );
+  const pagination = usePagination(
+    sorting.items,
+    JSON.stringify([search, sorting.resetKey]),
+  );
   useEffect(() => {
     if (!deleteTarget) return;
     const controller = new AbortController();
@@ -188,60 +213,93 @@ export function Sessions({ navigate }: { navigate: (path: string) => void }) {
         <ErrorNotice error={query.error} retry={query.retry} />
       ) : (
         query.data && (
-          <div className="panel table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Sessão</th>
-                  <th>Par</th>
-                  <th>Intervalo</th>
-                  <th>Caixa inicial</th>
-                  <th>Taxa</th>
-                  <th>Processamentos</th>
-                  <th>Ações</th>
-                </tr>
-              </thead>
-              <tbody>
-                {sessions.map((s) => {
-                  const d = query.data!.datasets.find(
-                    (d) => d.id === s.dataset_id,
-                  );
-                  return (
-                    <tr key={s.id}>
-                      <td>
-                        <a href={"#/sessions/" + encodeURIComponent(s.id)}>
-                          {s.name}
-                        </a>
-                      </td>
-                      <td>
-                        {d
-                          ? `${d.base_asset}/${d.quote_asset}`
-                          : "Indisponível"}
-                      </td>
-                      <td>{d?.interval ?? "—"}</td>
-                      <td>{format(s.initial_cash)} USDT</td>
-                      <td>{format(rateToPercent(s.fee_rate))}%</td>
-                      <td>{query.data!.counts.get(s.id)}</td>
-                      <td>
-                        <button
-                          type="button"
-                          className="negative"
-                          disabled={deleting}
-                          onClick={() => {
-                            setDeleteError(undefined);
-                            setValidation(undefined);
-                            setDeleteTarget(s);
-                          }}
-                        >
-                          <Icon name="delete" />
-                          Excluir
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+          <div className="panel">
+            <PaginationSummary
+              pagination={pagination}
+              label="Sessões"
+              noun="sessões"
+              total={query.data.sessions.length - deletedIds.length}
+            />
+            <div className="table-wrap responsive-list-wrap">
+              <table className="sessions-table stable-list-table">
+                <colgroup>
+                  {[27, 13, 10, 15, 9, 16, 10].map((width, index) => (
+                    <col key={index} style={{ width: `${width}%` }} />
+                  ))}
+                </colgroup>
+                <thead>
+                  <tr>
+                    <SortableHeader {...sorting.header("name")}>
+                      Sessão
+                    </SortableHeader>
+                    <SortableHeader {...sorting.header("pair")}>
+                      Par
+                    </SortableHeader>
+                    <SortableHeader {...sorting.header("interval")}>
+                      Intervalo
+                    </SortableHeader>
+                    <SortableHeader {...sorting.header("cash")}>
+                      Caixa inicial
+                    </SortableHeader>
+                    <SortableHeader {...sorting.header("fee")}>
+                      Taxa
+                    </SortableHeader>
+                    <SortableHeader {...sorting.header("runs")}>
+                      Processamentos
+                    </SortableHeader>
+                    <th>Ações</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {pagination.visible.map((s) => {
+                    const d = query.data!.datasets.find(
+                      (d) => d.id === s.dataset_id,
+                    );
+                    return (
+                      <tr key={s.id} {...sorting.rowProps(s.id)}>
+                        <td data-label="Sessão">
+                          <RowDragHandle {...sorting.handleProps(s.id)} />
+                          <a href={"#/sessions/" + encodeURIComponent(s.id)}>
+                            {s.name}
+                          </a>
+                        </td>
+                        <td data-label="Par">
+                          {d
+                            ? `${d.base_asset}/${d.quote_asset}`
+                            : "Indisponível"}
+                        </td>
+                        <td data-label="Intervalo">{d?.interval ?? "—"}</td>
+                        <td data-label="Caixa inicial">
+                          {format(s.initial_cash)} USDT
+                        </td>
+                        <td data-label="Taxa">
+                          {format(rateToPercent(s.fee_rate))}%
+                        </td>
+                        <td data-label="Processamentos">
+                          {query.data!.counts.get(s.id)}
+                        </td>
+                        <td data-label="Ações">
+                          <button
+                            type="button"
+                            className="negative"
+                            disabled={deleting}
+                            onClick={() => {
+                              setDeleteError(undefined);
+                              setValidation(undefined);
+                              setDeleteTarget(s);
+                            }}
+                          >
+                            <Icon name="delete" />
+                            Excluir
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <Pagination pagination={pagination} label="Sessões" />
             {!sessions.length && (
               <Empty>
                 Nenhuma sessão encontrada. Crie uma sessão para começar.

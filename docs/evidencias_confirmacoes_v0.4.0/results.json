@@ -1,0 +1,45 @@
+{
+  "version": "0.4.0",
+  "browser": "158.0.8127.88",
+  "runId": "194bba4649ad484d8d936de549fbfc79",
+  "kind": "analysis",
+  "policy": {
+    "engine_version": "CANDLELAB_ANALYSIS@1",
+    "execution_policy": "NO_ORDERS@1",
+    "analysis_contract": "INDICATOR_ANALYSIS@1",
+    "numeric_policy": "DECIMAL50_HALF_EVEN_MONEY120_V1",
+    "quantity_step": "0.000001",
+    "instrument_version": "SIMULATED_STEP_V1",
+    "strategy_data_policy": "OHLCV_CLOSE@1",
+    "slippage": "0"
+  },
+  "parameters": {
+    "indicators_json": "{\"indicators\":[{\"key\":\"indicador_1\",\"indicator_id\":\"SMA@1\",\"parameters\":{\"period\":2}},{\"key\":\"indicador_2\",\"indicator_id\":\"RSI_DIVERGENCE@1\",\"parameters\":{\"left\":5,\"right\":5,\"min_distance\":5,\"max_distance\":60,\"rsi_period\":14},\"outputs\":[\"bullish\",\"bearish\",\"pivot_time_ms\"]},{\"key\":\"indicador_3\",\"indicator_id\":\"KNOXVILLE_DIVERGENCE@1\",\"parameters\":{\"oversold\":\"30\",\"overbought\":\"70\",\"left\":5,\"right\":5,\"min_distance\":5,\"max_distance\":60,\"momentum_period\":20,\"rsi_period\":21},\"outputs\":[\"bullish\",\"bearish\"]},{\"key\":\"indicador_4\",\"indicator_id\":\"ROB_BOOKER_REVERSAL@1\",\"parameters\":{\"oversold\":\"20\",\"overbought\":\"80\",\"fast\":12,\"slow\":26,\"stoch_period\":14,\"smooth_k\":3},\"outputs\":[\"condition\"]},{\"key\":\"indicador_5\",\"indicator_id\":\"UTC_BLOCK_PIVOT@1\",\"parameters\":{\"hours\":8}},{\"key\":\"indicador_6\",\"indicator_id\":\"MISSED_PIVOT@1\",\"parameters\":{\"hours\":24}}]}"
+  },
+  "points": 1200,
+  "selected_columns": [
+    "indicador_1__value",
+    "indicador_2__bullish",
+    "indicador_2__bearish",
+    "indicador_2__pivot_time_ms",
+    "indicador_3__bullish",
+    "indicador_3__bearish",
+    "indicador_4__condition",
+    "indicador_5__value",
+    "indicador_6__pivot",
+    "indicador_6__missed_pivot"
+  ],
+  "export_pages": 12,
+  "exports": [
+    "CSV",
+    "JSON"
+  ],
+  "events": 0,
+  "equity": 0,
+  "summary": null,
+  "viewports": [
+    1440,
+    390
+  ],
+  "errors": []
+}

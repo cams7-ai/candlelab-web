@@ -183,3 +183,15 @@ describe("fronteira HTTP e decimais", () => {
     await expect(request("/sessions/missing")).rejects.toBeInstanceOf(ApiError);
   });
 });
+
+it("preserva o tipo de opções numéricas e textuais do catálogo", () => {
+  expect(parameterValue("5", { type: "integer", enum: [5, 60] })).toBe(5);
+  expect(parameterValue("60", { type: "integer", enum: [5, 60] })).toBe(60);
+  expect(parameterValue("5", { type: "string", enum: ["5", "60"] })).toBe("5");
+  expect(() =>
+    parameterValue("15", { type: "integer", enum: [5, 60] }),
+  ).toThrow("opção válida");
+  expect(() =>
+    parameterValue("5.0", { type: "integer", enum: [5, 60] }),
+  ).toThrow("opção válida");
+});

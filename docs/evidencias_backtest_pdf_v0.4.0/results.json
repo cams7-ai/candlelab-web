@@ -1,0 +1,53 @@
+{
+  "version": "0.4.0",
+  "browser": "158.0.8127.88",
+  "runId": "a9da929427ba4ba2badb5efe799b8d03",
+  "kind": "backtest",
+  "policy": {
+    "engine_version": "CANDLELAB_ENGINE@1",
+    "strategy_data_policy": "OHLCV@1",
+    "execution_policy": "NEXT_OPEN_ALL_IN_KEEP_OPEN@1",
+    "numeric_policy": "DECIMAL50_HALF_EVEN_MONEY120_V1",
+    "quantity_step": "0.000001",
+    "instrument_version": "SIMULATED_STEP_V1",
+    "slippage": "0"
+  },
+  "parameters": {
+    "warmup_bars": 240,
+    "fast": 12,
+    "slow": 26,
+    "signal": 9
+  },
+  "points": 1200,
+  "selected_columns": [
+    "macd",
+    "macd_signal",
+    "macd_histogram"
+  ],
+  "pdf_indicator_pages": 6,
+  "pdf_candle_pages": 6,
+  "exports": [
+    "PDF"
+  ],
+  "summary": {
+    "initial_cash": "1000",
+    "final_cash": "0.03916057527",
+    "final_position_qty": "0.014569",
+    "final_position_value": "943.78011138",
+    "initial_equity": "1000",
+    "final_equity": "943.81927195527",
+    "total_fees": "57.95308859473",
+    "realized_pnl": "-62.12053833704",
+    "unrealized_pnl": "5.93981029231",
+    "return_pct": "-5.618072804473",
+    "buy_fills": 32,
+    "sell_fills": 31,
+    "closed_trades": 31,
+    "win_rate_pct": "29.0322580645161290322580645161290322580645161290322580645161290322580645161290322580645161290322580645161290322580645161",
+    "max_drawdown_pct": "14.1996956829132755307904814828072887851921349571320600500862713145665445400514834014909266848823447456662312010173209071"
+  },
+  "viewports": [
+    1440
+  ],
+  "errors": []
+}

@@ -1,4 +1,5 @@
 import { http, HttpResponse } from "msw";
+import { indicatorCatalog, reportSeries } from "./reportCatalog";
 import {
   candles,
   dataset,
@@ -29,9 +30,10 @@ import {
 import type { CombinationDefinition, StrategyCombination } from "../types";
 function combinable(strategy: Strategy) {
   return (
+    strategy.combinable !== false &&
     !["DCA@1"].includes(strategy.id) &&
     (!strategy.required_data?.length ||
-      strategy.id === "RANKING_CONFIRMATION@1")
+      strategy.id.split("@")[0] === "RANKING_CONFIRMATION")
   );
 }
 
@@ -294,6 +296,12 @@ export const handlers = [
           intervals: ["5m", "1m", "1h"],
         },
       ],
+    }),
+  ),
+  http.get(base + "/indicators", () =>
+    HttpResponse.json({
+      contract_version: "INDICATORS@1",
+      items: indicatorCatalog,
     }),
   ),
   http.get(base + "/strategies", () =>
@@ -570,6 +578,12 @@ export const handlers = [
       request,
     ),
   ),
+  http.post(base + "/sessions/:id/analyses", () =>
+    error(
+      503,
+      "A análise independente exige API e worker conectados. O modo demonstração não calcula indicadores selecionados.",
+    ),
+  ),
   http.post(base + "/sessions/:id/runs", async ({ params, request }) => {
     if (!store.sessions.some((s) => s.id === params.id))
       return error(404, "Sessão não encontrada.");
@@ -637,10 +651,9 @@ export const handlers = [
         const rows = JSON.parse(String(source.parameters.auxiliary_json));
         const sess = store.sessions.find((s) => s.id === params.id)!;
         const data = store.candles[sess.dataset_id];
-        const ranking = [
-          "RANKING_CONFIRMATION@1",
-          "MOMENTUM_RANKING@1",
-        ].includes(source.strategy_id);
+        const ranking = ["RANKING_CONFIRMATION", "MOMENTUM_RANKING"].includes(
+          source.strategy_id.split("@")[0],
+        );
         if (
           ranking &&
           store.datasets.find((d) => d.id === sess.dataset_id)?.symbol !==
@@ -669,6 +682,9 @@ export const handlers = [
     }
     const run: Run = {
       ...body,
+      ...(reportSeries[body.strategy_id]
+        ? { series_metadata: structuredClone(reportSeries[body.strategy_id]) }
+        : {}),
       id: crypto.randomUUID(),
       session_id: String(params.id),
       status: "queued",

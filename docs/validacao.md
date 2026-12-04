@@ -1,6 +1,6 @@
 # Validação da implementação
 
-Data: 14/11/2026.
+Data: 14/11/2026. Registro histórico da primeira entrega. Para o estado atual, consulte [estado da 0.4.0](estado_v0.4.0.md); as indisponibilidades de API, arquivo e navegador abaixo descrevem somente aquela execução. A [inspeção visual posterior](validacao_visual_v0.4.0.md) foi concluída com Chrome e Playwright locais.
 
 ## Executado
 

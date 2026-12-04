@@ -122,7 +122,7 @@ export default function App() {
           <span className="brand-mark" aria-hidden="true">
             <Icon name="candles" standalone />
           </span>
-          <span className="brand-text">CandleLab Web · 0.3.0</span>
+          <span className="brand-text">CandleLab Web · 0.4.0</span>
         </a>
         <nav aria-label="Navegação principal">
           <a

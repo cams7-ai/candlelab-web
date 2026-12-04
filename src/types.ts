@@ -39,10 +39,11 @@ export interface Session {
   fee_rate: Decimal;
 }
 export interface ParameterSchema {
-  enum?: string[];
+  enum?: (string | number)[];
   "x-enum-labels"?: Record<string, string>;
   description?: string;
   contentMediaType?: string;
+  "x-allow-empty"?: boolean;
   "x-min"?: string;
   "x-max"?: string;
   "x-decimal-minimum"?: string;
@@ -102,7 +103,20 @@ export interface Summary {
   win_rate_pct: Decimal | null;
   max_drawdown_pct: Decimal;
 }
+export interface SeriesDescriptor {
+  label: string;
+  unit: string;
+  pane: string;
+  style: "line" | "histogram";
+  bounds?: [number, number] | null;
+  threshold_parameters?: string[];
+}
 export interface Run {
+  kind?: "backtest" | "analysis";
+  policy?: Record<string, string>;
+  dataset_snapshot?: Record<string, string>;
+  diagnostics?: string[];
+  series_metadata?: Record<string, SeriesDescriptor>;
   combination_snapshot?: StrategyCombination | null;
   id: string;
   session_id: string;
@@ -149,8 +163,26 @@ export interface TradeEvent {
   occurred_at_ms: number;
   asset?: string | null;
   signal_id?: string;
+  order_type?:
+    | "STOP_NEXT_BAR@1"
+    | "REPORT_MARKET_RISK@1"
+    | "PROTECTIVE_STOP@1"
+    | "TAKE_PROFIT@1"
+    | "MARKET"
+    | "MARKET_CLOSE"
+    | "STOP"
+    | "LIMIT"
+    | "PROTECTIVE_STOP"
+    | "TAKE_PROFIT";
+  trigger_price?: Decimal;
+  opposing_trigger_price?: Decimal;
+  valid_open_time_ms?: number;
+  time_resolution?: "OPEN" | "INTRABAR_UNKNOWN" | "CLOSE" | "BAR" | "1m";
+  execution_bar_open_time_ms?: number;
   price?: Decimal;
   quantity?: Decimal;
+  fee?: Decimal | null;
+  gross?: Decimal | null;
   reason?: string;
 }
 export interface BinanceInput {

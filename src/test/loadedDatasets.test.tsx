@@ -51,7 +51,9 @@ it("busca os conjuntos e filtra por intervalo, preservando a seleção e a cria�
   });
   await userEvent.type(search, "serie");
   expect(table.getAllByRole("row")).toHaveLength(2);
-  expect(screen.getByRole("status")).toHaveTextContent("1 de 2 conjuntos");
+  expect(screen.getByRole("status")).toHaveTextContent(
+    "1–1 de 1 conjuntos de candles · 2 no total",
+  );
   await userEvent.selectOptions(
     screen.getByRole("combobox", { name: "Intervalo dos candles" }),
     "5m",
@@ -169,4 +171,34 @@ it("o modo demo também rejeita exclusão direta de candles vinculados", async (
   expect(await request(`/sessions/${session.id}`)).toMatchObject({
     id: session.id,
   });
+});
+
+it("exibe quatro colunas e expande os metadados na própria linha", async () => {
+  const { table } = await loaded();
+  expect(
+    table.getAllByRole("columnheader").map((header) => header.textContent),
+  ).toEqual(["Nome", "Par/intervalo", "Período (UTC)", "Ações"]);
+  expect(table.queryByText("Identificador")).not.toBeInTheDocument();
+  const toggle = table.getByRole("button", {
+    name: /^Ver detalhes do conjunto/,
+  });
+  expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await userEvent.click(toggle);
+  expect(toggle).toHaveTextContent("Ocultar detalhes");
+  expect(toggle).toHaveAttribute("aria-expanded", "true");
+  const details = document.getElementById(
+    toggle.getAttribute("aria-controls")!,
+  )!;
+  expect(details).toHaveAttribute("colspan", "4");
+  expect(details).toHaveTextContent(dataset.id);
+  expect(details).toHaveTextContent(dataset.source);
+  expect(details).toHaveTextContent(
+    dataset.candle_count.toLocaleString("pt-BR"),
+  );
+  expect(details).toHaveTextContent(dataset.content_hash);
+  await userEvent.click(toggle);
+  expect(table.queryByText("Identificador")).not.toBeInTheDocument();
+  await userEvent.click(toggle);
+  await userEvent.click(table.getByRole("button", { name: "Nome" }));
+  expect(table.queryByText("Identificador")).not.toBeInTheDocument();
 });

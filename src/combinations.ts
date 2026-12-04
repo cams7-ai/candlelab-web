@@ -1,3 +1,4 @@
+import { isAnalysis, analysisParameters } from "./analysis";
 import {
   parameterDisplayValue,
   parameterLabel,
@@ -88,6 +89,7 @@ export function runCombination(run: Run): CombinationDefinition | null {
 export const ruleLabel = (rule: "all" | "any") =>
   rule === "all" ? "Todas" : "Qualquer uma";
 export function runStrategyName(run: Run, strategies: Strategy[] = []) {
+  if (isAnalysis(run)) return "Análise de indicadores";
   return (
     runCombination(run)?.name ??
     strategies.find((s) => s.id === run.strategy_id)?.name ??
@@ -131,6 +133,7 @@ export function isAuxiliaryParameter(key: string): boolean {
 }
 
 export function runParameters(run: Run): [string, string | number][] {
+  if (isAnalysis(run)) return analysisParameters(run);
   const definition = runCombination(run);
   return definition
     ? combinationParameters(definition)

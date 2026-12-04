@@ -128,6 +128,7 @@ it("abre a aba pelo novo processamento e volta a ela a partir dos detalhes", asy
   ).not.toBeInTheDocument();
   await userEvent.click(screen.getByRole("tab", { name: "Catálogo" }));
   const pane = await screen.findByRole("tabpanel", { name: "Catálogo" });
+  await userEvent.click(within(pane).getByRole("button", { name: "Última" }));
   await userEvent.click(
     within(pane).getByRole("link", {
       name: "Minha combinação",

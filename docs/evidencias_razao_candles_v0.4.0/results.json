@@ -1,0 +1,72 @@
+{
+  "version": "0.4.0",
+  "browser": "158.0.8127.88",
+  "runId": "60df258dab004dfb97e8a4211adb920e",
+  "points": 1200,
+  "selected": [
+    {
+      "key": "indicador_1",
+      "indicator_id": "ADVANCE_DECLINE_BARS@1",
+      "parameters": {
+        "period": 20
+      }
+    },
+    {
+      "key": "indicador_2",
+      "indicator_id": "SMA@1",
+      "parameters": {
+        "period": 2
+      }
+    }
+  ],
+  "metadata": {
+    "indicador_1__value": {
+      "label": "indicador_1 · Razão alta/baixa",
+      "unit": "ratio",
+      "pane": "indicador_1",
+      "style": "line",
+      "bounds": null,
+      "threshold_parameters": []
+    },
+    "indicador_1__advances": {
+      "label": "indicador_1 · Candles de alta",
+      "unit": "count",
+      "pane": "indicador_1_counts",
+      "style": "line",
+      "bounds": null,
+      "threshold_parameters": []
+    },
+    "indicador_1__declines": {
+      "label": "indicador_1 · Candles de baixa",
+      "unit": "count",
+      "pane": "indicador_1_counts",
+      "style": "line",
+      "bounds": null,
+      "threshold_parameters": []
+    },
+    "indicador_2__value": {
+      "label": "indicador_2 · Valor",
+      "unit": "price",
+      "pane": "price",
+      "style": "line",
+      "bounds": null,
+      "threshold_parameters": []
+    }
+  },
+  "finalValues": {
+    "indicador_1__value": "1.8571428571428571428571428571428571428571428571429",
+    "indicador_1__advances": "13",
+    "indicador_1__declines": "7",
+    "indicador_2__value": "64815.59"
+  },
+  "exports": [
+    "CSV",
+    "JSON"
+  ],
+  "export_pages": 12,
+  "viewports": [
+    1440,
+    390
+  ],
+  "errors": []
+}

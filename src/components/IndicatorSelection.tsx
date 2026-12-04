@@ -1,0 +1,474 @@
+import { StrategyPicker } from "./StrategyPicker";
+import { Icon } from "./Icon";
+import { priceTargetMock } from "../priceTargetMock";
+import type { Dataset } from "../types";
+import { DatasetSources } from "./DatasetSources";
+import { useEffect, useId, useRef, useState } from "react";
+import { request } from "../api";
+import { useQuery } from "../hooks";
+import type { IndicatorSelection as Selection } from "../analysis";
+import type { Strategy } from "../types";
+import { parameterLabel, parameterValue } from "../utils";
+import { Loading, ErrorNotice } from "./common";
+import { ParameterSelect } from "./ParameterSelect";
+
+export type IndicatorDefinition = Pick<
+  Strategy,
+  "id" | "name" | "parameters_schema" | "defaults"
+> & { outputs: string[]; required_interval?: string };
+const dmiDescription =
+  "Reúne os itens 016 — Average directional index (ADX) e 127 — Índice de movimento direcional (DMI) do relatório. Para ADX, selecione apenas ADX; para DMI, selecione +DI, −DI e ADX. ATR é uma saída auxiliar de volatilidade.";
+const dmiOutputLabels: Record<string, string> = {
+  plus_di: "+DI · Direção positiva",
+  minus_di: "−DI · Direção negativa",
+  adx: "ADX · Intensidade da tendência",
+  atr: "ATR · Volatilidade",
+};
+export function IndicatorSelection({
+  value,
+  onChange,
+  disabled,
+  interval,
+  dataset,
+  onImportingChange,
+  datasetSources = {},
+  onDatasetSources,
+}: {
+  value: Selection[];
+  onChange: (next: Selection[]) => void;
+  disabled: boolean;
+  interval?: string;
+  dataset?: Dataset;
+  datasetSources?: Record<string, Record<string, string>>;
+  onDatasetSources?: (sources: Record<string, Record<string, string>>) => void;
+  onImportingChange?: (importing: boolean) => void;
+}) {
+  const query = useQuery(
+    (signal) =>
+      request<{ items: IndicatorDefinition[] }>("/indicators", { signal }),
+    [],
+  );
+  const [selected, setSelected] = useState("");
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const indicatorLabel = useId();
+  const [importing, setImporting] = useState(false);
+  const [importError, setImportError] = useState<string>();
+  const importRevision = useRef(0);
+  useEffect(
+    () => () => {
+      importRevision.current++;
+      onImportingChange?.(false);
+    },
+    [onImportingChange],
+  );
+  const items = query.data?.items ?? [];
+  const current = items.find((i) => i.id === selected);
+  const incompatible =
+    !!current?.required_interval && current.required_interval !== interval;
+  function add() {
+    if (!current || incompatible || value.length >= 8) return;
+    let n = 1;
+    while (value.some((s) => s.key === `indicador_${n}`)) n++;
+    onChange([
+      ...value,
+      {
+        key: `indicador_${n}`,
+        indicator_id: current.id,
+        parameters: { ...current.defaults },
+      },
+    ]);
+    setSelected("");
+  }
+  return (
+    <section className="indicator-builder" aria-label="Indicadores da análise">
+      <h3>Análise independente</h3>
+      <p>
+        Selecione de 1 a 8 indicadores. Cada seleção mantém sua versão e seus
+        parâmetros. Os valores ficam disponíveis no fechamento de cada candle,
+        sem gerar ordens.
+      </p>
+      {query.loading ? (
+        <Loading />
+      ) : query.error ? (
+        <ErrorNotice error={query.error} retry={query.retry} />
+      ) : (
+        <fieldset
+          className="indicator-builder-fields"
+          disabled={disabled || importing}
+        >
+          <div className="indicator-add-panel">
+            <div className="indicator-add-heading">
+              <h4>Novo indicador</h4>
+              <p className="muted">Escolha no catálogo e adicione à análise.</p>
+            </div>
+            <div className="indicator-add-controls">
+              <div className="run-strategy-field">
+                <span className="sr-only" id={indicatorLabel}>
+                  Indicador a adicionar
+                </span>
+                <button
+                  type="button"
+                  className="run-strategy-trigger"
+                  aria-label="Selecionar indicador"
+                  aria-describedby={indicatorLabel}
+                  aria-haspopup="dialog"
+                  aria-expanded={pickerOpen}
+                  disabled={!items.length}
+                  onClick={() => setPickerOpen(true)}
+                >
+                  <span>
+                    <strong>{current?.name ?? "Selecione um indicador"}</strong>
+                    {current && <small className="muted">{current.id}</small>}
+                  </span>
+                  <span className="run-strategy-change">
+                    <Icon name="search" />
+                    Escolher
+                  </span>
+                </button>
+              </div>
+              <button
+                type="button"
+                className="primary indicator-add-button"
+                onClick={add}
+                disabled={!current || incompatible || value.length >= 8}
+              >
+                <Icon name="add" />
+                Adicionar indicador
+              </button>
+            </div>
+            {incompatible && (
+              <p role="alert">
+                Este indicador exige candles de {current?.required_interval}.
+                Crie uma sessão com um conjunto desse intervalo.
+              </p>
+            )}
+            {value.length >= 8 && (
+              <p className="muted">
+                Limite de 8 indicadores atingido. Remova um para adicionar
+                outro.
+              </p>
+            )}
+          </div>
+          {pickerOpen && !disabled && !importing && (
+            <StrategyPicker
+              mode="single"
+              entity="indicator"
+              strategies={items.map((item) => ({
+                ...item,
+                rules: `${item.id === "DMI@1" ? `${dmiDescription} ` : ""}Saídas: ${item.outputs.join(", ")}.${item.required_interval ? ` Intervalo necessário: ${item.required_interval}.` : ""}`,
+              }))}
+              selectedId={current?.id}
+              unavailable={Object.fromEntries(
+                items
+                  .filter(
+                    (item) =>
+                      item.required_interval &&
+                      item.required_interval !== interval,
+                  )
+                  .map((item) => [
+                    item.id,
+                    `Este indicador exige candles de ${item.required_interval}. Crie uma sessão com um conjunto desse intervalo.`,
+                  ]),
+              )}
+              onSelect={(item) => setSelected(item.id)}
+              onClose={() => setPickerOpen(false)}
+            />
+          )}
+          <div className="indicator-selected-heading">
+            <h4>
+              Indicadores adicionados{" "}
+              <span className="indicator-count">{value.length}/8</span>
+            </h4>
+            <p className="muted">
+              Ajuste os parâmetros e escolha as séries que deseja exibir. Você
+              pode repetir um indicador com períodos diferentes.
+            </p>
+          </div>
+          {value.length === 0 && (
+            <div className="indicator-empty">
+              Nenhum indicador adicionado. Escolha um no catálogo acima para
+              começar.
+            </div>
+          )}
+          {importError && <p role="alert">{importError}</p>}
+          {importing && (
+            <p role="status">Importando fechamentos de comparação…</p>
+          )}
+          {value.map((s, index) => {
+            const definition = items.find((i) => i.id === s.indicator_id);
+            return (
+              <fieldset
+                className="indicator-config-card"
+                key={s.key}
+                aria-label={`${definition?.name ?? s.indicator_id} (${s.key})`}
+              >
+                <div className="indicator-card-heading">
+                  <div>
+                    <h4>{definition?.name ?? s.indicator_id}</h4>
+                    <p className="muted">
+                      {s.indicator_id} <span aria-hidden="true">·</span> {s.key}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    className="indicator-remove-button"
+                    aria-label={`Remover ${s.key}`}
+                    onClick={() =>
+                      onChange(value.filter((_, i) => i !== index))
+                    }
+                  >
+                    <Icon name="delete" /> Remover
+                  </button>
+                </div>
+                {s.indicator_id === "DMI@1" && (
+                  <p className="muted">{dmiDescription}</p>
+                )}
+                {s.indicator_id === "ANALYST_PRICE_TARGET@1" && (
+                  <div>
+                    <p className="muted">
+                      O exemplo é fictício e serve somente para testar
+                      publicação, horizonte e apresentação. Não contém consenso
+                      real.
+                    </p>
+                    <button
+                      type="button"
+                      disabled={disabled || !dataset}
+                      onClick={() =>
+                        dataset &&
+                        onChange(
+                          value.map((item) =>
+                            item.key === s.key
+                              ? {
+                                  ...item,
+                                  parameters: {
+                                    ...item.parameters,
+                                    ...priceTargetMock(dataset),
+                                  },
+                                }
+                              : item,
+                          ),
+                        )
+                      }
+                    >
+                      Usar mock fictício de Price Target · {s.key}
+                    </button>
+                    {String(s.parameters.source ?? "").startsWith("MOCK") && (
+                      <p role="status">
+                        MOCK ativo: valores e analistas fictícios, sem previsão
+                        real.
+                      </p>
+                    )}
+                  </div>
+                )}
+                {(["RETURN_CORRELATION@1", "CORRELATION@2"].includes(
+                  s.indicator_id,
+                ) ||
+                  s.indicator_id.startsWith("BREADTH_")) && (
+                  <DatasetSources
+                    study={s.key}
+                    indicatorId={s.indicator_id}
+                    parameters={s.parameters}
+                    interval={interval}
+                    value={datasetSources[s.key]}
+                    onChange={(sources) => {
+                      const next = { ...datasetSources };
+                      if (Object.keys(sources).length) next[s.key] = sources;
+                      else delete next[s.key];
+                      onDatasetSources?.(next);
+                      if (Object.keys(sources).length)
+                        onChange(
+                          value.map((item) =>
+                            item.key === s.key
+                              ? {
+                                  ...item,
+                                  parameters: {
+                                    ...item.parameters,
+                                    [[
+                                      "RETURN_CORRELATION@1",
+                                      "CORRELATION@2",
+                                    ].includes(s.indicator_id)
+                                      ? "comparison_json"
+                                      : "snapshot_json"]: "[]",
+                                  },
+                                }
+                              : item,
+                          ),
+                        );
+                    }}
+                  />
+                )}
+                {definition &&
+                  Object.keys(definition.parameters_schema.properties).length >
+                    0 && (
+                    <h5 className="indicator-section-label">Parâmetros</h5>
+                  )}
+                <div className="field-grid indicator-parameter-grid">
+                  {definition &&
+                    Object.entries(definition.parameters_schema.properties).map(
+                      ([key, schema]) => {
+                        const label = parameterLabel(
+                          key,
+                          definition as Strategy,
+                        );
+                        const update = (v: string) =>
+                          onChange(
+                            value.map((item, i) =>
+                              i === index
+                                ? {
+                                    ...item,
+                                    parameters: {
+                                      ...item.parameters,
+                                      [key]: v,
+                                    },
+                                  }
+                                : item,
+                            ),
+                          );
+                        const fieldId = `${s.key}-${key}`;
+                        return (
+                          <div key={key}>
+                            <label htmlFor={fieldId}>{label}</label>
+                            {schema.enum ? (
+                              <ParameterSelect
+                                schema={schema}
+                                label={`${s.key} · ${label}`}
+                                value={String(s.parameters[key] ?? "")}
+                                onChange={update}
+                              />
+                            ) : schema.contentMediaType ===
+                              "application/json" ? (
+                              <>
+                                <input
+                                  type="file"
+                                  accept=".json,application/json"
+                                  aria-label={`Importar ${s.key} · ${label}`}
+                                  onChange={async (e) => {
+                                    const file = e.target.files?.[0];
+                                    if (!file) return;
+                                    const revision = ++importRevision.current;
+                                    setImporting(true);
+                                    onImportingChange?.(true);
+                                    setImportError(undefined);
+                                    try {
+                                      if (file.size > 8 * 1024 * 1024)
+                                        throw new Error(
+                                          "Arquivo de comparação excede 8 MiB.",
+                                        );
+                                      const raw = await file.text();
+                                      if (revision !== importRevision.current)
+                                        return;
+                                      parameterValue(raw, schema);
+                                      update(raw);
+                                    } catch (error) {
+                                      if (revision === importRevision.current)
+                                        setImportError(
+                                          error instanceof Error
+                                            ? error.message
+                                            : "Falha ao importar comparação.",
+                                        );
+                                    } finally {
+                                      if (revision === importRevision.current) {
+                                        setImporting(false);
+                                        onImportingChange?.(false);
+                                      }
+                                    }
+                                  }}
+                                />
+                                <textarea
+                                  id={fieldId}
+                                  aria-label={`${s.key} · ${label}`}
+                                  required
+                                  rows={5}
+                                  maxLength={schema.maxLength}
+                                  value={String(s.parameters[key] ?? "")}
+                                  onChange={(e) => update(e.target.value)}
+                                />
+                              </>
+                            ) : (
+                              <input
+                                id={fieldId}
+                                aria-label={`${s.key} · ${label}`}
+                                required
+                                inputMode={
+                                  schema.contentMediaType === "text/plain"
+                                    ? "text"
+                                    : schema.type === "integer"
+                                      ? "numeric"
+                                      : "decimal"
+                                }
+                                value={String(s.parameters[key] ?? "")}
+                                onChange={(e) => update(e.target.value)}
+                              />
+                            )}
+                            {schema.description && (
+                              <p className="muted">{schema.description}</p>
+                            )}
+                          </div>
+                        );
+                      },
+                    )}
+                </div>
+                <fieldset className="indicator-outputs">
+                  <legend>
+                    Séries exibidas{" "}
+                    <span className="muted">
+                      ({(s.outputs ?? definition?.outputs ?? []).length}/
+                      {definition?.outputs.length ?? 0})
+                    </span>
+                  </legend>
+                  <div className="indicator-output-options">
+                    {definition?.outputs.map((output) => (
+                      <label key={output} className="toggle">
+                        <input
+                          type="checkbox"
+                          aria-label={`Saída ${output} de ${s.key}`}
+                          checked={(s.outputs ?? definition.outputs).includes(
+                            output,
+                          )}
+                          onChange={(event) => {
+                            const chosen = new Set(
+                              s.outputs ?? definition.outputs,
+                            );
+                            if (event.target.checked) chosen.add(output);
+                            else chosen.delete(output);
+                            const outputs = definition.outputs.filter((key) =>
+                              chosen.has(key),
+                            );
+                            onChange(
+                              value.map((item, i) =>
+                                i === index
+                                  ? {
+                                      ...item,
+                                      outputs:
+                                        outputs.length ===
+                                        definition.outputs.length
+                                          ? undefined
+                                          : outputs,
+                                    }
+                                  : item,
+                              ),
+                            );
+                          }}
+                        />
+                        <span>
+                          {s.indicator_id === "DMI@1"
+                            ? (dmiOutputLabels[output] ?? output)
+                            : output}
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                  {s.outputs?.length === 0 && (
+                    <p role="alert">
+                      Selecione ao menos uma saída para {s.key}.
+                    </p>
+                  )}
+                </fieldset>
+              </fieldset>
+            );
+          })}
+        </fieldset>
+      )}
+    </section>
+  );
+}

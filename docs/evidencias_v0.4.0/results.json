@@ -1,0 +1,145 @@
+{
+  "browser": "158.0.8127.88",
+  "results": [
+    {
+      "name": "demo: desktop, preço/RSI/patrimônio e canvas real",
+      "passed": true,
+      "panes": [
+        {
+          "y": 438.6875,
+          "height": 326,
+          "width": 748
+        },
+        {
+          "y": 766.6875,
+          "height": 112,
+          "width": 748
+        },
+        {
+          "y": 880.6875,
+          "height": 112,
+          "width": 748
+        }
+      ]
+    },
+    {
+      "name": "demo: seletor e troca pelo teclado",
+      "passed": true
+    },
+    {
+      "name": "demo: zoom, navegação no canvas e marcadores sem recriar gráfico",
+      "passed": true
+    },
+    {
+      "name": "demo: celular 390px, painéis legíveis e seletor",
+      "passed": true,
+      "panes": [
+        {
+          "y": 819,
+          "height": 291,
+          "width": 244
+        },
+        {
+          "y": 1112,
+          "height": 100,
+          "width": 244
+        },
+        {
+          "y": 1214,
+          "height": 99,
+          "width": 244
+        }
+      ]
+    },
+    {
+      "name": "demo: aquisição Binance/JSON em celular e teclado",
+      "passed": true
+    },
+    {
+      "name": "demo: seletor de estratégia corrigida em celular",
+      "passed": true
+    },
+    {
+      "name": "conectado: importação dos 865 candles pela interface",
+      "passed": true
+    },
+    {
+      "name": "conectado: sessão e processamento RSI_BOLLINGER@2 pelo worker",
+      "passed": true,
+      "panes": [
+        {
+          "y": 394.1875,
+          "height": 326,
+          "width": 748
+        },
+        {
+          "y": 722.1875,
+          "height": 112,
+          "width": 748
+        },
+        {
+          "y": 836.1875,
+          "height": 112,
+          "width": 748
+        }
+      ]
+    },
+    {
+      "name": "conectado: recarga preserva versão/metadados e canvas",
+      "passed": true
+    },
+    {
+      "name": "conectado: Momentum, volume em histograma e quatro painéis",
+      "passed": true,
+      "panes": [
+        {
+          "y": 376.6875,
+          "height": 271,
+          "width": 748
+        },
+        {
+          "y": 649.6875,
+          "height": 93,
+          "width": 748
+        },
+        {
+          "y": 744.6875,
+          "height": 93,
+          "width": 748
+        },
+        {
+          "y": 839.6875,
+          "height": 92,
+          "width": 748
+        }
+      ]
+    },
+    {
+      "name": "conectado: troca de processamento, seletor e PDF",
+      "passed": true
+    },
+    {
+      "name": "conectado: celular, zoom e seletor com backend real",
+      "passed": true,
+      "panes": [
+        {
+          "y": -149.5,
+          "height": 291,
+          "width": 244
+        },
+        {
+          "y": 143.5,
+          "height": 100,
+          "width": 244
+        },
+        {
+          "y": 245.5,
+          "height": 99,
+          "width": 244
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "detailURL": "http://127.0.0.1:15175/#/sessions/13911df8117f4b49aff0cfebd8292194?run=8cb646467b974c348a02638f218a02e4"
+}
