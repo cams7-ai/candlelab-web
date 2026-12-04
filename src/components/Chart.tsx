@@ -1090,6 +1090,27 @@ export function Chart({
             </p>
           </form>
         )}
+        {timeWindow && !windowInfoVisible && (
+          <div
+            className="time-window-compact-summary"
+            role="status"
+            aria-label="Intervalo da janela ativa"
+          >
+            <span className="time-window-compact-label">
+              <Icon name="timeWindow" /> Recorte ativo
+            </span>
+            <span className="time-window-compact-range">
+              <time dateTime={new Date(timeWindow.start).toISOString()}>
+                {utc(timeWindow.start)}
+              </time>
+              <span>até</span>
+              <time dateTime={new Date(timeWindow.end).toISOString()}>
+                {utc(timeWindow.end)}
+              </time>
+            </span>
+            <strong>{candles.length} candles</strong>
+          </div>
+        )}
         <div
           className="chart-active-layers"
           aria-label="Camadas ativas do gráfico"

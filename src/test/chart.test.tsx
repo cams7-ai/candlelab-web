@@ -1661,6 +1661,20 @@ it("aplica uma janela salva da sessão e mantém o gráfico completo ao reabrir 
   expect(
     screen.queryByRole("form", { name: "Configurar janela de tempo" }),
   ).not.toBeInTheDocument();
+  const compactSummary = screen.getByRole("status", {
+    name: "Intervalo da janela ativa",
+  });
+  expect(compactSummary).toHaveTextContent("Recorte ativo");
+  expect(compactSummary).toHaveTextContent("3 candles");
+  expect(
+    Array.from(
+      compactSummary.querySelectorAll("time"),
+      (time) => time.dateTime,
+    ),
+  ).toEqual([
+    new Date(saved.start_time_ms).toISOString(),
+    new Date(saved.end_time_ms).toISOString(),
+  ]);
   expect(mocks.price.setData).toHaveBeenLastCalledWith(
     originalData.slice(1, 4),
   );
@@ -1670,6 +1684,9 @@ it("aplica uma janela salva da sessão e mantém o gráfico completo ao reabrir 
     }),
   );
   expect(screen.getByLabelText("Nome da janela")).toHaveValue("Meu período");
+  expect(
+    screen.queryByRole("status", { name: "Intervalo da janela ativa" }),
+  ).not.toBeInTheDocument();
   expect(screen.getByLabelText("Janelas salvas")).toHaveValue(saved.id);
   expect(vi.mocked(createChart)).toHaveBeenCalledTimes(chartCreations);
   // Closing also restores the full chart while the information panel is hidden.
@@ -1682,6 +1699,9 @@ it("aplica uma janela salva da sessão e mantém o gráfico completo ao reabrir 
     screen.getByRole("button", { name: "Fechar janela de tempo" }),
   );
   expect(mocks.price.setData).toHaveBeenLastCalledWith(originalData);
+  expect(
+    screen.queryByRole("status", { name: "Intervalo da janela ativa" }),
+  ).not.toBeInTheDocument();
   view.unmount();
   view = render(<Chart {...props} />);
   expect(
