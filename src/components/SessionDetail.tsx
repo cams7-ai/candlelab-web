@@ -543,6 +543,8 @@ export function SessionDetail({
               <Empty>Nenhum candle disponível.</Empty>
             ) : (
               <Chart
+                key={id}
+                sessionId={id}
                 candles={query.data.candles}
                 indicators={series.data?.indicators ?? []}
                 events={eventSeries.data ?? []}

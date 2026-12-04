@@ -464,7 +464,7 @@ function enableVolumeBars() {
 }
 function openChartOptions() {
   const button = screen.getByRole("button", {
-    name: "Exibir opções do gráfico",
+    name: "Camadas do gráfico",
   });
   if (button.getAttribute("aria-expanded") === "false") fireEvent.click(button);
 }
@@ -1232,7 +1232,7 @@ it("recolhe opções sem ocultar zoom, preserva camadas e devolve foco com Escap
   }
   render(<InteractiveChart />);
   const trigger = screen.getByRole("button", {
-    name: "Exibir opções do gráfico",
+    name: "Camadas do gráfico",
   });
   const active = screen.getByLabelText("Camadas ativas do gráfico");
   expect(trigger).toHaveAttribute("aria-expanded", "false");
@@ -1492,4 +1492,201 @@ it("mostra os dados do marcador sob o mouse e limpa o tooltip ao sair ou ocultar
   expect(mocks.chart.unsubscribeCrosshairMove).toHaveBeenCalledWith(
     filteredHover,
   );
+});
+
+it("recorta a janela inclusiva sem recalcular indicadores e restaura dados e zoom ao fechar", () => {
+  const source = candles.slice(0, 5);
+  const indicators = source.map((c, index) => ({
+    open_time_ms: c.open_time_ms,
+    values: { sma_short: String(100 + index) },
+  }));
+  const equity = source.map((c, index) => ({
+    open_time_ms: c.open_time_ms,
+    equity: String(1000 + index),
+  }));
+  const events = source.map((c, index) => ({
+    id: `window-${index}`,
+    seq: index,
+    kind: "signal" as const,
+    side: "BUY" as const,
+    open_time_ms: c.open_time_ms,
+    occurred_at_ms: c.open_time_ms,
+  }));
+  const range = { from: 1, to: 4 };
+  mocks.timeScale.getVisibleLogicalRange.mockReturnValue(range);
+  render(
+    <Chart
+      candles={source}
+      indicators={indicators}
+      equity={equity}
+      events={events}
+      signals
+      fills
+    />,
+  );
+  const originalData = mocks.price.setData.mock.calls.at(-1)![0];
+  expect(
+    screen.queryByRole("form", { name: "Configurar janela de tempo" }),
+  ).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Janela de tempo" }));
+  expect(mocks.price.setData.mock.calls.at(-1)![0]).toEqual(originalData);
+  const setTime = (label: string, index: number) =>
+    fireEvent.change(screen.getByLabelText(label), {
+      target: {
+        value: new Date(source[index].open_time_ms).toISOString().slice(0, 23),
+      },
+    });
+  setTime("Tempo inicial (UTC)", 1);
+  setTime("Tempo final (UTC)", 3);
+  fireEvent.click(screen.getByRole("button", { name: "Iniciar janela" }));
+  expect(mocks.price.setData).toHaveBeenLastCalledWith(
+    originalData.slice(1, 4),
+  );
+  expect(mocks.lines.at(-2)!.setData).toHaveBeenLastCalledWith(
+    indicators.slice(1, 4).map((p) => ({
+      time: chartTime(p.open_time_ms),
+      value: Number(p.values.sma_short),
+    })),
+  );
+  expect(mocks.lines.at(-1)!.setData).toHaveBeenLastCalledWith(
+    equity.slice(1, 4).map((p) => ({
+      time: chartTime(p.open_time_ms),
+      value: Number(p.equity),
+    })),
+  );
+  expect(
+    mocks.setMarkers.mock.calls.at(-1)![0].map((m: { id: string }) => m.id),
+  ).toEqual(["window-1", "window-2", "window-3"]);
+  // Editing the fields takes effect only on submission; updates retain the original viewport.
+  setTime("Tempo inicial (UTC)", 2);
+  expect(mocks.price.setData).toHaveBeenLastCalledWith(
+    originalData.slice(1, 4),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Atualizar janela" }));
+  expect(mocks.price.setData).toHaveBeenLastCalledWith(
+    originalData.slice(2, 4),
+  );
+  fireEvent.click(
+    screen.getByRole("button", { name: "Fechar janela de tempo" }),
+  );
+  expect(mocks.price.setData).toHaveBeenLastCalledWith(originalData);
+  expect(mocks.timeScale.setVisibleLogicalRange).toHaveBeenLastCalledWith(
+    range,
+  );
+  expect(mocks.setMarkers.mock.calls.at(-1)![0]).toHaveLength(5);
+  expect(
+    screen.queryByRole("form", { name: "Configurar janela de tempo" }),
+  ).not.toBeInTheDocument();
+});
+
+it("rejeita intervalos invertidos ou sem candles sem alterar o gráfico", () => {
+  render(
+    <Chart
+      candles={candles}
+      indicators={[]}
+      events={[]}
+      equity={[]}
+      signals
+      fills
+    />,
+  );
+  const calls = mocks.price.setData.mock.calls.length;
+  fireEvent.click(screen.getByRole("button", { name: "Janela de tempo" }));
+  fireEvent.change(screen.getByLabelText("Tempo inicial (UTC)"), {
+    target: { value: "2099-01-02T00:00" },
+  });
+  fireEvent.change(screen.getByLabelText("Tempo final (UTC)"), {
+    target: { value: "2099-01-01T00:00" },
+  });
+  fireEvent.submit(
+    screen.getByRole("form", { name: "Configurar janela de tempo" }),
+  );
+  expect(screen.getByRole("alert")).toHaveTextContent("fim igual ou posterior");
+  fireEvent.change(screen.getByLabelText("Tempo final (UTC)"), {
+    target: { value: "2099-01-03T00:00" },
+  });
+  fireEvent.submit(
+    screen.getByRole("form", { name: "Configurar janela de tempo" }),
+  );
+  expect(screen.getByRole("alert")).toHaveTextContent("Nenhum candle");
+  expect(mocks.price.setData).toHaveBeenCalledTimes(calls);
+});
+
+it("aplica uma janela salva da sessão e mantém o gráfico completo ao reabrir a tela", async () => {
+  const { api } = await import("../api");
+  const { session } = await import("../mocks/fixtures");
+  const saved = await api.saveTimeWindow(session.id, {
+    name: "Trecho selecionado",
+    start_time_ms: candles[1].open_time_ms,
+    end_time_ms: candles[3].open_time_ms,
+  });
+  const props = {
+    sessionId: session.id,
+    candles,
+    indicators: [],
+    events: [],
+    equity: [],
+    signals: true,
+    fills: true,
+  };
+  let view = render(<Chart {...props} />);
+  const originalData = mocks.price.setData.mock.calls.at(-1)![0];
+  expect(screen.queryByLabelText("Janelas salvas")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Janela de tempo" }));
+  fireEvent.change(await screen.findByLabelText("Janelas salvas"), {
+    target: { value: saved.id },
+  });
+  expect(mocks.price.setData).toHaveBeenLastCalledWith(originalData);
+  fireEvent.click(
+    screen.getByRole("button", { name: "Utilizar janela salva" }),
+  );
+  expect(mocks.price.setData).toHaveBeenLastCalledWith(
+    originalData.slice(1, 4),
+  );
+  expect(screen.getByLabelText("Tempo inicial (UTC)")).toHaveValue(
+    new Date(candles[1].open_time_ms)
+      .toISOString()
+      .slice(0, 19)
+      .replace(/:00$/, ""),
+  );
+  fireEvent.change(screen.getByLabelText("Nome da janela"), {
+    target: { value: "Meu período" },
+  });
+  const chartCreations = vi.mocked(createChart).mock.calls.length;
+  fireEvent.click(
+    screen.getByRole("button", {
+      name: "Recolher painel da janela de tempo",
+    }),
+  );
+  expect(
+    screen.queryByRole("form", { name: "Configurar janela de tempo" }),
+  ).not.toBeInTheDocument();
+  expect(mocks.price.setData).toHaveBeenLastCalledWith(
+    originalData.slice(1, 4),
+  );
+  fireEvent.click(
+    screen.getByRole("button", {
+      name: "Expandir painel da janela de tempo",
+    }),
+  );
+  expect(screen.getByLabelText("Nome da janela")).toHaveValue("Meu período");
+  expect(screen.getByLabelText("Janelas salvas")).toHaveValue(saved.id);
+  expect(vi.mocked(createChart)).toHaveBeenCalledTimes(chartCreations);
+  // Closing also restores the full chart while the information panel is hidden.
+  fireEvent.click(
+    screen.getByRole("button", {
+      name: "Recolher painel da janela de tempo",
+    }),
+  );
+  fireEvent.click(
+    screen.getByRole("button", { name: "Fechar janela de tempo" }),
+  );
+  expect(mocks.price.setData).toHaveBeenLastCalledWith(originalData);
+  view.unmount();
+  view = render(<Chart {...props} />);
+  expect(
+    screen.queryByRole("form", { name: "Configurar janela de tempo" }),
+  ).not.toBeInTheDocument();
+  expect(mocks.price.setData).toHaveBeenLastCalledWith(originalData);
+  expect(await api.timeWindows(session.id)).toHaveLength(1);
 });

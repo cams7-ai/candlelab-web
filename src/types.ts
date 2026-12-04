@@ -38,6 +38,16 @@ export interface Session {
   initial_cash: Decimal;
   fee_rate: Decimal;
 }
+export interface TimeWindowRange {
+  start_time_ms: number;
+  end_time_ms: number;
+}
+export interface SessionTimeWindow extends TimeWindowRange {
+  id: string;
+  session_id: string;
+  name: string;
+  created_at: string;
+}
 export interface ParameterSchema {
   enum?: (string | number)[];
   "x-enum-labels"?: Record<string, string>;

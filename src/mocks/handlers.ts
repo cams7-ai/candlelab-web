@@ -15,6 +15,8 @@ import type {
   Dataset,
   Run,
   Session,
+  SessionTimeWindow,
+  TimeWindowRange,
   Strategy,
 } from "../types";
 import { gridCount, gridCombinationError, memberKey } from "../combinations";
@@ -56,6 +58,7 @@ interface Store {
   combinations: StrategyCombination[];
   datasets: Dataset[];
   sessions: Session[];
+  timeWindows: SessionTimeWindow[];
   runs: Run[];
   candles: Record<string, Candle[]>;
 }
@@ -65,6 +68,7 @@ function seed(): Store {
     combinations: [],
     datasets: [dataset],
     sessions: [session],
+    timeWindows: [],
     runs,
     candles: { [dataset.id]: candles },
   });
@@ -568,7 +572,88 @@ export const handlers = [
         },
         { status: 409 },
       );
+    store.timeWindows = store.timeWindows.filter(
+      (w) => w.session_id !== params.id,
+    );
     store.sessions = store.sessions.filter((s) => s.id !== params.id);
+    save();
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.get(base + "/sessions/:id/time-windows", ({ params, request }) => {
+    if (!store.sessions.some((s) => s.id === params.id))
+      return error(404, "Sessão não encontrada.");
+    return page(
+      store.timeWindows.filter((w) => w.session_id === params.id),
+      request,
+    );
+  }),
+  http.post(
+    base + "/sessions/:id/time-windows",
+    async ({ params, request }) => {
+      const session = store.sessions.find((s) => s.id === params.id);
+      if (!session) return error(404, "Sessão não encontrada.");
+      const body = (await request.json()) as TimeWindowRange & { name: string };
+      if (
+        typeof body.name !== "string" ||
+        !body.name.trim() ||
+        body.name.length > 200 ||
+        !Number.isSafeInteger(body.start_time_ms) ||
+        !Number.isSafeInteger(body.end_time_ms) ||
+        body.start_time_ms < 0 ||
+        body.start_time_ms > body.end_time_ms ||
+        body.end_time_ms > 253402300799999 ||
+        !store.candles[session.dataset_id]?.some(
+          (c) =>
+            c.open_time_ms >= body.start_time_ms &&
+            c.open_time_ms <= body.end_time_ms,
+        )
+      ) {
+        return error(422, "Informe um nome e um intervalo válido com candles.");
+      }
+      if (
+        store.timeWindows.some(
+          (item) =>
+            item.session_id === session.id &&
+            item.start_time_ms === body.start_time_ms &&
+            item.end_time_ms === body.end_time_ms,
+        )
+      ) {
+        return HttpResponse.json(
+          {
+            error: {
+              code: "TIME_WINDOW_EXISTS",
+              message: "Já existe uma janela com este intervalo nesta sessão.",
+              details: [],
+            },
+          },
+          { status: 409 },
+        );
+      }
+      const item: SessionTimeWindow = {
+        id: crypto.randomUUID(),
+        session_id: session.id,
+        name: body.name.trim(),
+        start_time_ms: body.start_time_ms,
+        end_time_ms: body.end_time_ms,
+        created_at: new Date().toISOString(),
+      };
+      store.timeWindows.push(item);
+      save();
+      return HttpResponse.json(item, { status: 201 });
+    },
+  ),
+  http.delete(base + "/sessions/:id/time-windows/:windowId", ({ params }) => {
+    if (!store.sessions.some((s) => s.id === params.id))
+      return error(404, "Sessão não encontrada.");
+    if (
+      !store.timeWindows.some(
+        (w) => w.id === params.windowId && w.session_id === params.id,
+      )
+    )
+      return error(404, "Janela não encontrada nesta sessão.");
+    store.timeWindows = store.timeWindows.filter(
+      (w) => !(w.id === params.windowId && w.session_id === params.id),
+    );
     save();
     return new HttpResponse(null, { status: 204 });
   }),

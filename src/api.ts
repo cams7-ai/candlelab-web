@@ -8,6 +8,8 @@ import type {
   Page,
   Run,
   Session,
+  SessionTimeWindow,
+  TimeWindowRange,
   CombinationDefinition,
   StrategyCombination,
 } from "./types";
@@ -91,6 +93,37 @@ export async function allPages<T>(
     : items;
 }
 export const api = {
+  timeWindows: (sessionId: string, signal?: AbortSignal) =>
+    allPages<SessionTimeWindow>(
+      `/sessions/${resource(sessionId)}/time-windows`,
+      signal,
+      (item) => item.id,
+    ),
+  saveTimeWindow: (
+    sessionId: string,
+    body: TimeWindowRange & { name: string },
+    signal?: AbortSignal,
+  ) =>
+    request<SessionTimeWindow>(
+      `/sessions/${resource(sessionId)}/time-windows`,
+      {
+        method: "POST",
+        body: JSON.stringify(body),
+        signal,
+      },
+    ),
+  deleteTimeWindow: (
+    sessionId: string,
+    windowId: string,
+    signal?: AbortSignal,
+  ) =>
+    request<void>(
+      `/sessions/${resource(sessionId)}/time-windows/${resource(windowId)}`,
+      {
+        method: "DELETE",
+        signal,
+      },
+    ),
   combinations: (signal?: AbortSignal) =>
     allPages<StrategyCombination>("/strategy-combinations", signal),
   configurationUsage: async (

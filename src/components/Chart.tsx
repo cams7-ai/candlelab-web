@@ -1,3 +1,5 @@
+import { SavedTimeWindows } from "./SavedTimeWindows";
+import type { TimeWindowRange } from "../types";
 import { RatingsTimeframesTable } from "./RatingsTimeframesTable";
 import { volumeCandleGroups } from "../volumeCandles";
 import { reportScene } from "../reportScene";
@@ -16,7 +18,7 @@ import { calendarSeriesKeys } from "../seasonality";
 import { isAnalysis } from "../analysis";
 import { chartSeriesLayout } from "../chartSeriesLayout";
 import { Icon } from "./Icon";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { visibleAverageIndex, type VisibleAverage } from "../visibleAverage";
 import { format, utc } from "../utils";
 import {
@@ -79,17 +81,19 @@ export function markersFor(
 }
 const palette = ["#f5c344", "#19d9e2", "#cb77f3", "#77c783", "#ed9567"];
 export function Chart({
-  candles,
-  indicators,
+  candles: sourceCandles,
+  indicators: sourceIndicators,
   events,
-  equity,
+  equity: sourceEquity,
   run,
   feeRate,
   signals,
   fills,
   onSignalsChange,
   onFillsChange,
+  sessionId,
 }: {
+  sessionId?: string;
   candles: Candle[];
   indicators: Indicator[];
   events: TradeEvent[];
@@ -101,6 +105,90 @@ export function Chart({
   onSignalsChange?: (enabled: boolean) => void;
   onFillsChange?: (enabled: boolean) => void;
 }) {
+  const [windowOpen, setWindowOpen] = useState(false);
+  const [windowInfoVisible, setWindowInfoVisible] = useState(true);
+  const [windowStart, setWindowStart] = useState("");
+  const [windowEnd, setWindowEnd] = useState("");
+  const [windowError, setWindowError] = useState<string>();
+  const [timeWindow, setTimeWindow] = useState<{
+    start: number;
+    end: number;
+  }>();
+  const originalRange = useRef<LogicalRange | null>(null);
+  const restoreRange = useRef(false);
+  const windowId = useId();
+  const candles = useMemo(
+    () =>
+      timeWindow
+        ? sourceCandles.filter(
+            (c) =>
+              c.open_time_ms >= timeWindow.start &&
+              c.open_time_ms <= timeWindow.end,
+          )
+        : sourceCandles,
+    [sourceCandles, timeWindow],
+  );
+  const indicators = useMemo(
+    () =>
+      timeWindow
+        ? sourceIndicators.filter(
+            (p) =>
+              p.open_time_ms >= timeWindow.start &&
+              p.open_time_ms <= timeWindow.end,
+          )
+        : sourceIndicators,
+    [sourceIndicators, timeWindow],
+  );
+  const equity = useMemo(
+    () =>
+      timeWindow
+        ? sourceEquity.filter(
+            (p) =>
+              p.open_time_ms >= timeWindow.start &&
+              p.open_time_ms <= timeWindow.end,
+          )
+        : sourceEquity,
+    [sourceEquity, timeWindow],
+  );
+  function closeWindow() {
+    restoreRange.current = Boolean(timeWindow);
+    setTimeWindow(undefined);
+    setWindowOpen(false);
+    setWindowError(undefined);
+  }
+  function validateRange(range: TimeWindowRange) {
+    const { start_time_ms: start, end_time_ms: end } = range;
+    if (!Number.isFinite(start) || !Number.isFinite(end) || start > end) {
+      setWindowError(
+        "Informe um início válido e um fim igual ou posterior ao início.",
+      );
+      return false;
+    }
+    if (
+      !sourceCandles.some(
+        (c) => c.open_time_ms >= start && c.open_time_ms <= end,
+      )
+    ) {
+      setWindowError("Nenhum candle disponível no intervalo informado.");
+      return false;
+    }
+    setWindowError(undefined);
+    return true;
+  }
+  function draftRange(): TimeWindowRange | undefined {
+    const range = {
+      start_time_ms: Date.parse(windowStart + "Z"),
+      end_time_ms: Date.parse(windowEnd + "Z"),
+    };
+    return validateRange(range) ? range : undefined;
+  }
+  function applyRange(range: TimeWindowRange) {
+    if (!validateRange(range)) return;
+    if (!timeWindow)
+      originalRange.current =
+        chartRef.current?.timeScale().getVisibleLogicalRange() ?? null;
+    setTimeWindow({ start: range.start_time_ms, end: range.end_time_ms });
+  }
   const hasCandleVolume = candles.some(
     (c) =>
       c.base_volume != null &&
@@ -604,9 +692,12 @@ export function Chart({
     };
     updateAverageRef.current = updateAverage;
     chart.timeScale().subscribeVisibleLogicalRangeChange(updateAverage);
-    if (viewport.current?.candles === candles && viewport.current.range)
+    if (restoreRange.current && originalRange.current) {
+      chart.timeScale().setVisibleLogicalRange(originalRange.current);
+    } else if (viewport.current?.candles === candles && viewport.current.range)
       chart.timeScale().setVisibleLogicalRange(viewport.current.range);
     else chart.timeScale().fitContent();
+    restoreRange.current = false;
     updateAverage();
     return () => {
       viewport.current = {
@@ -650,6 +741,11 @@ export function Chart({
       signals && operationsEnabled,
       fills && operationsEnabled,
       feeRate,
+    ).filter(
+      (marker) =>
+        !timeWindow ||
+        (Number(marker.time) >= chartTime(timeWindow.start) &&
+          Number(marker.time) <= chartTime(timeWindow.end)),
     );
     markersRef.current?.setMarkers(markers);
     for (const primitive of executionLinesRef.current)
@@ -692,6 +788,7 @@ export function Chart({
     equity,
     run,
     events,
+    timeWindow,
     signals,
     fills,
     feeRate,
@@ -790,17 +887,72 @@ export function Chart({
               Ver tudo
             </button>
           </div>
+          <div
+            className="chart-time-window-actions"
+            role="group"
+            aria-label="Controles da janela de tempo"
+          >
+            <button
+              type="button"
+              className={`chart-time-window-trigger${timeWindow ? " is-active" : ""}`}
+              aria-expanded={windowOpen && windowInfoVisible}
+              aria-controls={windowId}
+              title={
+                windowOpen
+                  ? "Fechar e restaurar a visualização anterior"
+                  : "Configurar um período para visualizar no gráfico"
+              }
+              onClick={() => {
+                if (windowOpen) closeWindow();
+                else {
+                  setWindowStart(
+                    new Date(sourceCandles[0].open_time_ms)
+                      .toISOString()
+                      .slice(0, 23),
+                  );
+                  setWindowEnd(
+                    new Date(sourceCandles.at(-1)!.open_time_ms)
+                      .toISOString()
+                      .slice(0, 23),
+                  );
+                  setWindowOpen(true);
+                  setWindowInfoVisible(true);
+                }
+              }}
+              disabled={!sourceCandles.length}
+            >
+              <Icon name={windowOpen ? "close" : "timeWindow"} />
+              {windowOpen ? "Fechar janela de tempo" : "Janela de tempo"}
+            </button>
+            {windowOpen && (
+              <button
+                type="button"
+                aria-label={
+                  windowInfoVisible
+                    ? "Recolher painel da janela de tempo"
+                    : "Expandir painel da janela de tempo"
+                }
+                aria-expanded={windowInfoVisible}
+                aria-controls={windowId}
+                title="Recolher ou expandir o painel sem alterar o intervalo do gráfico"
+                onClick={() => setWindowInfoVisible((visible) => !visible)}
+              >
+                <Icon name={windowInfoVisible ? "collapse" : "expand"} />
+                {windowInfoVisible ? "Recolher painel" : "Expandir painel"}
+              </button>
+            )}
+          </div>
           <button
             type="button"
             className="chart-options-trigger"
             ref={optionsButton}
             id={`${optionsId}-trigger`}
-            aria-label="Exibir opções do gráfico"
+            aria-label="Camadas do gráfico"
             aria-expanded={optionsOpen}
             aria-controls={optionsId}
             onClick={() => setOptionsOpen(!optionsOpen)}
           >
-            <Icon name="parameters" /> Exibir{" "}
+            <Icon name="parameters" /> Camadas{" "}
             <span className="chart-options-count">{activeLayers.length}</span>
           </button>
           <button
@@ -832,6 +984,112 @@ export function Chart({
             {viewPdfBusy ? "Exportando visualização…" : "Exportar PDF"}
           </button>
         </div>
+        {windowOpen && (
+          <form
+            id={windowId}
+            className="chart-time-window"
+            hidden={!windowInfoVisible}
+            aria-label="Configurar janela de tempo"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const range = draftRange();
+              if (range) applyRange(range);
+            }}
+          >
+            <div className="time-window-heading">
+              <div className="time-window-title">
+                <span className="time-window-heading-icon">
+                  <Icon name="timeWindow" standalone />
+                </span>
+                <div>
+                  <strong>Janela de tempo</strong>
+                  <p>Defina um período ou utilize uma janela salva.</p>
+                </div>
+              </div>
+              <span
+                className={`time-window-state${timeWindow ? " is-active" : ""}`}
+              >
+                <Icon name={timeWindow ? "filter" : "candles"} />
+                {timeWindow ? "Recorte ativo" : "Período completo"}
+              </span>
+            </div>
+            <fieldset className="time-window-period">
+              <legend>
+                <Icon name="clock" /> Período de visualização{" "}
+                <span className="time-window-timezone">UTC</span>
+              </legend>
+              <div className="time-window-fields">
+                <label>
+                  Tempo inicial (UTC)
+                  <input
+                    type="datetime-local"
+                    step="0.001"
+                    required
+                    value={windowStart}
+                    onChange={(e) => setWindowStart(e.target.value)}
+                  />
+                </label>
+                <label>
+                  Tempo final (UTC)
+                  <input
+                    type="datetime-local"
+                    step="0.001"
+                    required
+                    value={windowEnd}
+                    onChange={(e) => setWindowEnd(e.target.value)}
+                  />
+                </label>
+                <button type="submit" className="primary">
+                  <Icon name={timeWindow ? "refresh" : "run"} />
+                  {timeWindow ? "Atualizar janela" : "Iniciar janela"}
+                </button>
+              </div>
+              <p className="time-window-range-summary" aria-live="polite">
+                {timeWindow ? (
+                  <>
+                    <Icon name="check" /> {utc(timeWindow.start)} —{" "}
+                    {utc(timeWindow.end)}{" "}
+                    <strong>{candles.length} candles</strong>
+                  </>
+                ) : (
+                  "Os limites incluem a abertura do primeiro e do último candle."
+                )}
+              </p>
+              {windowError && (
+                <p className="time-window-error" role="alert">
+                  <Icon name="warning" /> {windowError}
+                </p>
+              )}
+            </fieldset>
+            {sessionId && (
+              <SavedTimeWindows
+                sessionId={sessionId}
+                defaultName={
+                  timeWindow
+                    ? `${utc(timeWindow.start)} — ${utc(timeWindow.end)}`
+                    : undefined
+                }
+                getRange={draftRange}
+                onUse={(range) => {
+                  setWindowStart(
+                    new Date(range.start_time_ms).toISOString().slice(0, 23),
+                  );
+                  setWindowEnd(
+                    new Date(range.end_time_ms).toISOString().slice(0, 23),
+                  );
+                  applyRange(range);
+                }}
+              />
+            )}
+            <p className="time-window-help">
+              <Icon name="details" />
+              <span>
+                Os indicadores mantêm os valores do período completo. Ao fechar
+                a janela, o gráfico volta à visualização anterior.
+              </span>
+            </p>
+          </form>
+        )}
         <div
           className="chart-active-layers"
           aria-label="Camadas ativas do gráfico"
