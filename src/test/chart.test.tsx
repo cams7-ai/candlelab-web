@@ -1710,3 +1710,63 @@ it("aplica uma janela salva da sessão e mantém o gráfico completo ao reabrir 
   expect(mocks.price.setData).toHaveBeenLastCalledWith(originalData);
   expect(await api.timeWindows(session.id)).toHaveLength(1);
 });
+
+it("restaura janela e camadas ao voltar à sessão sem aplicar filtros a outra sessão", () => {
+  sessionStorage.clear();
+  const source = candles.slice(0, 6);
+  const chart = (sessionId: string) => (
+    <Chart
+      sessionId={sessionId}
+      candles={source}
+      indicators={[]}
+      equity={[]}
+      events={[]}
+      signals
+      fills
+    />
+  );
+  let view = render(chart("preserved-view"));
+  fireEvent.click(screen.getByRole("button", { name: "Janela de tempo" }));
+  for (const [label, index] of [
+    ["Tempo inicial (UTC)", 1],
+    ["Tempo final (UTC)", 3],
+  ] as const)
+    fireEvent.change(screen.getByLabelText(label), {
+      target: {
+        value: new Date(source[index].open_time_ms).toISOString().slice(0, 23),
+      },
+    });
+  fireEvent.click(screen.getByRole("button", { name: "Iniciar janela" }));
+  const filtered = mocks.price.setData.mock.calls.at(-1)![0];
+  expect(filtered).toHaveLength(3);
+  fireEvent.click(screen.getByRole("button", { name: "Camadas do gráfico" }));
+  fireEvent.click(screen.getByLabelText("Indicadores técnicos"));
+  fireEvent.click(screen.getByLabelText("Barras de volume"));
+  view.unmount();
+
+  view = render(chart("other-view"));
+  expect(mocks.price.setData.mock.calls.at(-1)![0]).toHaveLength(source.length);
+  fireEvent.click(screen.getByRole("button", { name: "Camadas do gráfico" }));
+  expect(screen.getByLabelText("Indicadores técnicos")).toBeChecked();
+  expect(screen.getByLabelText("Barras de volume")).not.toBeChecked();
+  view.unmount();
+
+  view = render(chart("preserved-view"));
+  expect(mocks.price.setData).toHaveBeenLastCalledWith(filtered);
+  expect(screen.getByLabelText("Indicadores técnicos")).not.toBeChecked();
+  expect(screen.getByLabelText("Barras de volume")).toBeChecked();
+  expect(
+    Date.parse(
+      (screen.getByLabelText("Tempo inicial (UTC)") as HTMLInputElement).value +
+        "Z",
+    ),
+  ).toBe(source[1].open_time_ms);
+  fireEvent.click(
+    screen.getByRole("button", { name: "Fechar janela de tempo" }),
+  );
+  view.unmount();
+  view = render(chart("preserved-view"));
+  expect(mocks.price.setData.mock.calls.at(-1)![0]).toHaveLength(source.length);
+  view.unmount();
+  sessionStorage.clear();
+});

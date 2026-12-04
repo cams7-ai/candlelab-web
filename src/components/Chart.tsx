@@ -1,3 +1,4 @@
+import { useSessionViewState } from "../useSessionViewState";
 import { SavedTimeWindows } from "./SavedTimeWindows";
 import type { TimeWindowRange } from "../types";
 import { RatingsTimeframesTable } from "./RatingsTimeframesTable";
@@ -105,15 +106,34 @@ export function Chart({
   onSignalsChange?: (enabled: boolean) => void;
   onFillsChange?: (enabled: boolean) => void;
 }) {
-  const [windowOpen, setWindowOpen] = useState(false);
-  const [windowInfoVisible, setWindowInfoVisible] = useState(true);
-  const [windowStart, setWindowStart] = useState("");
-  const [windowEnd, setWindowEnd] = useState("");
+  const [windowOpen, setWindowOpen] = useSessionViewState(
+    sessionId,
+    "windowOpen",
+    false,
+  );
+  const [windowInfoVisible, setWindowInfoVisible] = useSessionViewState(
+    sessionId,
+    "windowInfoVisible",
+    true,
+  );
+  const [windowStart, setWindowStart] = useSessionViewState(
+    sessionId,
+    "windowStart",
+    "",
+  );
+  const [windowEnd, setWindowEnd] = useSessionViewState(
+    sessionId,
+    "windowEnd",
+    "",
+  );
   const [windowError, setWindowError] = useState<string>();
-  const [timeWindow, setTimeWindow] = useState<{
-    start: number;
-    end: number;
-  }>();
+  const [timeWindow, setTimeWindow] = useSessionViewState<
+    | {
+        start: number;
+        end: number;
+      }
+    | undefined
+  >(sessionId, "timeWindow", undefined);
   const originalRange = useRef<LogicalRange | null>(null);
   const restoreRange = useRef(false);
   const windowId = useId();
@@ -230,11 +250,31 @@ export function Chart({
   const hasQuoteVolume = volumeLegend.some((item) => item.quoteVolume);
   const optionsId = useId();
   const optionsButton = useRef<HTMLButtonElement>(null);
-  const [optionsOpen, setOptionsOpen] = useState(false);
-  const [technicalEnabled, setTechnicalEnabled] = useState(true);
-  const [operationsEnabled, setOperationsEnabled] = useState(true);
-  const [volumeEnabled, setVolumeEnabled] = useState(false);
-  const [equityEnabled, setEquityEnabled] = useState(true);
+  const [optionsOpen, setOptionsOpen] = useSessionViewState(
+    sessionId,
+    "optionsOpen",
+    false,
+  );
+  const [technicalEnabled, setTechnicalEnabled] = useSessionViewState(
+    sessionId,
+    "technicalEnabled",
+    true,
+  );
+  const [operationsEnabled, setOperationsEnabled] = useSessionViewState(
+    sessionId,
+    "operationsEnabled",
+    true,
+  );
+  const [volumeEnabled, setVolumeEnabled] = useSessionViewState(
+    sessionId,
+    "volumeEnabled",
+    false,
+  );
+  const [equityEnabled, setEquityEnabled] = useSessionViewState(
+    sessionId,
+    "equityEnabled",
+    true,
+  );
   const viewport = useRef<{
     candles: Candle[];
     range: LogicalRange | null;
@@ -248,30 +288,58 @@ export function Chart({
     x: number;
     y: number;
   } | null>(null);
-  const [averageEnabled, setAverageEnabled] = useState(false);
+  const [averageEnabled, setAverageEnabled] = useSessionViewState(
+    sessionId,
+    "averageEnabled",
+    false,
+  );
   const [average, setAverage] = useState<VisibleAverage | null>(null);
-  const averageEnabledRef = useRef(false);
+  const averageEnabledRef = useRef(averageEnabled);
   const updateAverageRef = useRef<(() => void) | null>(null);
-  const [wideBars, setWideBars] = useState(false);
-  const wideBarsRef = useRef(false);
+  const [wideBars, setWideBars] = useSessionViewState(
+    sessionId,
+    "wideBars",
+    false,
+  );
+  const wideBarsRef = useRef(wideBars);
   const updateBarStyleRef = useRef<(() => void) | null>(null);
   const [viewPdfBusy, setViewPdfBusy] = useState(false);
   const [viewPdfError, setViewPdfError] = useState<string>();
-  const [sceneEnabled, setSceneEnabled] = useState(false);
-  const sceneEnabledRef = useRef(false);
+  const [sceneEnabled, setSceneEnabled] = useSessionViewState(
+    sessionId,
+    "sceneEnabled",
+    false,
+  );
+  const sceneEnabledRef = useRef(sceneEnabled);
   const updateSceneRef = useRef<(() => void) | null>(null);
   const [sceneNotes, setSceneNotes] = useState<string[]>([]);
   const [activeGaps, setActiveGaps] = useState<
     ReturnType<typeof reportScene>["gaps"]
   >([]);
-  const [gapLimit, setGapLimit] = useState(100);
-  const [boxPeriod, setBoxPeriod] = useState<BoxPeriod>("day");
-  const [boxHeikin, setBoxHeikin] = useState(false);
-  const boxPeriodRef = useRef<BoxPeriod>("day"),
-    boxHeikinRef = useRef(false);
-  const [dayBoxesEnabled, setDayBoxesEnabled] = useState(false);
+  const [gapLimit, setGapLimit] = useSessionViewState(
+    sessionId,
+    "gapLimit",
+    100,
+  );
+  const [boxPeriod, setBoxPeriod] = useSessionViewState<BoxPeriod>(
+    sessionId,
+    "boxPeriod",
+    "day",
+  );
+  const [boxHeikin, setBoxHeikin] = useSessionViewState(
+    sessionId,
+    "boxHeikin",
+    false,
+  );
+  const boxPeriodRef = useRef<BoxPeriod>(boxPeriod),
+    boxHeikinRef = useRef(boxHeikin);
+  const [dayBoxesEnabled, setDayBoxesEnabled] = useSessionViewState(
+    sessionId,
+    "dayBoxesEnabled",
+    false,
+  );
   const [dayBoxes, setDayBoxes] = useState<UTCDayBox[]>([]);
-  const dayBoxesEnabledRef = useRef(false);
+  const dayBoxesEnabledRef = useRef(dayBoxesEnabled);
   const updateDayBoxesRef = useRef<(() => void) | null>(null);
   function toggleDayBoxes(enabled: boolean) {
     dayBoxesEnabledRef.current = enabled;

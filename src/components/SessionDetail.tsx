@@ -1,3 +1,4 @@
+import { useSessionViewState } from "../useSessionViewState";
 import type { AnalysisExportFormat } from "../analysisExport";
 import { isAnalysis } from "../analysis";
 import { EventHistory } from "./EventHistory";
@@ -129,8 +130,8 @@ export function SessionDetail({
   const [pollError, setPollError] = useState<unknown>();
   const [retry, setRetry] = useState(0);
   const [search, setSearch] = useState("");
-  const [signals, setSignals] = useState(true);
-  const [fills, setFills] = useState(true);
+  const [signals, setSignals] = useSessionViewState(id, "signals", true);
+  const [fills, setFills] = useSessionViewState(id, "fills", true);
   const [showParameters, setShowParameters] = useState(true);
   const [exportingId, setExportingId] = useState<string>();
   const [exportFormat, setExportFormat] = useState<
