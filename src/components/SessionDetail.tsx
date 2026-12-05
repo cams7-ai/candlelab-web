@@ -1,3 +1,4 @@
+import { IconButton } from "./IconButton";
 import { useSessionViewState } from "../useSessionViewState";
 import type { AnalysisExportFormat } from "../analysisExport";
 import { isAnalysis } from "../analysis";
@@ -664,7 +665,7 @@ export function SessionDetail({
           <div className="table-wrap responsive-list-wrap">
             <table className="comparison-table stable-list-table">
               <colgroup>
-                {[20, 24, 10, 8, 9, 9, 12, 8].map((width, index) => (
+                {[20, 20, 10, 8, 9, 9, 16, 8].map((width, index) => (
                   <col key={index} style={{ width: `${width}%` }} />
                 ))}
               </colgroup>
@@ -763,35 +764,69 @@ export function SessionDetail({
                       </>
                     )}
                     <td data-label="Relatório">
-                      <button
-                        type="button"
-                        disabled={exportingId != null || deletingId != null}
-                        onClick={() => void exportPdf(r)}
+                      <div
+                        className="run-export-actions"
+                        role="group"
+                        aria-label="Exportar relatório"
                       >
-                        <Icon
-                          name={exportingId === r.id ? "loading" : "pdf"}
-                          spin={exportingId === r.id}
-                        />
-                        {exportingId === r.id && exportFormat === "pdf"
-                          ? "Gerando PDF…"
-                          : "Exportar PDF"}
-                      </button>
-                      {isAnalysis(r) &&
-                        (["csv", "json"] as const).map((format) => (
-                          <button
-                            key={format}
-                            type="button"
-                            disabled={exportingId != null || deletingId != null}
-                            onClick={() => void exportIndicators(r, format)}
-                          >
-                            {exportingId === r.id && exportFormat === format
-                              ? `Exportando ${format.toUpperCase()}…`
-                              : `Exportar ${format.toUpperCase()}`}
-                          </button>
-                        ))}
+                        <button
+                          type="button"
+                          disabled={exportingId != null || deletingId != null}
+                          onClick={() => void exportPdf(r)}
+                          aria-label={
+                            exportingId === r.id && exportFormat === "pdf"
+                              ? "Gerando PDF…"
+                              : "Exportar PDF"
+                          }
+                          title="Exportar PDF"
+                        >
+                          <Icon
+                            name={
+                              exportingId === r.id && exportFormat === "pdf"
+                                ? "loading"
+                                : "pdf"
+                            }
+                            spin={
+                              exportingId === r.id && exportFormat === "pdf"
+                            }
+                            standalone
+                          />
+                        </button>
+                        {isAnalysis(r) &&
+                          (["csv", "json"] as const).map((format) => (
+                            <button
+                              key={format}
+                              type="button"
+                              disabled={
+                                exportingId != null || deletingId != null
+                              }
+                              onClick={() => void exportIndicators(r, format)}
+                              aria-label={
+                                exportingId === r.id && exportFormat === format
+                                  ? `Exportando ${format.toUpperCase()}…`
+                                  : `Exportar ${format.toUpperCase()}`
+                              }
+                              title={`Exportar ${format.toUpperCase()}`}
+                            >
+                              <Icon
+                                name={
+                                  exportingId === r.id &&
+                                  exportFormat === format
+                                    ? "loading"
+                                    : format
+                                }
+                                spin={
+                                  exportingId === r.id &&
+                                  exportFormat === format
+                                }
+                                standalone
+                              />
+                            </button>
+                          ))}
+                      </div>
                     </td>
                     <td data-label="Ações">
-                      <button
+                      <IconButton
                         type="button"
                         className="negative"
                         disabled={deletingId != null || exportingId != null}
@@ -799,13 +834,10 @@ export function SessionDetail({
                           setDeleteError(undefined);
                           setDeleteTarget(r);
                         }}
-                      >
-                        <Icon
-                          name={deletingId === r.id ? "loading" : "delete"}
-                          spin={deletingId === r.id}
-                        />
-                        {deletingId === r.id ? "Excluindo…" : "Excluir"}
-                      </button>
+                        label={deletingId === r.id ? "Excluindo…" : "Excluir"}
+                        icon={deletingId === r.id ? "loading" : "delete"}
+                        spin={deletingId === r.id}
+                      />
                     </td>
                   </tr>
                 ))}

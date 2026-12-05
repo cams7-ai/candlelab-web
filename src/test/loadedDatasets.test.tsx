@@ -184,7 +184,8 @@ it("exibe quatro colunas e expande os metadados na própria linha", async () => 
   });
   expect(toggle).toHaveAttribute("aria-expanded", "false");
   await userEvent.click(toggle);
-  expect(toggle).toHaveTextContent("Ocultar detalhes");
+  expect(toggle).toHaveAccessibleName(/^Ocultar detalhes do conjunto/);
+  expect(toggle).toHaveAttribute("title", "Ocultar detalhes");
   expect(toggle).toHaveAttribute("aria-expanded", "true");
   const details = document.getElementById(
     toggle.getAttribute("aria-controls")!,

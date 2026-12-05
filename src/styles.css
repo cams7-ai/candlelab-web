@@ -2297,11 +2297,11 @@ textarea {
   overflow: hidden;
   overflow-wrap: anywhere;
 }
-.event-history-reason button {
-  margin-top: 6px;
-  padding: 5px 9px;
-  font-size: 12px;
-  color: #12dfbd;
+.event-history-reason-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 8px;
 }
 .event-history-detail td {
   white-space: normal;
@@ -2433,9 +2433,21 @@ th .sortable-header .icon {
 .responsive-list-wrap .event-history-detail dl {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
 }
-.comparison-table td[data-label="Relatório"] button {
-  padding: 8px;
-  margin-bottom: 6px;
+.run-export-actions {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px;
+}
+.comparison-table .run-export-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  font-size: 20px;
 }
 
 @container responsive-list (max-width: 1100px) {
@@ -2698,4 +2710,82 @@ tr[data-drop-target="true"] > td {
   .indicator-config-card {
     padding: 16px;
   }
+}
+
+/* Compact list actions keep the same touch target and keyboard focus. */
+.icon-button.icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 44px;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  font-size: 20px;
+  line-height: 1;
+  vertical-align: middle;
+}
+.icon-button:focus-visible {
+  outline: 2px solid #12dfbd;
+  outline-offset: 3px;
+}
+summary.icon-button {
+  cursor: pointer;
+  border: 1px solid #486373;
+  border-radius: 7px;
+  background: #10222d;
+  color: #e9f0f6;
+  list-style: none;
+}
+summary.icon-button::-webkit-details-marker {
+  display: none;
+}
+summary.icon-button:hover {
+  background: #1b3541;
+}
+
+.icon-button:disabled {
+  cursor: default;
+}
+@media (max-width: 600px) {
+  .event-history-pages {
+    display: grid;
+    grid-template-columns: 44px 44px minmax(0, 1fr) 44px 44px;
+    gap: 6px;
+  }
+  .event-history-pages label {
+    min-width: 0;
+    justify-content: center;
+    gap: 4px;
+  }
+  .event-history-pages input {
+    width: 100%;
+    max-width: 5rem;
+    min-width: 0;
+  }
+}
+
+/* Disclosure controls share the same quiet appearance in every list. */
+.details-toggle.details-toggle {
+  margin: 0;
+  border-color: transparent;
+  background: transparent;
+  color: #9db5c5;
+}
+.details-toggle.details-toggle:hover,
+.details-toggle.details-toggle[aria-expanded="true"],
+details[open] > .details-toggle.details-toggle {
+  border-color: #365564;
+  background: #142f3a;
+  color: #12dfbd;
+}
+details[open] > .details-toggle .icon {
+  transform: rotate(180deg);
+}
+.picker-option-details > .details-toggle,
+.member-config > .details-toggle {
+  display: flex;
+  margin-left: auto;
 }

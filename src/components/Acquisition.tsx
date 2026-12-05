@@ -1,3 +1,4 @@
+import { IconButton } from "./IconButton";
 import { Icon } from "./Icon";
 import { RowDragHandle, SortableHeader, useTableSort } from "./SortableHeader";
 import { Pagination, PaginationSummary, usePagination } from "./Pagination";
@@ -303,9 +304,9 @@ function LoadedDatasets({
                         </td>
                         <td data-label="Ações">
                           <div className="actions table-row-actions">
-                            <button
+                            <IconButton
                               type="button"
-                              className="table-row-action"
+                              className="table-row-action details-toggle"
                               aria-expanded={open}
                               aria-controls={open ? detailId : undefined}
                               aria-label={`${open ? "Ocultar" : "Ver"} detalhes do conjunto ${datasetName(d)}`}
@@ -316,10 +317,10 @@ function LoadedDatasets({
                                     : [...current, d.id],
                                 )
                               }
-                            >
-                              {open ? "Ocultar detalhes" : "Ver detalhes"}
-                            </button>
-                            <button
+                              label={open ? "Ocultar detalhes" : "Ver detalhes"}
+                              icon={open ? "collapse" : "expand"}
+                            />
+                            <IconButton
                               type="button"
                               className="table-row-action danger-outline"
                               disabled={deleting}
@@ -328,10 +329,9 @@ function LoadedDatasets({
                                 setValidation(undefined);
                                 setDeleteTarget(d);
                               }}
-                            >
-                              <Icon name="delete" />
-                              Excluir
-                            </button>
+                              label="Excluir"
+                              icon="delete"
+                            />
                           </div>
                         </td>
                       </tr>

@@ -64,7 +64,7 @@ async function openImporter() {
 }
 
 async function configure(name: string) {
-  const summary = screen.getByText(`Ver detalhes ${name}`);
+  const summary = screen.getByLabelText(`Detalhes de ${name}`);
   if (!summary.closest("details")?.open) await userEvent.click(summary);
 }
 

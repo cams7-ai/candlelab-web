@@ -1,3 +1,4 @@
+import { IconButton } from "./IconButton";
 import { JsonParameterInput } from "./JsonParameterInput";
 import {
   CombinationParameters,
@@ -534,7 +535,7 @@ export function Combinations({
                               </span>
                               <h3>{name}</h3>
                             </div>
-                            <button
+                            <IconButton
                               type="button"
                               className="member-remove"
                               aria-label={`Remover ${name}`}
@@ -546,10 +547,9 @@ export function Combinations({
                                   ),
                                 })
                               }
-                            >
-                              <Icon name="delete" />
-                              Remover
-                            </button>
+                              label="Remover"
+                              icon="delete"
+                            />
                           </div>
                           <p className="muted">
                             {member.combination
@@ -557,12 +557,12 @@ export function Combinations({
                               : strategy?.rules}
                           </p>
                           <details className="member-config">
-                            <summary>
-                              <Icon name="settings" />
-                              {member.combination
-                                ? "Ver configuração"
-                                : "Ver detalhes"}{" "}
-                              {name}
+                            <summary
+                              className="icon-button details-toggle"
+                              aria-label={`Detalhes de ${name}`}
+                              title={`Expandir ou recolher ${member.combination ? "configuração" : "detalhes"} de ${name}`}
+                            >
+                              <Icon name="expand" standalone />
                             </summary>
                             {member.combination ? (
                               <CombinationSummary

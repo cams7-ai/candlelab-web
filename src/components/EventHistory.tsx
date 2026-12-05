@@ -1,3 +1,4 @@
+import { IconButton } from "./IconButton";
 import { Fragment, useId, useMemo, useRef, useState } from "react";
 import { eventDetails } from "../eventPresentation";
 import { saleAccounting } from "../tradeOutcomes";
@@ -271,9 +272,13 @@ export function EventHistory({
             <option value="desc">Mais recentes primeiro</option>
           </select>
         </label>
-        <button type="button" disabled={!hasFilters} onClick={clearFilters}>
-          Limpar filtros
-        </button>
+        <IconButton
+          type="button"
+          disabled={!hasFilters}
+          onClick={clearFilters}
+          label="Limpar filtros"
+          icon="clear"
+        />
       </div>
       {invalidPeriod && (
         <p role="alert" className="negative" id={`${id}-period-error`}>
@@ -418,27 +423,30 @@ export function EventHistory({
                         data-label="Vínculo / motivo"
                         className="event-history-reason"
                       >
-                        <span className="event-history-summary">
-                          {e.signal_id && (
-                            <span className="muted">{e.signal_id} · </span>
-                          )}
-                          {summary}
-                        </span>
-                        <button
-                          type="button"
-                          aria-expanded={open}
-                          aria-controls={open ? detailId : undefined}
-                          aria-label={`${open ? "Ocultar" : "Ver"} detalhes do evento ${e.id}`}
-                          onClick={() =>
-                            setExpanded(
-                              open
-                                ? expanded.filter((value) => value !== e.id)
-                                : [...expanded, e.id],
-                            )
-                          }
-                        >
-                          {open ? "Ocultar detalhes" : "Ver detalhes"}
-                        </button>
+                        <div className="event-history-reason-content">
+                          <span className="event-history-summary">
+                            {e.signal_id && (
+                              <span className="muted">{e.signal_id} · </span>
+                            )}
+                            {summary}
+                          </span>
+                          <IconButton
+                            className="details-toggle"
+                            type="button"
+                            aria-expanded={open}
+                            aria-controls={open ? detailId : undefined}
+                            aria-label={`${open ? "Ocultar" : "Ver"} detalhes do evento ${e.id}`}
+                            onClick={() =>
+                              setExpanded(
+                                open
+                                  ? expanded.filter((value) => value !== e.id)
+                                  : [...expanded, e.id],
+                              )
+                            }
+                            label={open ? "Ocultar detalhes" : "Ver detalhes"}
+                            icon={open ? "collapse" : "expand"}
+                          />
+                        </div>
                       </td>
                     </tr>
                     {open && (
@@ -530,20 +538,20 @@ export function EventHistory({
         </Empty>
       )}
       <nav className="event-history-pages" aria-label="Paginação do histórico">
-        <button
+        <IconButton
           type="button"
           disabled={currentPage === 1}
           onClick={() => changePage(1)}
-        >
-          Primeira
-        </button>
-        <button
+          label="Primeira"
+          icon="firstPage"
+        />
+        <IconButton
           type="button"
           disabled={currentPage === 1}
           onClick={() => changePage(currentPage - 1)}
-        >
-          Anterior
-        </button>
+          label="Anterior"
+          icon="previousPage"
+        />
         <label>
           Página
           <input
@@ -560,20 +568,20 @@ export function EventHistory({
           />
           <span>de {pageCount.toLocaleString("pt-BR")}</span>
         </label>
-        <button
+        <IconButton
           type="button"
           disabled={currentPage === pageCount}
           onClick={() => changePage(currentPage + 1)}
-        >
-          Próxima
-        </button>
-        <button
+          label="Próxima"
+          icon="nextPage"
+        />
+        <IconButton
           type="button"
           disabled={currentPage === pageCount}
           onClick={() => changePage(pageCount)}
-        >
-          Última
-        </button>
+          label="Última"
+          icon="lastPage"
+        />
       </nav>
     </div>
   );

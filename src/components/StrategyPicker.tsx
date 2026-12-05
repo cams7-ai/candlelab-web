@@ -549,9 +549,12 @@ export function StrategyPicker(props: PickerProps) {
                               );
                             }}
                           >
-                            <summary aria-label={`Detalhes de ${option.name}`}>
-                              <Icon name="details" />
-                              Ver detalhes
+                            <summary
+                              className="icon-button details-toggle"
+                              aria-label={`Detalhes de ${option.name}`}
+                              title={`Expandir ou recolher detalhes de ${option.name}`}
+                            >
+                              <Icon name="expand" standalone />
                             </summary>
                             <p className="muted">
                               Identificador: <code>{option.identifier}</code>

@@ -1,3 +1,4 @@
+import { IconButton } from "./IconButton";
 import { Icon } from "./Icon";
 import { RowDragHandle, SortableHeader, useTableSort } from "./SortableHeader";
 import { Pagination, PaginationSummary, usePagination } from "./Pagination";
@@ -293,7 +294,7 @@ export function Sessions({ navigate }: { navigate: (path: string) => void }) {
                           {query.data!.counts.get(s.id)}
                         </td>
                         <td data-label="Ações">
-                          <button
+                          <IconButton
                             type="button"
                             className="negative"
                             disabled={deleting}
@@ -302,10 +303,9 @@ export function Sessions({ navigate }: { navigate: (path: string) => void }) {
                               setValidation(undefined);
                               setDeleteTarget(s);
                             }}
-                          >
-                            <Icon name="delete" />
-                            Excluir
-                          </button>
+                            label="Excluir"
+                            icon="delete"
+                          />
                         </td>
                       </tr>
                     );

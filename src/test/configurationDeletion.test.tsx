@@ -40,6 +40,10 @@ function group(
 }
 async function open(name = definition.name) {
   render(<Strategies />);
+  await userEvent.type(
+    await screen.findByLabelText("Buscar estratégias"),
+    name,
+  );
   await userEvent.click(
     await screen.findByRole("button", {
       name: `Excluir configuração ${name}`,

@@ -44,7 +44,7 @@ it("seleciona em várias categorias, confirma em lote e exibe o formulário úni
   );
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   expect(screen.getByText("2 de 8 adicionados")).toBeInTheDocument();
-  const configure = screen.getByText("Ver detalhes SMA");
+  const configure = screen.getByLabelText("Detalhes de SMA");
   expect(configure.closest("details")).not.toHaveAttribute("open");
   await userEvent.click(configure);
   const short = screen.getByLabelText(/SMA curta/);

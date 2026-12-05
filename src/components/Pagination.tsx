@@ -1,3 +1,4 @@
+import { IconButton } from "./IconButton";
 import { useEffect, useState } from "react";
 
 export function usePagination<T>(
@@ -108,20 +109,20 @@ export function PaginationSummary({
 export function Pagination({ pagination: p, label }: PaginationProps) {
   return (
     <nav className="event-history-pages" aria-label={`Paginação: ${label}`}>
-      <button
+      <IconButton
         type="button"
         disabled={p.page === 1}
         onClick={() => p.changePage(1)}
-      >
-        Primeira
-      </button>
-      <button
+        label="Primeira"
+        icon="firstPage"
+      />
+      <IconButton
         type="button"
         disabled={p.page === 1}
         onClick={() => p.changePage(p.page - 1)}
-      >
-        Anterior
-      </button>
+        label="Anterior"
+        icon="previousPage"
+      />
       <label>
         Página
         <input
@@ -134,20 +135,20 @@ export function Pagination({ pagination: p, label }: PaginationProps) {
         />
         <span>de {p.pageCount.toLocaleString("pt-BR")}</span>
       </label>
-      <button
+      <IconButton
         type="button"
         disabled={p.page === p.pageCount}
         onClick={() => p.changePage(p.page + 1)}
-      >
-        Próxima
-      </button>
-      <button
+        label="Próxima"
+        icon="nextPage"
+      />
+      <IconButton
         type="button"
         disabled={p.page === p.pageCount}
         onClick={() => p.changePage(p.pageCount)}
-      >
-        Última
-      </button>
+        label="Última"
+        icon="lastPage"
+      />
     </nav>
   );
 }

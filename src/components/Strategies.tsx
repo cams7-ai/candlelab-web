@@ -1,3 +1,4 @@
+import { IconButton } from "./IconButton";
 import { Icon } from "./Icon";
 import { RowDragHandle, SortableHeader, useTableSort } from "./SortableHeader";
 import { Pagination, PaginationSummary, usePagination } from "./Pagination";
@@ -244,7 +245,7 @@ export function Strategies({
                         <td data-label="Ações">
                           <div className="actions table-row-actions">
                             {entry.combination && (
-                              <button
+                              <IconButton
                                 type="button"
                                 className="table-row-action danger-outline"
                                 disabled={deletion.busy}
@@ -252,10 +253,9 @@ export function Strategies({
                                 onClick={() =>
                                   deletion.choose(entry.combination!)
                                 }
-                              >
-                                <Icon name="delete" />
-                                Excluir
-                              </button>
+                                label="Excluir"
+                                icon="delete"
+                              />
                             )}
                           </div>
                         </td>

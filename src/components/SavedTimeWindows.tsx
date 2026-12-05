@@ -1,3 +1,4 @@
+import { IconButton } from "./IconButton";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "./Icon";
 import { api, ApiError } from "../api";
@@ -178,7 +179,7 @@ export function SavedTimeWindows({
                 <Icon name="run" />
                 Utilizar janela salva
               </button>
-              <button
+              <IconButton
                 type="button"
                 className="negative"
                 disabled={busy || !selected}
@@ -186,10 +187,9 @@ export function SavedTimeWindows({
                   setError(undefined);
                   setDeleteTarget(selected);
                 }}
-              >
-                <Icon name="delete" />
-                Excluir janela salva
-              </button>
+                label="Excluir janela salva"
+                icon="delete"
+              />
             </div>
           </>
         ) : (
