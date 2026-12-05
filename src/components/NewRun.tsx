@@ -8,8 +8,14 @@ import {
   type IndicatorDefinition,
 } from "./IndicatorSelection";
 import type { IndicatorSelection as AnalysisSelection } from "../analysis";
+import { PRIOR_DAY_PROFILE, datasetForTimeWindow } from "../profileSource";
 import { ParameterSelect } from "./ParameterSelect";
 import { Icon } from "./Icon";
+import {
+  isMinuteSource,
+  intrabarIntervalIssue,
+  breadthSourceIssue,
+} from "../indicatorSources";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api, request, resource } from "../api";
 import { strategyRole, strategyWorkspacePath } from "../strategies";
@@ -26,6 +32,7 @@ import {
   parameterLabel,
   parameterValue,
   rateToPercent,
+  utc,
 } from "../utils";
 import { normalizeCombination } from "../combinations";
 import { RunCombinationParameters } from "./RunCombinationParameters";
@@ -87,6 +94,45 @@ export function NewRun({
   const [analysisIndicators, setAnalysisIndicators] = useState<
     AnalysisSelection[]
   >([]);
+  const hasProfile = analysisIndicators.some(
+    (item) => item.indicator_id === PRIOR_DAY_PROFILE,
+  );
+  const [timeWindowId, setTimeWindowId] = useState("");
+  const windows = useQuery(
+    (signal) =>
+      hasProfile ? api.timeWindows(id, signal) : Promise.resolve([]),
+    [id, hasProfile],
+  );
+  const selectedWindow = hasProfile
+    ? windows.data?.find((window) => window.id === timeWindowId)
+    : undefined;
+  const analysisDataset =
+    selectedWindow && query.data
+      ? datasetForTimeWindow(query.data.dataset, selectedWindow)
+      : query.data?.dataset;
+  const invalidWindow =
+    hasProfile &&
+    !!timeWindowId &&
+    (windows.loading || !!windows.error || !selectedWindow || !analysisDataset);
+  const missingAnalysisSources =
+    invalidWindow ||
+    analysisIndicators.some(
+      (item) =>
+        !!breadthSourceIssue(
+          item.indicator_id,
+          item.parameters,
+          datasetSources[item.key],
+        ) ||
+        !!intrabarIntervalIssue(
+          item.indicator_id,
+          query.data?.dataset.interval,
+          Number(item.parameters.aggregate_minutes ?? 60),
+        ) ||
+        (isMinuteSource(item.indicator_id) &&
+          (query.data?.dataset.interval !== "1m" ||
+            (item.indicator_id === PRIOR_DAY_PROFILE && !!selectedWindow)) &&
+          !datasetSources[item.key]?.[query.data?.dataset.symbol ?? ""]),
+    );
   const [strategyId, setStrategyId] = useState("");
   const [pickerOpen, setPickerOpen] = useState(false);
   const [savedPickerOpen, setSavedPickerOpen] = useState(false);
@@ -133,7 +179,8 @@ export function NewRun({
       busy ||
       importing ||
       (mode === "analysis"
-        ? !analysisIndicators.length ||
+        ? missingAnalysisSources ||
+          !analysisIndicators.length ||
           analysisIndicators.some((item) => item.outputs?.length === 0)
         : mode === "strategy"
           ? !strategy
@@ -158,11 +205,16 @@ export function NewRun({
           if (!definition)
             throw new Error("Indicador indisponível. Selecione novamente.");
           if (
+            !isMinuteSource(item.indicator_id) &&
             definition.required_interval &&
             definition.required_interval !== query.data?.dataset.interval
           )
             throw new Error(
               `Este indicador exige candles de ${definition.required_interval}. Crie uma sessão com esse intervalo.`,
+            );
+          if (isMinuteSource(item.indicator_id) && missingAnalysisSources)
+            throw new Error(
+              "Selecione uma fonte auxiliar de 1m do mesmo ativo com a cobertura e agregação necessárias ao indicador.",
             );
           return {
             ...item,
@@ -195,6 +247,7 @@ export function NewRun({
               normalized.some((item) => item.key === key),
             ),
           ),
+          selectedWindow?.id,
         );
         if (!controller.signal.aborted)
           navigate(
@@ -429,16 +482,103 @@ export function NewRun({
                 </a>
               </p>
               {mode === "analysis" ? (
-                <IndicatorSelection
-                  interval={query.data?.dataset.interval}
-                  dataset={query.data?.dataset}
-                  value={analysisIndicators}
-                  onChange={setAnalysisIndicators}
-                  datasetSources={datasetSources}
-                  onDatasetSources={setDatasetSources}
-                  onImportingChange={setImporting}
-                  disabled={busy}
-                />
+                <>
+                  {hasProfile && (
+                    <section
+                      className="run-analysis-window"
+                      aria-label="Janela de processamento"
+                    >
+                      <h3>
+                        <Icon name="clock" />
+                        Janela de processamento
+                      </h3>
+                      <label>
+                        Período do processamento
+                        <select
+                          value={timeWindowId}
+                          disabled={
+                            busy ||
+                            windows.loading ||
+                            !!windows.error ||
+                            !windows.data?.length
+                          }
+                          onChange={(event) => {
+                            setTimeWindowId(event.target.value);
+                            setDatasetSources({});
+                          }}
+                        >
+                          <option value="">
+                            Todo o histórico da sessão (padrão)
+                          </option>
+                          {windows.data?.map((window) => (
+                            <option key={window.id} value={window.id}>
+                              {window.name} · {utc(window.start_time_ms)} —{" "}
+                              {utc(window.end_time_ms)}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      {windows.loading ? (
+                        <p role="status">Carregando janelas salvas…</p>
+                      ) : windows.error ? (
+                        <>
+                          <ErrorNotice
+                            error={windows.error}
+                            retry={windows.retry}
+                          />
+                          <p className="muted">
+                            Sem selecionar uma janela, será usado todo o
+                            histórico da sessão.
+                          </p>
+                        </>
+                      ) : !windows.data?.length ? (
+                        <p className="muted">
+                          Nenhuma janela cadastrada. Será usado todo o histórico
+                          da sessão.
+                        </p>
+                      ) : (
+                        <p className="muted">
+                          Opcional. A janela selecionada será aplicada a todos
+                          os indicadores desta análise; o aquecimento começa no
+                          recorte. As fontes de 1m devem cobrir os dias UTC
+                          anteriores completos. Ao trocar o período, selecione
+                          novamente as fontes.
+                        </p>
+                      )}
+                      {selectedWindow && analysisDataset && (
+                        <p role="status">
+                          Janela: {selectedWindow.name} ·{" "}
+                          {analysisDataset.candle_count.toLocaleString("pt-BR")}{" "}
+                          candles · {utc(analysisDataset.first_open_time_ms)} —{" "}
+                          {utc(analysisDataset.last_open_time_ms)} (UTC).
+                        </p>
+                      )}
+                    </section>
+                  )}
+                  <IndicatorSelection
+                    interval={query.data?.dataset.interval}
+                    dataset={analysisDataset}
+                    timeWindowName={selectedWindow?.name}
+                    requireProfileSource={!!selectedWindow}
+                    value={analysisIndicators}
+                    onChange={(items) => {
+                      if (
+                        timeWindowId &&
+                        !items.some(
+                          (item) => item.indicator_id === PRIOR_DAY_PROFILE,
+                        )
+                      ) {
+                        setTimeWindowId("");
+                        setDatasetSources({});
+                      }
+                      setAnalysisIndicators(items);
+                    }}
+                    datasetSources={datasetSources}
+                    onDatasetSources={setDatasetSources}
+                    onImportingChange={setImporting}
+                    disabled={busy || invalidWindow}
+                  />
+                </>
               ) : mode === "combination" ? (
                 <>
                   {combinations.loading ? (
@@ -813,7 +953,8 @@ export function NewRun({
                     busy ||
                     importing ||
                     (mode === "analysis"
-                      ? !analysisIndicators.length ||
+                      ? missingAnalysisSources ||
+                        !analysisIndicators.length ||
                         analysisIndicators.some(
                           (item) => item.outputs?.length === 0,
                         )

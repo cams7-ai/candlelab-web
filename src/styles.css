@@ -2792,3 +2792,172 @@ details[open] > .details-toggle .icon {
   display: flex;
   margin-left: auto;
 }
+
+.profile-source-actions {
+  margin: 12px 0;
+}
+.binance-source-dialog {
+  width: min(100%, 760px);
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+  border: 1px solid #3d505e;
+  border-top: 3px solid #12dfbd;
+  border-radius: 16px;
+  background: #10212c;
+  color: #ecf1f6;
+  box-shadow: 0 24px 80px rgb(0 0 0 / 45%);
+}
+.binance-source-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 24px 24px 0;
+}
+.binance-source-heading > div {
+  flex: 1;
+  min-width: 0;
+}
+.binance-source-heading h2 {
+  margin: 0 0 10px;
+}
+.binance-source-heading p {
+  margin: 0;
+  color: #b5c5d1;
+}
+.binance-source-dialog .panel {
+  border: 0;
+  background: transparent;
+  margin: 0;
+  padding: 24px;
+}
+.binance-source-footer {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0 24px 24px;
+}
+@media (max-width: 600px) {
+  .binance-source-heading {
+    padding: 16px 16px 0;
+  }
+  .binance-source-dialog .panel {
+    padding: 16px;
+  }
+  .binance-source-footer {
+    padding: 0 16px 16px;
+  }
+  .binance-source-footer button {
+    width: 100%;
+  }
+}
+.binance-source-dialog > .tabs {
+  margin: 16px 24px 0;
+}
+.binance-source-coverage {
+  margin: 20px 24px 0;
+}
+@media (max-width: 600px) {
+  .binance-source-dialog > .tabs {
+    margin: 16px 16px 0;
+  }
+  .binance-source-coverage {
+    margin: 16px 16px 0;
+  }
+}
+
+.catalog-toolbar.sessions-filters {
+  grid-template-columns: minmax(0, 2fr) repeat(3, minmax(160px, 1fr));
+}
+.sessions-filter-actions {
+  margin-top: 16px;
+}
+@media (max-width: 1100px) {
+  .catalog-toolbar.sessions-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 700px) {
+  .catalog-toolbar.sessions-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.loaded-datasets-layout.loaded-datasets-unselected {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.breadth-sources > summary,
+.breadth-manual-parameters > summary {
+  font-weight: 600;
+}
+.breadth-source-description p {
+  margin: 10px 0;
+}
+.breadth-source-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 14px;
+  margin-top: 16px;
+}
+.breadth-source-card {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid #3d505e;
+  border-radius: 10px;
+  background: #0b1c26;
+}
+.breadth-source-card label {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  font-weight: 600;
+}
+.breadth-source-card select {
+  min-width: 0;
+}
+.breadth-source-card button {
+  width: 100%;
+}
+.breadth-manual-parameters {
+  margin: 18px 0;
+  padding-top: 16px;
+  border-top: 1px solid #3d505e;
+}
+.breadth-manual-parameters > summary {
+  color: #b5c5d1;
+}
+
+.source-reuse-notice {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid #287f72;
+  border-radius: 10px;
+  background: #10302f;
+}
+.source-reuse-notice p {
+  margin: 0 0 12px;
+  overflow-wrap: anywhere;
+}
+.source-reuse-notice .actions {
+  flex-wrap: wrap;
+}
+
+.run-analysis-window {
+  margin: 20px 0;
+  padding: 18px;
+  border: 1px solid #3d505e;
+  border-radius: 10px;
+  background: #0b1c26;
+}
+.run-analysis-window h3 {
+  margin: 0 0 14px;
+}
+.run-analysis-window label {
+  display: grid;
+  gap: 8px;
+  font-weight: 600;
+}
+.run-analysis-window p:last-child {
+  margin-bottom: 0;
+}

@@ -1,6 +1,6 @@
 # Componentes e combinações de estratégias
 
-A aba **Estratégias → Combinações** oferece estratégias individuais reutilizáveis, receitas publicadas e combinações cadastradas como grupos. As configurações e os identificadores anteriores continuam válidos.
+A tela **Combinações**, aberta pelo botão **Nova combinação** em **Estratégias**, oferece estratégias individuais reutilizáveis, receitas publicadas e combinações cadastradas como grupos. As configurações e os identificadores anteriores continuam válidos.
 
 ## Componentes individuais
 

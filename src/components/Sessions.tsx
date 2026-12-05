@@ -15,6 +15,16 @@ import {
 } from "../utils";
 import { DatasetCard, Empty, ErrorNotice, Loading } from "./common";
 import { DeleteConfirmationDialog } from "./DeleteConfirmationDialog";
+type SessionFilters = {
+  symbol: string;
+  interval: string;
+  runs: "all" | "with" | "without";
+};
+const emptySessionFilters: SessionFilters = {
+  symbol: "",
+  interval: "",
+  runs: "all",
+};
 export function Sessions({ navigate }: { navigate: (path: string) => void }) {
   const [search, setSearch] = useState(() => {
     try {
@@ -23,6 +33,30 @@ export function Sessions({ navigate }: { navigate: (path: string) => void }) {
       return "";
     }
   });
+  const [filters, setFilters] = useState<SessionFilters>(() => {
+    try {
+      const saved = JSON.parse(
+        sessionStorage.getItem("candlelab:sessions-filters") ?? "null",
+      );
+      return {
+        symbol: typeof saved?.symbol === "string" ? saved.symbol : "",
+        interval: typeof saved?.interval === "string" ? saved.interval : "",
+        runs: ["with", "without"].includes(saved?.runs) ? saved.runs : "all",
+      };
+    } catch {
+      return emptySessionFilters;
+    }
+  });
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(
+        "candlelab:sessions-filters",
+        JSON.stringify(filters),
+      );
+    } catch {
+      /* Filters remain usable without browser storage. */
+    }
+  }, [filters]);
   useEffect(() => {
     try {
       sessionStorage.setItem("candlelab:sessions-search", search);
@@ -55,14 +89,47 @@ export function Sessions({ navigate }: { navigate: (path: string) => void }) {
     );
     return { sessions, datasets, counts: new Map(counts) };
   }, []);
-  const sessions =
-    query.data?.sessions.filter(
-      (s) =>
-        !deletedIds.includes(s.id) &&
-        s.name.toLowerCase().includes(search.toLowerCase()),
-    ) ?? [];
+  const allSessions =
+    query.data?.sessions.filter((s) => !deletedIds.includes(s.id)) ?? [];
   const datasetFor = (s: Session) =>
     query.data?.datasets.find((d) => d.id === s.dataset_id);
+  const normalize = (text: string) =>
+    text
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLocaleLowerCase("pt-BR");
+  const terms = normalize(search.trim()).split(/\s+/).filter(Boolean);
+  const sessions = allSessions.filter((s) => {
+    const d = datasetFor(s);
+    const text = normalize(
+      `${s.name} ${s.id} ${d ? `${datasetName(d)} ${d.symbol} ${d.base_asset}/${d.quote_asset} ${d.interval}` : ""}`,
+    );
+    const count = query.data?.counts.get(s.id) ?? 0;
+    return (
+      terms.every((term) => text.includes(term)) &&
+      (!filters.symbol || d?.symbol === filters.symbol) &&
+      (!filters.interval || d?.interval === filters.interval) &&
+      (filters.runs === "all" ||
+        (filters.runs === "with" ? count > 0 : count === 0))
+    );
+  });
+  const sessionDatasets = (query.data?.datasets ?? []).filter((d) =>
+    allSessions.some((s) => s.dataset_id === d.id),
+  );
+  const symbols = [
+    ...new Map(
+      sessionDatasets.map((d) => [
+        d.symbol,
+        `${d.base_asset}/${d.quote_asset}`,
+      ]),
+    ).entries(),
+  ].sort(([a], [b]) => a.localeCompare(b));
+  const intervals = [...new Set(sessionDatasets.map((d) => d.interval))].sort();
+  const hasFilters =
+    !!search ||
+    !!filters.symbol ||
+    !!filters.interval ||
+    filters.runs !== "all";
   const sorting = useTableSort(
     sessions,
     {
@@ -82,7 +149,13 @@ export function Sessions({ navigate }: { navigate: (path: string) => void }) {
   );
   const pagination = usePagination(
     sorting.items,
-    JSON.stringify([search, sorting.resetKey]),
+    JSON.stringify([
+      search,
+      filters.symbol,
+      filters.interval,
+      filters.runs,
+      sorting.resetKey,
+    ]),
     { storageKey: "sessions", ready: !!query.data && !query.loading },
   );
   useEffect(() => {
@@ -207,15 +280,6 @@ export function Sessions({ navigate }: { navigate: (path: string) => void }) {
           <h1>Sessões</h1>
         </div>
         <div className="actions">
-          <span className="search-field">
-            <Icon name="search" standalone />
-            <input
-              aria-label="Buscar sessão"
-              placeholder="Buscar sessão"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </span>
           <button className="primary" onClick={() => navigate("/sessions/new")}>
             <Icon name="add" />
             Nova sessão
@@ -229,11 +293,99 @@ export function Sessions({ navigate }: { navigate: (path: string) => void }) {
       ) : (
         query.data && (
           <div className="panel">
+            <div
+              className="catalog-toolbar sessions-filters"
+              role="group"
+              aria-label="Filtros de sessões"
+            >
+              <label>
+                Buscar sessões
+                <span className="search-field">
+                  <Icon name="search" standalone />
+                  <input
+                    type="search"
+                    aria-label="Buscar sessão"
+                    placeholder="Nome, par ou identificador"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                  />
+                </span>
+              </label>
+              <label>
+                <span>
+                  <Icon name="filter" />
+                  Par de negociação
+                </span>
+                <select
+                  value={filters.symbol}
+                  onChange={(e) =>
+                    setFilters({ ...filters, symbol: e.target.value })
+                  }
+                >
+                  <option value="">Todos os pares</option>
+                  {symbols.map(([symbol, name]) => (
+                    <option key={symbol} value={symbol}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                <span>
+                  <Icon name="filter" />
+                  Intervalo dos candles
+                </span>
+                <select
+                  value={filters.interval}
+                  onChange={(e) =>
+                    setFilters({ ...filters, interval: e.target.value })
+                  }
+                >
+                  <option value="">Todos os intervalos</option>
+                  {intervals.map((interval) => (
+                    <option key={interval}>{interval}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                <span>
+                  <Icon name="filter" />
+                  Processamentos vinculados
+                </span>
+                <select
+                  value={filters.runs}
+                  onChange={(e) =>
+                    setFilters({
+                      ...filters,
+                      runs: e.target.value as SessionFilters["runs"],
+                    })
+                  }
+                >
+                  <option value="all">Todos</option>
+                  <option value="with">Com processamentos</option>
+                  <option value="without">Sem processamentos</option>
+                </select>
+              </label>
+            </div>
+            {hasFilters && (
+              <div className="actions sessions-filter-actions">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearch("");
+                    setFilters(emptySessionFilters);
+                  }}
+                >
+                  <Icon name="cancel" />
+                  Limpar filtros
+                </button>
+              </div>
+            )}
             <PaginationSummary
               pagination={pagination}
               label="Sessões"
               noun="sessões"
-              total={query.data.sessions.length - deletedIds.length}
+              total={allSessions.length}
             />
             <div className="table-wrap responsive-list-wrap">
               <table className="sessions-table stable-list-table">
@@ -316,7 +468,9 @@ export function Sessions({ navigate }: { navigate: (path: string) => void }) {
             <Pagination pagination={pagination} label="Sessões" />
             {!sessions.length && (
               <Empty>
-                Nenhuma sessão encontrada. Crie uma sessão para começar.
+                {allSessions.length
+                  ? "Nenhuma sessão encontrada para os filtros informados."
+                  : "Nenhuma sessão encontrada. Crie uma sessão para começar."}
               </Empty>
             )}
           </div>
@@ -328,9 +482,11 @@ export function Sessions({ navigate }: { navigate: (path: string) => void }) {
 export function NewSession({
   navigate,
   datasetId,
+  fromNewCandles = false,
 }: {
   navigate: (path: string) => void;
   datasetId: string | null;
+  fromNewCandles?: boolean;
 }) {
   const query = useQuery(
     (signal) => allPages<Dataset>("/datasets", signal, (d) => d.id),
@@ -378,6 +534,16 @@ export function NewSession({
     <>
       <header>
         <div>
+          {!fromNewCandles && (
+            <a
+              className="breadcrumb"
+              href="#/sessions"
+              aria-label="Voltar para Sessões"
+            >
+              <Icon name="back" />
+              Sessões
+            </a>
+          )}
           <h1>Nova sessão</h1>
           <p className="muted">
             Crie uma nova sessão de backtest com um conjunto de candles.
@@ -391,7 +557,6 @@ export function NewSession({
       ) : (
         <div className="two-columns">
           <form className="panel form" onSubmit={submit}>
-            <h2>Dados da sessão</h2>
             <label>
               Nome da sessão
               <input
@@ -416,7 +581,7 @@ export function NewSession({
                 ))}
               </select>
             </label>
-            {!dataset && <a href="#/candles">Adicionar candles</a>}
+            {!dataset && <a href="#/candles/new">Adicionar candles</a>}
             <div className="field-grid">
               <label>
                 Caixa inicial (USDT)

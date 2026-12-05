@@ -276,7 +276,7 @@ it("preserva o cadastro quando a exclusão falha e permite repetir pelos detalhe
   expect(await api.combinations()).toEqual([]);
 });
 
-it("mantém apenas o formulário na aba de combinações", async () => {
+it("mantém apenas o formulário na tela de combinações", async () => {
   const saved = await api.saveCombination(definition());
   render(<Combinations navigate={vi.fn()} />);
   await screen.findByLabelText("Nome da combinação");

@@ -228,11 +228,13 @@ export const api = {
     indicators: IndicatorSelection[],
     signal?: AbortSignal,
     datasetSources?: Record<string, Record<string, string>>,
+    timeWindowId?: string,
   ) =>
     request<Run>(`/sessions/${encodeURIComponent(id)}/analyses`, {
       method: "POST",
       body: JSON.stringify({
         indicators,
+        ...(timeWindowId ? { time_window_id: timeWindowId } : {}),
         ...(datasetSources && Object.keys(datasetSources).length
           ? { dataset_sources: datasetSources }
           : {}),

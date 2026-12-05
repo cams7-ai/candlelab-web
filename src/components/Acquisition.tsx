@@ -2,20 +2,14 @@ import { IconButton } from "./IconButton";
 import { Icon } from "./Icon";
 import { RowDragHandle, SortableHeader, useTableSort } from "./SortableHeader";
 import { Pagination, PaginationSummary, usePagination } from "./Pagination";
-import {
-  Fragment,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type FormEvent,
-} from "react";
-import { allPages, api, request } from "../api";
+import { Fragment, useEffect, useId, useRef, useState } from "react";
+import { allPages, api } from "../api";
 import { useQuery } from "../hooks";
-import type { Dataset, Instrument, Session } from "../types";
-import { binanceInput, datasetName, utc } from "../utils";
+import type { Dataset, Session } from "../types";
+import { datasetName, utc } from "../utils";
 import { DatasetCard, Empty, ErrorNotice, Loading } from "./common";
 import { DeleteConfirmationDialog } from "./DeleteConfirmationDialog";
+import { CandleAcquisitionForm } from "./CandleAcquisitionForm";
 function LoadedDatasets({
   selectedId,
   onSelect,
@@ -393,22 +387,21 @@ function LoadedDatasets({
   );
 }
 
-export function Acquisition({
+type CandlesPageProps = { navigate: (path: string) => void };
+
+export function Acquisition(props: CandlesPageProps) {
+  return <CandlesPage {...props} />;
+}
+
+export function NewCandles(props: CandlesPageProps) {
+  return <CandlesPage {...props} creating />;
+}
+
+function CandlesPage({
   navigate,
-}: {
-  navigate: (path: string) => void;
-}) {
-  const catalog = useQuery(
-    (signal) => request<{ items: Instrument[] }>("/instruments", { signal }),
-    [],
-  );
-  const [mode, setMode] = useState<"binance" | "json" | "loaded">("binance");
-  const [symbol, setSymbol] = useState("");
-  const [interval, setInterval] = useState("");
-  const [start, setStart] = useState("");
-  const [end, setEnd] = useState("");
-  const [limit, setLimit] = useState("");
-  const [file, setFile] = useState<File>();
+  creating = false,
+}: CandlesPageProps & { creating?: boolean }) {
+  const [mode, setMode] = useState<"binance" | "json">("binance");
   const [dataset, setDataset] = useState<Dataset>();
   const datasetDetails = useRef<HTMLElement>(null);
   function showDetails() {
@@ -420,99 +413,77 @@ export function Acquisition({
     });
   }
   useEffect(() => {
-    if (mode === "loaded" && dataset) showDetails();
-  }, [mode, dataset?.id]);
+    if (!creating && dataset) showDetails();
+  }, [creating, dataset?.id]);
 
-  const [error, setError] = useState<unknown>();
-  const [busy, setBusy] = useState(false);
-  const active = useRef<AbortController>();
-  useEffect(() => () => active.current?.abort(), []);
-  const instruments = catalog.data?.items ?? [];
-  const instrument =
-    instruments.find((i) => i.symbol === symbol) ?? instruments[0];
-  const actualSymbol = instrument?.symbol ?? "";
-  const actualInterval = instrument?.intervals.includes(interval)
-    ? interval
-    : (instrument?.intervals[0] ?? "");
-  function switchMode(next: "binance" | "json" | "loaded") {
-    active.current?.abort();
-    setBusy(false);
-    setError(undefined);
+  function switchMode(next: "binance" | "json") {
     setDataset(undefined);
     setMode(next);
-  }
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    active.current?.abort();
-    const controller = new AbortController();
-    active.current = controller;
-    setError(undefined);
-    setDataset(undefined);
-    setBusy(true);
-    try {
-      if (!actualSymbol || !actualInterval)
-        throw new Error("Selecione símbolo e intervalo.");
-      const result =
-        mode === "binance"
-          ? await api.binance(
-              binanceInput(actualSymbol, actualInterval, start, end, limit),
-              controller.signal,
-            )
-          : file
-            ? await api.upload(
-                file,
-                actualSymbol,
-                actualInterval,
-                controller.signal,
-              )
-            : (() => {
-                throw new Error("Selecione um arquivo JSON.");
-              })();
-      if (!controller.signal.aborted) setDataset(result);
-    } catch (err) {
-      if (!controller.signal.aborted) setError(err);
-    } finally {
-      if (!controller.signal.aborted) setBusy(false);
-    }
   }
   return (
     <>
       <header>
         <div>
-          <p className="eyebrow">DADOS DE MERCADO</p>
-          <h1>Candles</h1>
+          {creating && (
+            <a
+              className="breadcrumb"
+              href="#/candles"
+              aria-label="Voltar para Candles"
+            >
+              <Icon name="back" />
+              Candles
+            </a>
+          )}
+          {!creating && <p className="eyebrow">DADOS DE MERCADO</p>}
+          <h1>{creating ? "Novos candles" : "Candles"}</h1>
+          {creating && (
+            <p className="muted">
+              Busque dados na Binance ou importe um arquivo JSON para adicionar
+              um conjunto de candles.
+            </p>
+          )}
         </div>
+        {!creating && (
+          <div className="actions">
+            <button
+              type="button"
+              className="primary"
+              onClick={() => navigate("/candles/new")}
+            >
+              <Icon name="add" />
+              Novos candles
+            </button>
+          </div>
+        )}
       </header>
-      <div className="tabs" role="tablist" aria-label="Aquisição de candles">
-        <button
-          role="tab"
-          aria-selected={mode === "loaded"}
-          onClick={() => switchMode("loaded")}
-        >
-          <Icon name="database" />
-          Candles carregados
-        </button>
-        <button
-          role="tab"
-          aria-selected={mode === "binance"}
-          onClick={() => switchMode("binance")}
-        >
-          <Icon name="download" />
-          Buscar na Binance
-        </button>
-        <button
-          role="tab"
-          aria-selected={mode === "json"}
-          onClick={() => switchMode("json")}
-        >
-          <Icon name="upload" />
-          Enviar JSON
-        </button>
-      </div>
+      {creating && (
+        <div className="tabs" role="tablist" aria-label="Aquisição de candles">
+          <button
+            role="tab"
+            aria-selected={mode === "binance"}
+            onClick={() => switchMode("binance")}
+          >
+            <Icon name="download" />
+            Buscar na Binance
+          </button>
+          <button
+            role="tab"
+            aria-selected={mode === "json"}
+            onClick={() => switchMode("json")}
+          >
+            <Icon name="upload" />
+            Enviar JSON
+          </button>
+        </div>
+      )}
       <div
-        className={mode === "loaded" ? "loaded-datasets-layout" : "two-columns"}
+        className={
+          !creating
+            ? `loaded-datasets-layout${!dataset ? " loaded-datasets-unselected" : ""}`
+            : "two-columns"
+        }
       >
-        {mode === "loaded" ? (
+        {!creating ? (
           <LoadedDatasets
             selectedId={dataset?.id}
             onSelect={(next) => {
@@ -525,133 +496,48 @@ export function Acquisition({
               )
             }
           />
-        ) : catalog.loading ? (
-          <Loading />
-        ) : catalog.error ? (
-          <ErrorNotice error={catalog.error} retry={catalog.retry} />
         ) : (
-          <form className="panel form" onSubmit={submit}>
-            <label>
-              Símbolo *
-              <select
-                value={actualSymbol}
-                onChange={(e) => setSymbol(e.target.value)}
-                required
-              >
-                {instruments.map((i) => (
-                  <option key={i.symbol} value={i.symbol}>
-                    {i.base_asset}/{i.quote_asset}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Intervalo *
-              <select
-                value={actualInterval}
-                onChange={(e) => setInterval(e.target.value)}
-                required
-              >
-                {instrument?.intervals.map((i) => <option key={i}>{i}</option>)}
-              </select>
-            </label>
-            {mode === "binance" ? (
-              <>
-                <div className="field-grid">
-                  <label>
-                    Início (UTC)
-                    <input
-                      type="datetime-local"
-                      step="1"
-                      value={start}
-                      onChange={(e) => setStart(e.target.value)}
-                    />
-                  </label>
-                  <label>
-                    Fim (UTC)
-                    <input
-                      type="datetime-local"
-                      step="1"
-                      value={end}
-                      onChange={(e) => setEnd(e.target.value)}
-                    />
-                  </label>
-                </div>
-                <label>
-                  Limite por requisição
-                  <input
-                    type="number"
-                    min="1"
-                    max="1000"
-                    step="1"
-                    placeholder="Opcional"
-                    value={limit}
-                    onChange={(e) => setLimit(e.target.value)}
-                  />
-                </label>
-                <p className="muted">
-                  Somente símbolo e intervalo são obrigatórios. Datas em UTC
-                  consideram a abertura dos candles. Sem datas, serão buscados
-                  os mais recentes; limite padrão de até 500.
-                </p>
-              </>
-            ) : (
-              <label className="upload">
-                Arquivo JSON *
-                <Icon name="json" standalone className="upload-icon" />
-                <input
-                  type="file"
-                  accept=".json,application/json"
-                  required
-                  onChange={(e) => setFile(e.target.files?.[0])}
-                />
-                <span className="muted">
-                  Arquivo original de candles Binance, com os 12 campos por
-                  linha.
-                </span>
-              </label>
-            )}
-            {error != null && <ErrorNotice error={error} />}
-            <button className="primary" disabled={busy || !instrument}>
-              <Icon
-                name={
-                  busy ? "loading" : mode === "binance" ? "download" : "import"
-                }
-                spin={busy}
-              />
-              {busy
-                ? "Aguarde…"
-                : mode === "binance"
-                  ? "Buscar candles"
-                  : "Importar candles"}
-            </button>
-          </form>
+          <CandleAcquisitionForm
+            mode={mode}
+            onComplete={setDataset}
+            onStart={() => setDataset(undefined)}
+          />
         )}
-        <DatasetCard dataset={dataset} elementRef={datasetDetails}>
-          {dataset && (
-            <>
-              <p role="status" className="accent">
-                <Icon name="check" />
-                {mode === "json"
-                  ? "Importação concluída"
-                  : mode === "loaded"
+        {(creating || dataset) && (
+          <DatasetCard dataset={dataset} elementRef={datasetDetails}>
+            {dataset && (
+              <>
+                <p role="status" className="accent">
+                  <Icon name="check" />
+                  {!creating
                     ? "Conjunto pronto para criar sessão"
-                    : "Dados disponíveis"}
-              </p>
-              <button
-                className="primary"
-                onClick={() =>
-                  navigate(
-                    "/sessions/new?dataset=" + encodeURIComponent(dataset.id),
-                  )
-                }
-              >
-                <Icon name="add" />
-                Criar sessão
-              </button>
-            </>
-          )}
-        </DatasetCard>
+                    : mode === "json"
+                      ? "Importação concluída"
+                      : "Dados disponíveis"}
+                </p>
+                <button
+                  className="primary"
+                  onClick={() =>
+                    navigate(
+                      "/sessions/new?dataset=" +
+                        encodeURIComponent(dataset.id) +
+                        (creating ? "&from=candles-new" : ""),
+                    )
+                  }
+                >
+                  <Icon name="add" />
+                  Criar sessão
+                </button>
+                {creating && (
+                  <button type="button" onClick={() => navigate("/candles")}>
+                    <Icon name="database" />
+                    Ver candles carregados
+                  </button>
+                )}
+              </>
+            )}
+          </DatasetCard>
+        )}
       </div>
     </>
   );

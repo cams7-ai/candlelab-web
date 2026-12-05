@@ -4,6 +4,10 @@ Registro histórico desta etapa. Estado atual: [118 cálculos e referências geo
 
 Atualizado em 25/11/2026. Implementados **três registros novos**, de **109 para 112 cálculos**. Permanecem 62 estratégias/componentes, com executores específicos para as 23 fichas. Registros e versões não equivalem a fichas distintas dos 127; o catálogo permanece incompleto.
 
+## Atualização em 05/12/2026
+
+Também é possível vincular fontes auxiliares de 1m a sessões de 5m ou 1h, com duração agregada igual à sessão. O modal aceita busca na Binance e envio de JSON. Consulte [fontes auxiliares de indicadores](fontes_auxiliares_indicadores.md) para os requisitos atuais. As restrições de sessão de 1m descritas abaixo registram o comportamento original desta etapa.
+
 ## Como utilizar
 
 Crie uma sessão com um conjunto de **candles 1m**. Em **Novo processamento → Análise de indicadores**, selecione Up/Down Volume, Volume Delta OHLC ou CVD diário OHLC por intrabarras. Escolha agregação de 5 ou 60 minutos e as saídas desejadas. É possível selecionar CVD mais de uma vez com durações diferentes.

@@ -286,6 +286,11 @@ function storeDataset(
 export const handlers = [
   http.get(base + "/instruments", () =>
     HttpResponse.json({
+      acquisition_limits: {
+        max_candles: 300000,
+        max_per_request: 1000,
+        interval_ms: { "1m": 60000, "5m": 300000, "1h": 3600000 },
+      },
       items: [
         {
           symbol: "BTCUSDT",

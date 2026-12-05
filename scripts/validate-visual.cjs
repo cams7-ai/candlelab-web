@@ -218,6 +218,7 @@ async function selectStrategy(id) {
       "demo: aquisição Binance/JSON em celular e teclado",
       async () => {
         await page.goto("http://127.0.0.1:15174/#/candles");
+        await page.getByRole("button", { name: "Novos candles", exact: true }).click();
         await page
           .getByRole("tab", { name: "Buscar na Binance", exact: true })
           .click();
@@ -261,6 +262,7 @@ async function selectStrategy(id) {
       async () => {
         await page.setViewportSize({ width: 1440, height: 1000 });
         await page.goto("http://127.0.0.1:15175/#/candles");
+        await page.getByRole("button", { name: "Novos candles", exact: true }).click();
         await page
           .getByRole("tab", { name: "Buscar na Binance", exact: true })
           .click();

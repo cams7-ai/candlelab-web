@@ -612,7 +612,7 @@ it("configura confirmação de divergências e blocos UTC pelo catálogo", async
   });
 });
 
-it("bloqueia indicador intrabar em sessão de 5m e mantém indicadores compatíveis disponíveis", async () => {
+it("permite indicador intrabar com fonte auxiliar em sessão de 5m e mantém indicadores compatíveis disponíveis", async () => {
   render(<NewRun id={session.id} navigate={vi.fn()} />);
   await userEvent.click(
     await screen.findByRole("radio", { name: /Análise de indicadores/ }),
@@ -625,8 +625,10 @@ it("bloqueia indicador intrabar em sessão de 5m e mantém indicadores compatív
   );
   expect(dialog.getByRole("searchbox")).toHaveFocus();
   await userEvent.type(dialog.getByRole("searchbox"), "CVD_INTRABAR@1");
-  expect(dialog.getByRole("radio")).toBeDisabled();
-  expect(dialog.getByText(/exige candles de 1m/)).toBeInTheDocument();
+  expect(dialog.getByRole("radio")).toBeEnabled();
+  expect(
+    dialog.getByText(/aceita dataset auxiliar do mesmo ativo/),
+  ).toBeInTheDocument();
   await userEvent.click(dialog.getByRole("button", { name: "Cancelar" }));
   expect(trigger).toHaveFocus();
   expect(trigger).toHaveTextContent("Selecione um indicador");

@@ -1,6 +1,6 @@
 import { Icon } from "./components/Icon";
 import { useEffect, useState } from "react";
-import { Acquisition } from "./components/Acquisition";
+import { Acquisition, NewCandles } from "./components/Acquisition";
 import { NewSession, Sessions } from "./components/Sessions";
 import { NewRun } from "./components/NewRun";
 import { SessionDetail } from "./components/SessionDetail";
@@ -20,10 +20,13 @@ export default function App() {
     location.hash = path;
   };
   const url = new URL(route, "http://local");
-  const legacyCombinations = url.pathname === "/combinations";
+  const legacyCombinations =
+    url.pathname === "/combinations" ||
+    (url.pathname === "/strategies" &&
+      url.searchParams.get("tab") === "combinations");
   if (legacyCombinations) {
-    url.pathname = "/strategies";
-    url.searchParams.set("tab", "combinations");
+    url.pathname = "/strategies/combinations";
+    url.searchParams.delete("tab");
   }
   useEffect(() => {
     if (!legacyCombinations) return;
@@ -32,7 +35,7 @@ export default function App() {
     setRoute(path);
   }, [route]);
   const strategiesTab =
-    url.searchParams.get("tab") === "combinations" ? "combinations" : "catalog";
+    url.pathname === "/strategies/combinations" ? "combinations" : "catalog";
   const match = url.pathname.match(/^\/sessions\/([^/]+)(\/runs\/new)?$/);
   const id = match && decodeURIComponent(match[1]);
   const savedStrategyMatch = url.pathname.match(
@@ -48,7 +51,7 @@ export default function App() {
     }
   }
   let content;
-  if (url.pathname === "/strategies")
+  if (["/strategies", "/strategies/combinations"].includes(url.pathname))
     content = (
       <StrategiesWorkspace
         tab={strategiesTab}
@@ -56,15 +59,6 @@ export default function App() {
         navigate={navigate}
         editId={url.searchParams.get("edit")}
         returnTo={url.searchParams.get("returnTo")}
-        onTabChange={(tab) =>
-          navigate(
-            strategyWorkspacePath({
-              filters: readStrategyFilters(url.searchParams),
-              tab,
-              returnTo: url.searchParams.get("returnTo"),
-            }),
-          )
-        }
         onFiltersChange={(filters) => {
           const path = strategyWorkspacePath({
             filters,
@@ -87,6 +81,8 @@ export default function App() {
         navigate={navigate}
       />
     );
+  else if (url.pathname === "/candles/new")
+    content = <NewCandles navigate={navigate} />;
   else if (url.pathname === "/candles")
     content = <Acquisition navigate={navigate} />;
   else if (url.pathname === "/sessions/new")
@@ -94,6 +90,7 @@ export default function App() {
       <NewSession
         navigate={navigate}
         datasetId={url.searchParams.get("dataset")}
+        fromNewCandles={url.searchParams.get("from") === "candles-new"}
       />
     );
   else if (id && match?.[2])
@@ -133,7 +130,7 @@ export default function App() {
             Sessões
           </a>
           <a
-            className={url.pathname === "/candles" ? "active" : ""}
+            className={url.pathname.startsWith("/candles") ? "active" : ""}
             href="#/candles"
           >
             <Icon name="candles" standalone />

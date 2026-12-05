@@ -52,10 +52,12 @@ export function strategyListReturn(value?: string | null): string {
   if (!value) return "/strategies";
   try {
     const url = new URL(value, "http://local");
-    return url.origin === "http://local" && url.pathname === "/strategies"
+    return url.origin === "http://local" &&
+      ["/strategies", "/strategies/combinations"].includes(url.pathname)
       ? strategyWorkspacePath({
           filters: readStrategyFilters(url.searchParams),
           tab:
+            url.pathname === "/strategies/combinations" ||
             url.searchParams.get("tab") === "combinations"
               ? "combinations"
               : "catalog",
@@ -119,7 +121,7 @@ export function strategyWorkspacePath({
   returnTo?: string | null;
 } = {}): string {
   const url = new URL(strategyListPath(filters), "http://local");
-  if (tab === "combinations") url.searchParams.set("tab", "combinations");
+  if (tab === "combinations") url.pathname = "/strategies/combinations";
   if (tab === "combinations" && editId) url.searchParams.set("edit", editId);
   if (returnTo && /^\/sessions\/[^/]+\/runs\/new$/.test(returnTo))
     url.searchParams.set("returnTo", returnTo);

@@ -100,3 +100,49 @@ export function analysisParameters(run: Run): [string, string][] {
     return [s.key, parts.join(" · ")];
   });
 }
+
+export interface AnalysisWindowSnapshot {
+  id: string;
+  name: string;
+  start_time_ms: number;
+  end_time_ms: number;
+  first_open_time_ms: number;
+  last_open_time_ms: number;
+  candle_count: number;
+}
+
+export function analysisTimeWindow(
+  run: Run,
+): AnalysisWindowSnapshot | undefined {
+  try {
+    const value: unknown = JSON.parse(
+      run.policy?.analysis_time_window ?? "null",
+    );
+    if (
+      !isRecord(value) ||
+      typeof value.id !== "string" ||
+      typeof value.name !== "string" ||
+      ![
+        "start_time_ms",
+        "end_time_ms",
+        "first_open_time_ms",
+        "last_open_time_ms",
+        "candle_count",
+      ].every(
+        (key) =>
+          typeof value[key] === "number" &&
+          Number.isSafeInteger(value[key]) &&
+          value[key] >= 0,
+      )
+    )
+      return;
+    if (
+      Number(value.first_open_time_ms) > Number(value.last_open_time_ms) ||
+      Number(value.candle_count) < 1
+    )
+      return;
+    return value as unknown as AnalysisWindowSnapshot;
+  } catch {
+    return;
+  }
+}

@@ -11,6 +11,11 @@ import type { Strategy } from "../types";
 import { parameterLabel, parameterValue } from "../utils";
 import { Loading, ErrorNotice } from "./common";
 import { ParameterSelect } from "./ParameterSelect";
+import {
+  INTRABAR_IDS,
+  isMinuteSource,
+  intrabarIntervalIssue,
+} from "../indicatorSources";
 
 export type IndicatorDefinition = Pick<
   Strategy,
@@ -33,11 +38,15 @@ export function IndicatorSelection({
   onImportingChange,
   datasetSources = {},
   onDatasetSources,
+  requireProfileSource = false,
+  timeWindowName,
 }: {
   value: Selection[];
   onChange: (next: Selection[]) => void;
   disabled: boolean;
   interval?: string;
+  requireProfileSource?: boolean;
+  timeWindowName?: string;
   dataset?: Dataset;
   datasetSources?: Record<string, Record<string, string>>;
   onDatasetSources?: (sources: Record<string, Record<string, string>>) => void;
@@ -64,9 +73,17 @@ export function IndicatorSelection({
   const items = query.data?.items ?? [];
   const current = items.find((i) => i.id === selected);
   const incompatible =
-    !!current?.required_interval && current.required_interval !== interval;
+    !isMinuteSource(current?.id ?? "") &&
+    !!current?.required_interval &&
+    current.required_interval !== interval;
   function add() {
-    if (!current || incompatible || value.length >= 8) return;
+    if (
+      !current ||
+      incompatible ||
+      intrabarIntervalIssue(current.id, interval) ||
+      value.length >= 8
+    )
+      return;
     let n = 1;
     while (value.some((s) => s.key === `indicador_${n}`)) n++;
     onChange([
@@ -74,7 +91,12 @@ export function IndicatorSelection({
       {
         key: `indicador_${n}`,
         indicator_id: current.id,
-        parameters: { ...current.defaults },
+        parameters: {
+          ...current.defaults,
+          ...(INTRABAR_IDS.includes(current.id) && interval === "5m"
+            ? { aggregate_minutes: 5 }
+            : {}),
+        },
       },
     ]);
     setSelected("");
@@ -130,7 +152,12 @@ export function IndicatorSelection({
                 type="button"
                 className="primary indicator-add-button"
                 onClick={add}
-                disabled={!current || incompatible || value.length >= 8}
+                disabled={
+                  !current ||
+                  incompatible ||
+                  !!intrabarIntervalIssue(current.id, interval) ||
+                  value.length >= 8
+                }
               >
                 <Icon name="add" />
                 Adicionar indicador
@@ -155,19 +182,22 @@ export function IndicatorSelection({
               entity="indicator"
               strategies={items.map((item) => ({
                 ...item,
-                rules: `${item.id === "DMI@1" ? `${dmiDescription} ` : ""}Saídas: ${item.outputs.join(", ")}.${item.required_interval ? ` Intervalo necessário: ${item.required_interval}.` : ""}`,
+                rules: `${item.id === "DMI@1" ? `${dmiDescription} ` : ""}Saídas: ${item.outputs.join(", ")}.${isMinuteSource(item.id) ? " Cálculo com fonte de 1m; aceita dataset auxiliar do mesmo ativo." : item.required_interval ? ` Intervalo necessário: ${item.required_interval}.` : ""}`,
               }))}
               selectedId={current?.id}
               unavailable={Object.fromEntries(
                 items
                   .filter(
                     (item) =>
-                      item.required_interval &&
-                      item.required_interval !== interval,
+                      !!intrabarIntervalIssue(item.id, interval) ||
+                      (!isMinuteSource(item.id) &&
+                        item.required_interval &&
+                        item.required_interval !== interval),
                   )
                   .map((item) => [
                     item.id,
-                    `Este indicador exige candles de ${item.required_interval}. Crie uma sessão com um conjunto desse intervalo.`,
+                    intrabarIntervalIssue(item.id, interval) ??
+                      `Este indicador exige candles de ${item.required_interval}. Crie uma sessão com um conjunto desse intervalo.`,
                   ]),
               )}
               onSelect={(item) => setSelected(item.id)}
@@ -196,6 +226,8 @@ export function IndicatorSelection({
           )}
           {value.map((s, index) => {
             const definition = items.find((i) => i.id === s.indicator_id);
+            const breadth = s.indicator_id.startsWith("BREADTH_");
+            const ParametersContainer = breadth ? "details" : "div";
             return (
               <fieldset
                 className="indicator-config-card"
@@ -263,19 +295,29 @@ export function IndicatorSelection({
                 {(["RETURN_CORRELATION@1", "CORRELATION@2"].includes(
                   s.indicator_id,
                 ) ||
-                  s.indicator_id.startsWith("BREADTH_")) && (
+                  s.indicator_id.startsWith("BREADTH_") ||
+                  isMinuteSource(s.indicator_id)) && (
                   <DatasetSources
                     study={s.key}
                     indicatorId={s.indicator_id}
                     parameters={s.parameters}
                     interval={interval}
+                    dataset={dataset}
+                    timeWindowName={timeWindowName}
+                    requireSource={
+                      requireProfileSource &&
+                      s.indicator_id === "PRIOR_DAY_VOLUME_PROFILE@1"
+                    }
                     value={datasetSources[s.key]}
                     onChange={(sources) => {
                       const next = { ...datasetSources };
                       if (Object.keys(sources).length) next[s.key] = sources;
                       else delete next[s.key];
                       onDatasetSources?.(next);
-                      if (Object.keys(sources).length)
+                      if (
+                        Object.keys(sources).length &&
+                        !isMinuteSource(s.indicator_id)
+                      )
                         onChange(
                           value.map((item) =>
                             item.key === s.key
@@ -297,20 +339,48 @@ export function IndicatorSelection({
                     }}
                   />
                 )}
-                {definition &&
-                  Object.keys(definition.parameters_schema.properties).length >
-                    0 && (
-                    <h5 className="indicator-section-label">Parâmetros</h5>
+                <ParametersContainer
+                  className={breadth ? "breadth-manual-parameters" : undefined}
+                >
+                  {breadth && (
+                    <>
+                      <summary>
+                        Configurações avançadas e observações manuais
+                      </summary>
+                      <p className="muted">
+                        Ajuste o universo ou informe observações de todos os
+                        ativos por candle. Este JSON de observações é diferente
+                        do arquivo de candles usado no modal. Para usar
+                        observações manuais, deixe todas as fontes sem vínculo.
+                      </p>
+                    </>
                   )}
-                <div className="field-grid indicator-parameter-grid">
-                  {definition &&
-                    Object.entries(definition.parameters_schema.properties).map(
-                      ([key, schema]) => {
+                  {!breadth &&
+                    definition &&
+                    Object.keys(definition.parameters_schema.properties)
+                      .length > 0 && (
+                      <h5 className="indicator-section-label">Parâmetros</h5>
+                    )}
+                  <div className="field-grid indicator-parameter-grid">
+                    {definition &&
+                      Object.entries(
+                        definition.parameters_schema.properties,
+                      ).map(([key, schema]) => {
                         const label = parameterLabel(
                           key,
                           definition as Strategy,
                         );
-                        const update = (v: string) =>
+                        const update = (v: string) => {
+                          if (
+                            ["comparison_symbol", "universe_json"].includes(
+                              key,
+                            ) &&
+                            datasetSources[s.key]
+                          ) {
+                            const next = { ...datasetSources };
+                            delete next[s.key];
+                            onDatasetSources?.(next);
+                          }
                           onChange(
                             value.map((item, i) =>
                               i === index
@@ -324,6 +394,7 @@ export function IndicatorSelection({
                                 : item,
                             ),
                           );
+                        };
                         const fieldId = `${s.key}-${key}`;
                         return (
                           <div key={key}>
@@ -405,9 +476,9 @@ export function IndicatorSelection({
                             )}
                           </div>
                         );
-                      },
-                    )}
-                </div>
+                      })}
+                  </div>
+                </ParametersContainer>
                 <fieldset className="indicator-outputs">
                   <legend>
                     Séries exibidas{" "}

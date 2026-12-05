@@ -264,17 +264,14 @@ it("oferece retentativa na consulta e não seleciona combinação indisponível"
   );
 });
 
-it("abre o endereço antigo na aba Combinações de Estratégias", async () => {
+it("abre o endereço antigo na nova tela de Combinações", async () => {
   location.hash = "/combinations";
   render(<App />);
   await screen.findByLabelText("Nome da combinação");
   expect(
-    screen.getByRole("heading", { name: "Estratégias", level: 1 }),
+    screen.getByRole("heading", { name: "Combinações", level: 1 }),
   ).toBeInTheDocument();
-  expect(screen.getByRole("tab", { name: "Combinações" })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
+  expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
   const nav = screen.getByRole("navigation", { name: "Navegação principal" });
   expect(
     within(nav).queryByRole("link", { name: "Combinações" }),
@@ -282,9 +279,9 @@ it("abre o endereço antigo na aba Combinações de Estratégias", async () => {
   expect(within(nav).getByRole("link", { name: "Estratégias" })).toHaveClass(
     "active",
   );
-  expect(
-    new URL(location.hash.slice(1), "http://local").searchParams.get("tab"),
-  ).toBe("combinations");
+  expect(new URL(location.hash.slice(1), "http://local").pathname).toBe(
+    "/strategies/combinations",
+  );
 });
 
 it("importa componentes em um novo cadastro sem alterar a origem ou suas regras", async () => {

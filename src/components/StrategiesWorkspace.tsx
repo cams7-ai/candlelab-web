@@ -1,13 +1,16 @@
 import { Icon } from "./Icon";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Strategies } from "./Strategies";
 import { Combinations } from "./Combinations";
-import { type StrategiesTab, type StrategyFilters } from "../strategies";
+import {
+  strategyWorkspacePath,
+  type StrategiesTab,
+  type StrategyFilters,
+} from "../strategies";
 
 export function StrategiesWorkspace({
   tab,
   filters,
-  onTabChange,
   onFiltersChange,
   navigate,
   editId,
@@ -15,19 +18,18 @@ export function StrategiesWorkspace({
 }: {
   tab: StrategiesTab;
   filters: StrategyFilters;
-  onTabChange: (tab: StrategiesTab) => void;
   onFiltersChange: (filters: StrategyFilters) => void;
   navigate: (path: string) => void;
   editId?: string | null;
   returnTo?: string | null;
 }) {
+  const [visitedCatalog, setVisitedCatalog] = useState(tab === "catalog");
   const [visitedCombinations, setVisitedCombinations] = useState(
     tab === "combinations",
   );
-  const catalogTab = useRef<HTMLButtonElement>(null);
-  const combinationsTab = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (tab === "combinations") setVisitedCombinations(true);
+    else setVisitedCatalog(true);
   }, [tab]);
   const processingReturnTo =
     returnTo && /^\/sessions\/[^/]+\/runs\/new$/.test(returnTo)
@@ -43,78 +45,62 @@ export function StrategiesWorkspace({
       )}
       <header>
         <div>
-          <h1>Estratégias</h1>
+          {tab === "combinations" && (
+            <a
+              className="breadcrumb"
+              href={`#${strategyWorkspacePath({ filters, returnTo })}`}
+              aria-label="Voltar para Estratégias"
+            >
+              <Icon name="back" />
+              Estratégias
+            </a>
+          )}
+          <h1>{tab === "combinations" ? "Combinações" : "Estratégias"}</h1>
           <p className="muted">
-            Consulte o catálogo, personalize parâmetros e gerencie suas
-            combinações.
+            {tab === "combinations"
+              ? "Cadastre combinações para reutilizar em novos processamentos."
+              : "Consulte o catálogo e personalize suas estratégias e combinações."}
           </p>
         </div>
+        {tab === "catalog" && (
+          <div className="actions">
+            <button
+              type="button"
+              className="primary"
+              onClick={() =>
+                navigate(
+                  strategyWorkspacePath({
+                    filters,
+                    tab: "combinations",
+                    returnTo,
+                  }),
+                )
+              }
+            >
+              <Icon name="add" />
+              Nova combinação
+            </button>
+          </div>
+        )}
       </header>
-      <div
-        className="tabs strategy-workspace-tabs"
-        role="tablist"
-        aria-label="Estratégias"
-        onKeyDown={(event) => {
-          const keys = ["ArrowLeft", "ArrowRight", "Home", "End"];
-          if (!keys.includes(event.key)) return;
-          event.preventDefault();
-          const next: StrategiesTab =
-            event.key === "Home"
-              ? "catalog"
-              : event.key === "End"
-                ? "combinations"
-                : tab === "catalog"
-                  ? "combinations"
-                  : "catalog";
-          onTabChange(next);
-          (next === "catalog" ? catalogTab : combinationsTab).current?.focus();
-        }}
-      >
-        <button
-          ref={catalogTab}
-          id="strategies-catalog-tab"
-          type="button"
-          role="tab"
-          aria-selected={tab === "catalog"}
-          aria-controls="strategies-catalog-panel"
-          tabIndex={tab === "catalog" ? 0 : -1}
-          onClick={() => onTabChange("catalog")}
-        >
-          <Icon name="catalog" />
-          Catálogo
-        </button>
-        <button
-          ref={combinationsTab}
-          id="strategies-combinations-tab"
-          type="button"
-          role="tab"
-          aria-selected={tab === "combinations"}
-          aria-controls="strategies-combinations-panel"
-          tabIndex={tab === "combinations" ? 0 : -1}
-          onClick={() => onTabChange("combinations")}
-        >
-          <Icon name="combination" />
-          Combinações
-        </button>
-      </div>
       <section
         id="strategies-catalog-panel"
-        role="tabpanel"
-        aria-labelledby="strategies-catalog-tab"
+        aria-label="Catálogo de estratégias"
         hidden={tab !== "catalog"}
       >
-        <Strategies
-          active={tab === "catalog"}
-          embedded
-          filters={filters}
-          onFiltersChange={onFiltersChange}
-          processingReturnTo={returnTo}
-        />
+        {(visitedCatalog || tab === "catalog") && (
+          <Strategies
+            active={tab === "catalog"}
+            embedded
+            filters={filters}
+            onFiltersChange={onFiltersChange}
+            processingReturnTo={returnTo}
+          />
+        )}
       </section>
       <section
         id="strategies-combinations-panel"
-        role="tabpanel"
-        aria-labelledby="strategies-combinations-tab"
+        aria-label="Cadastro de combinações"
         hidden={tab !== "combinations"}
       >
         {(visitedCombinations || tab === "combinations") && (

@@ -99,7 +99,7 @@ const fs = require("node:fs/promises"),
       } while (cursor);
       return result;
     };
-    await page.goto("http://127.0.0.1:15175/#/candles");
+    await page.goto("http://127.0.0.1:15175/#/candles/new");
     await page.getByRole("tab", { name: "Enviar JSON", exact: true }).click();
     await page.getByLabel("Arquivo JSON *", { exact: false }).setInputFiles({
       name: "btc-hourly.json",

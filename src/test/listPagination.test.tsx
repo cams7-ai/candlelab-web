@@ -43,7 +43,6 @@ it.each(["Candles carregados", "Catálogo", "Sessões"])(
     );
     if (label === "Candles carregados") {
       render(<Acquisition navigate={vi.fn()} />);
-      await userEvent.click(screen.getByRole("tab", { name: label }));
     } else if (label === "Catálogo") render(<Strategies />);
     else render(<Sessions navigate={vi.fn()} />);
     const table = within(await screen.findByRole("table"));
@@ -163,9 +162,6 @@ it.each(["Período (UTC)", "Caixa inicial"])(
     );
     if (column === "Período (UTC)") {
       render(<Acquisition navigate={vi.fn()} />);
-      await userEvent.click(
-        screen.getByRole("tab", { name: "Candles carregados" }),
-      );
     } else render(<Sessions navigate={vi.fn()} />);
     const table = within(await screen.findByRole("table"));
     const sort = within(

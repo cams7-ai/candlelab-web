@@ -36,7 +36,7 @@ async function addStrategy(id: string) {
   );
 }
 
-it("preserva filtros e rascunho ao alternar abas e atualiza o catálogo após salvar", async () => {
+it("preserva filtros e rascunho ao navegar entre catálogo e cadastro e atualiza o catálogo após salvar", async () => {
   location.hash = "/strategies";
   render(<App />);
   await screen.findByLabelText("Buscar estratégias");
@@ -45,18 +45,24 @@ it("preserva filtros e rascunho ao alternar abas e atualiza o catálogo após sa
     screen.getByLabelText("Tipo de estratégia"),
     "individual",
   );
-  await userEvent.click(screen.getByRole("tab", { name: "Combinações" }));
+  await userEvent.click(
+    screen.getByRole("button", { name: "Nova combinação" }),
+  );
   fireEvent.change(await screen.findByLabelText("Nome da combinação"), {
     target: { value: "Rascunho" },
   });
   await addStrategy("SMA_CROSS@1");
-  await userEvent.click(screen.getByRole("tab", { name: "Catálogo" }));
+  await userEvent.click(
+    screen.getByRole("link", { name: "Voltar para Estratégias" }),
+  );
   expect(await screen.findByLabelText("Buscar estratégias")).toHaveValue("SMA");
   expect(screen.getByLabelText("Tipo de estratégia")).toHaveValue("individual");
   expect(
     screen.queryByRole("textbox", { name: "Nome da combinação" }),
   ).not.toBeInTheDocument();
-  await userEvent.click(screen.getByRole("tab", { name: "Combinações" }));
+  await userEvent.click(
+    screen.getByRole("button", { name: "Nova combinação" }),
+  );
   expect(await screen.findByLabelText("Nome da combinação")).toHaveValue(
     "Rascunho",
   );
@@ -68,7 +74,9 @@ it("preserva filtros e rascunho ao alternar abas e atualiza o catálogo após sa
     screen.getByRole("button", { name: "Salvar combinação" }),
   );
   await screen.findByText("Combinação “Rascunho” salva.");
-  await userEvent.click(screen.getByRole("tab", { name: "Catálogo" }));
+  await userEvent.click(
+    screen.getByRole("link", { name: "Voltar para Estratégias" }),
+  );
   await screen.findByRole("searchbox", { name: "Buscar estratégias" });
   await userEvent.clear(screen.getByLabelText("Buscar estratégias"));
   await userEvent.selectOptions(
@@ -89,8 +97,8 @@ it("mantém edição e retorno ao processamento ao abrir um endereço antigo", a
     "Minha combinação",
   );
   const url = new URL(location.hash.slice(1), "http://local");
-  expect(url.pathname).toBe("/strategies");
-  expect(url.searchParams.get("tab")).toBe("combinations");
+  expect(url.pathname).toBe("/strategies/combinations");
+  expect(url.searchParams.has("tab")).toBe(false);
   expect(url.searchParams.get("returnTo")).toBe(returnTo);
   expect(url.searchParams.get("edit")).toBe(saved.id);
   fireEvent.change(screen.getByLabelText("Nome da combinação"), {
@@ -109,28 +117,34 @@ it("mantém edição e retorno ao processamento ao abrir um endereço antigo", a
   ).toBeInTheDocument();
 });
 
-it("abre a aba pelo novo processamento e volta a ela a partir dos detalhes", async () => {
+it("abre o cadastro pelo novo processamento e volta a ele a partir dos detalhes", async () => {
   const saved = await api.saveCombination(definition);
   location.hash = `/sessions/${session.id}/runs/new`;
   render(<App />);
   const manage = await screen.findByRole("link", {
     name: "Cadastrar ou gerenciar combinações",
   });
-  expect(manage.getAttribute("href")).toContain("/strategies?tab=combinations");
+  expect(manage.getAttribute("href")).toContain("/strategies/combinations");
   await userEvent.click(manage);
   await screen.findByLabelText("Nome da combinação");
-  expect(screen.getByRole("tab", { name: "Combinações" })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
+  expect(
+    screen.getByRole("heading", { level: 1, name: "Combinações" }),
+  ).toBeInTheDocument();
   expect(
     screen.queryByRole("heading", { name: "Combinações cadastradas" }),
   ).not.toBeInTheDocument();
-  await userEvent.click(screen.getByRole("tab", { name: "Catálogo" }));
-  const pane = await screen.findByRole("tabpanel", { name: "Catálogo" });
-  await userEvent.click(within(pane).getByRole("button", { name: "Última" }));
   await userEvent.click(
-    within(pane).getByRole("link", {
+    screen.getByRole("link", { name: "Voltar para Estratégias" }),
+  );
+  const pane = await screen.findByRole("region", {
+    name: "Catálogo de estratégias",
+  });
+  await userEvent.selectOptions(
+    await screen.findByLabelText("Tipo de estratégia"),
+    "saved",
+  );
+  await userEvent.click(
+    await within(pane).findByRole("link", {
       name: "Minha combinação",
     }),
   );
@@ -139,14 +153,15 @@ it("abre a aba pelo novo processamento e volta a ela a partir dos detalhes", asy
     screen.getByRole("link", { name: "Voltar à lista de estratégias" }),
   );
   await screen.findByLabelText("Buscar estratégias");
-  await userEvent.click(screen.getByRole("tab", { name: "Combinações" }));
+  await userEvent.click(
+    screen.getByRole("button", { name: "Nova combinação" }),
+  );
   expect(
     await screen.findByLabelText("Nome da combinação"),
   ).toBeInTheDocument();
-  expect(screen.getByRole("tab", { name: "Combinações" })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
+  expect(
+    screen.getByRole("heading", { level: 1, name: "Combinações" }),
+  ).toBeInTheDocument();
   expect(
     new URL(location.hash.slice(1), "http://local").searchParams.get(
       "returnTo",
@@ -155,28 +170,54 @@ it("abre a aba pelo novo processamento e volta a ela a partir dos detalhes", asy
   expect((await api.combinations())[0].id).toBe(saved.id);
 });
 
-it("navega entre abas pelo teclado e fecha o seletor ao voltar pelo navegador", async () => {
+it("abre o cadastro pelo teclado e fecha o seletor ao voltar pelo navegador", async () => {
   location.hash = "/strategies";
   render(<App />);
-  const catalog = screen.getByRole("tab", { name: "Catálogo" });
-  catalog.focus();
-  await userEvent.keyboard("{ArrowRight}");
-  const combinations = screen.getByRole("tab", { name: "Combinações" });
-  await waitFor(() =>
-    expect(combinations).toHaveAttribute("aria-selected", "true"),
-  );
-  expect(combinations).toHaveFocus();
-  await userEvent.keyboard("{Home}");
-  await waitFor(() => expect(catalog).toHaveAttribute("aria-selected", "true"));
-  expect(catalog).toHaveFocus();
-  await userEvent.keyboard("{End}");
+  const create = await screen.findByRole("button", { name: "Nova combinação" });
+  expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
+  create.focus();
+  await userEvent.keyboard("{Enter}");
   await screen.findByRole("button", { name: "Adicionar estratégia" });
   await userEvent.click(
     screen.getByRole("button", { name: "Adicionar estratégia" }),
   );
   expect(screen.getByRole("dialog")).toBeInTheDocument();
   history.back();
-  await waitFor(() => expect(catalog).toHaveAttribute("aria-selected", "true"));
-  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  await screen.findByRole("heading", { level: 1, name: "Estratégias" });
+  await waitFor(() =>
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+  );
   await waitFor(() => expect(document.body.style.overflow).not.toBe("hidden"));
+});
+
+it("redireciona o endereço antigo da aba preservando os filtros do catálogo", async () => {
+  location.hash = "/strategies?tab=combinations&q=SMA&type=individual";
+  render(<App />);
+  await screen.findByLabelText("Nome da combinação");
+  expect(location.hash).toContain("/strategies/combinations?");
+  expect(location.hash).not.toContain("tab=");
+  await userEvent.click(
+    screen.getByRole("link", { name: "Voltar para Estratégias" }),
+  );
+  expect(await screen.findByLabelText("Buscar estratégias")).toHaveValue("SMA");
+  expect(screen.getByLabelText("Tipo de estratégia")).toHaveValue("individual");
+});
+
+it("inicia um novo cadastro ao clicar Nova combinação depois de editar um cadastro", async () => {
+  const saved = await api.saveCombination(definition);
+  location.hash = `/strategies/combinations?edit=${saved.id}`;
+  render(<App />);
+  expect(await screen.findByLabelText("Nome da combinação")).toHaveValue(
+    "Minha combinação",
+  );
+  await userEvent.click(
+    screen.getByRole("link", { name: "Voltar para Estratégias" }),
+  );
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Nova combinação" }),
+  );
+  expect(await screen.findByLabelText("Nome da combinação")).toHaveValue("");
+  expect(
+    screen.getByRole("heading", { name: "Nova combinação" }),
+  ).toBeVisible();
 });

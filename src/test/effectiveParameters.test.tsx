@@ -113,3 +113,63 @@ it("preserva os parâmetros salvos quando o catálogo está indisponível", asyn
   expect(screen.getByText("BTCUSDT")).toBeVisible();
   expect(run).toEqual(original);
 });
+
+it("identifica a fonte auxiliar de 1m nos parâmetros efetivos do perfil", async () => {
+  const run = {
+    ...runs[0],
+    parameters: {
+      indicators_json: JSON.stringify({
+        indicators: [
+          {
+            key: "perfil",
+            indicator_id: "PRIOR_DAY_VOLUME_PROFILE@1",
+            parameters: { bins: 24, value_area_fraction: "0.7" },
+          },
+        ],
+      }),
+    },
+    policy: {
+      analysis_sources: JSON.stringify({
+        perfil: {
+          BTCUSDT: {
+            id: "minute-source",
+            symbol: "BTCUSDT",
+            interval: "1m",
+            content_hash: "minute-hash",
+          },
+        },
+      }),
+    },
+  };
+  render(<AnalysisEffectiveParameters run={run} />);
+  expect(screen.getByText("Fonte de cálculo")).toBeVisible();
+  expect(screen.getByText("BTCUSDT · 1m · minute-source")).toBeVisible();
+});
+
+it("exibe o período congelado mesmo sem consultar a janela original", async () => {
+  const run = analysisRun();
+  render(
+    <AnalysisEffectiveParameters
+      run={{
+        ...run,
+        policy: {
+          ...run.policy,
+          analysis_time_window: JSON.stringify({
+            id: "saved",
+            name: "Últimas seis horas",
+            start_time_ms: 3600000,
+            end_time_ms: 21600000,
+            first_open_time_ms: 3600000,
+            last_open_time_ms: 21600000,
+            candle_count: 6,
+          }),
+        },
+      }}
+    />,
+  );
+  const section = await screen.findByRole("region", {
+    name: "Janela processada",
+  });
+  expect(section).toHaveTextContent("Últimas seis horas");
+  expect(section).toHaveTextContent("Candles processados6");
+});

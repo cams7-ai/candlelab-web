@@ -35,7 +35,7 @@ const assert = require("node:assert/strict");
     page.on("response", (r) => {
       if (r.status() >= 400) errors.push(`${r.status()} ${r.url()}`);
     });
-    await page.goto("http://127.0.0.1:15175/#/candles");
+    await page.goto("http://127.0.0.1:15175/#/candles/new");
     await page.getByRole("tab", { name: "Enviar JSON", exact: true }).click();
     await page
       .getByLabel("Arquivo JSON *", { exact: false })

@@ -10,9 +10,7 @@ import { server } from "./setup";
 async function loaded() {
   const navigate = vi.fn();
   render(<Acquisition navigate={navigate} />);
-  await userEvent.click(
-    screen.getByRole("tab", { name: "Candles carregados" }),
-  );
+
   const table = await screen.findByRole("table", {
     name: "Conjuntos de candles carregados",
   });

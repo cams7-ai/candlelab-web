@@ -11,7 +11,7 @@ import { vi, it, expect } from "vitest";
 import { http, HttpResponse } from "msw";
 import App from "../App";
 import { apiBase, request } from "../api";
-import { Acquisition } from "../components/Acquisition";
+import { Acquisition, NewCandles } from "../components/Acquisition";
 import { NewSession } from "../components/Sessions";
 import { NewRun } from "../components/NewRun";
 import { SessionDetail } from "../components/SessionDetail";
@@ -71,7 +71,7 @@ it("alterna as abas e exibe validação por linha e campo", async () => {
       ),
     ),
   );
-  render(<Acquisition navigate={vi.fn()} />);
+  render(<NewCandles navigate={vi.fn()} />);
   await screen.findByLabelText("Símbolo *");
   expect(screen.getByLabelText("Início (UTC)")).toHaveValue("");
   await userEvent.click(screen.getByRole("tab", { name: "Enviar JSON" }));
@@ -95,15 +95,14 @@ it("alterna as abas e exibe validação por linha e campo", async () => {
   expect(screen.getByLabelText("Fim (UTC)")).toBeInTheDocument();
 });
 it("consulta mínima apresenta conjunto e ação de criar sessão", async () => {
-  render(<Acquisition navigate={vi.fn()} />);
+  const view = render(<NewCandles navigate={vi.fn()} />);
   await screen.findByLabelText("Símbolo *");
   await userEvent.click(screen.getByRole("button", { name: "Buscar candles" }));
   await screen.findByText("Dados disponíveis");
   expect(screen.getByText("500 candles")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Criar sessão" })).toBeEnabled();
-  await userEvent.click(
-    screen.getByRole("tab", { name: "Candles carregados" }),
-  );
+  view.unmount();
+  render(<Acquisition navigate={vi.fn()} />);
   await screen.findByRole("table");
   expect(screen.getAllByRole("row")).toHaveLength(3);
 });
@@ -127,9 +126,7 @@ it("lista todas as páginas de conjuntos carregados e permite selecionar para cr
   );
   const navigate = vi.fn();
   render(<Acquisition navigate={navigate} />);
-  await userEvent.click(
-    screen.getByRole("tab", { name: "Candles carregados" }),
-  );
+
   await screen.findByRole("table");
   expect(screen.getAllByRole("row")).toHaveLength(3);
   const select = screen.getByRole("button", {
@@ -145,7 +142,7 @@ it("lista todas as páginas de conjuntos carregados e permite selecionar para cr
   expect(navigate).toHaveBeenCalledWith("/sessions/new?dataset=loaded-eth");
 });
 it("salva o nome do JSON e o exibe na lista de conjuntos carregados", async () => {
-  render(<Acquisition navigate={vi.fn()} />);
+  const view = render(<NewCandles navigate={vi.fn()} />);
   await screen.findByLabelText("Símbolo *");
   await userEvent.click(screen.getByRole("tab", { name: "Enviar JSON" }));
   const rows = [
@@ -175,13 +172,12 @@ it("salva o nome do JSON e o exibe na lista de conjuntos carregados", async () =
   );
   await screen.findByText("Importação concluída");
   expect(screen.getByText("meus candles.json")).toBeInTheDocument();
-  await userEvent.click(
-    screen.getByRole("tab", { name: "Candles carregados" }),
-  );
+  view.unmount();
+  render(<Acquisition navigate={vi.fn()} />);
   await screen.findByRole("button", { name: "meus candles.json" });
 });
 it("nomeia a aquisição Binance com símbolo, intervalo e datas em UTC", async () => {
-  render(<Acquisition navigate={vi.fn()} />);
+  const view = render(<NewCandles navigate={vi.fn()} />);
   await screen.findByLabelText("Símbolo *");
   await userEvent.selectOptions(screen.getByLabelText("Intervalo *"), "1m");
   fireEvent.change(screen.getByLabelText("Início (UTC)"), {
@@ -194,9 +190,8 @@ it("nomeia a aquisição Binance com símbolo, intervalo e datas em UTC", async 
   await screen.findByText("Dados disponíveis");
   const name = "btcusdt_1m_2026-11-13T1300Z_2026-11-13T1800Z";
   expect(screen.getByText(name)).toBeInTheDocument();
-  await userEvent.click(
-    screen.getByRole("tab", { name: "Candles carregados" }),
-  );
+  view.unmount();
+  render(<Acquisition navigate={vi.fn()} />);
   await screen.findByRole("button", { name });
 });
 it("permite tentar novamente ao falhar a listagem e informa quando não há conjuntos", async () => {
@@ -219,9 +214,7 @@ it("permite tentar novamente ao falhar a listagem e informa quando não há conj
     }),
   );
   render(<Acquisition navigate={vi.fn()} />);
-  await userEvent.click(
-    screen.getByRole("tab", { name: "Candles carregados" }),
-  );
+
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "Falha na listagem",
   );
@@ -548,7 +541,7 @@ it("exibe falha de consulta e permite retentativa", async () => {
           });
     }),
   );
-  render(<Acquisition navigate={vi.fn()} />);
+  render(<NewCandles navigate={vi.fn()} />);
   await screen.findByRole("alert");
   await userEvent.click(
     screen.getByRole("button", { name: "Tentar novamente" }),
@@ -761,9 +754,7 @@ it("bloqueia a exclusão dos candles vinculados e preserva sessões e processame
   const remove = vi.fn(() => new HttpResponse(null, { status: 204 }));
   server.use(http.delete(apiBase + `/datasets/${dataset.id}`, remove));
   render(<Acquisition navigate={vi.fn()} />);
-  await userEvent.click(
-    screen.getByRole("tab", { name: "Candles carregados" }),
-  );
+
   const table = await screen.findByRole("table");
   const row = within(table).getAllByRole("row")[1];
   await userEvent.click(within(row).getByRole("button", { pressed: false }));
@@ -791,9 +782,7 @@ it("exclui um conjunto sem sessões vinculadas e limpa a seleção", async () =>
     await request(`/runs/${run.id}`, { method: "DELETE" });
   await request(`/sessions/${session.id}`, { method: "DELETE" });
   render(<Acquisition navigate={vi.fn()} />);
-  await userEvent.click(
-    screen.getByRole("tab", { name: "Candles carregados" }),
-  );
+
   const table = await screen.findByRole("table");
   const row = within(table).getAllByRole("row")[1];
   await userEvent.click(within(row).getByRole("button", { pressed: false }));
@@ -832,9 +821,7 @@ it("mantém o conjunto selecionado após falha na exclusão e permite tentar nov
     }),
   );
   render(<Acquisition navigate={vi.fn()} />);
-  await userEvent.click(
-    screen.getByRole("tab", { name: "Candles carregados" }),
-  );
+
   const table = await screen.findByRole("table");
   await userEvent.click(within(table).getByRole("button", { pressed: false }));
   await userEvent.click(within(table).getByRole("button", { name: "Excluir" }));

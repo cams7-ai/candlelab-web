@@ -77,6 +77,12 @@ export function Combinations({
   const presets = strategies.filter((s) => s.category === "combination");
   const loadedEdit = useRef<string>();
   useEffect(() => {
+    if (tabActive && !editId && loadedEdit.current) {
+      loadedEdit.current = undefined;
+      reset();
+      setNotice("");
+      return;
+    }
     if (!editId || !query.data || loadedEdit.current === editId) return;
     loadedEdit.current = editId;
     const combination = query.data.combinations.find(
@@ -98,7 +104,7 @@ export function Combinations({
     setError(undefined);
     setNotice("");
     nameInput.current?.focus();
-  }, [editId, query.data]);
+  }, [editId, query.data, tabActive]);
   const importable = (query.data?.combinations ?? []).filter(
     (combination) => combination.kind === "custom",
   );
