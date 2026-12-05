@@ -1,15 +1,55 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
-export function usePagination<T>(items: T[], resetKey = "") {
-  const [pageSize, setPageSize] = useState(50);
-  const [position, setPosition] = useState({ key: resetKey, page: 1 });
+export function usePagination<T>(
+  items: T[],
+  resetKey = "",
+  options?: { storageKey: string; ready: boolean },
+) {
+  const storageKey = options
+    ? `candlelab:list-pagination:${options.storageKey}`
+    : undefined;
+  const ready = options?.ready ?? true;
+  const [saved] = useState(() => {
+    try {
+      const value = storageKey
+        ? JSON.parse(sessionStorage.getItem(storageKey) ?? "null")
+        : null;
+      if (
+        value &&
+        Number.isSafeInteger(value.page) &&
+        value.page >= 1 &&
+        [25, 50, 100].includes(value.pageSize) &&
+        typeof value.key === "string"
+      )
+        return value as { key: string; page: number; pageSize: number };
+    } catch {
+      // Pagination remains available without browser storage.
+    }
+    return { key: resetKey, page: 1, pageSize: 50 };
+  });
+  const [pageSize, setPageSize] = useState(saved.pageSize);
+  const [position, setPosition] = useState({
+    key: saved.key,
+    page: saved.page,
+  });
   const pageCount = Math.max(1, Math.ceil(items.length / pageSize));
   const page = Math.min(
     position.key === resetKey ? position.page : 1,
-    pageCount,
+    ready ? pageCount : Infinity,
   );
   if (position.key !== resetKey || position.page !== page)
     setPosition({ key: resetKey, page });
+  useEffect(() => {
+    if (!storageKey || !ready) return;
+    try {
+      sessionStorage.setItem(
+        storageKey,
+        JSON.stringify({ key: resetKey, page, pageSize }),
+      );
+    } catch {
+      // Pagination remains available without browser storage.
+    }
+  }, [storageKey, ready, resetKey, page, pageSize]);
   const offset = (page - 1) * pageSize;
   return {
     visible: items.slice(offset, offset + pageSize),

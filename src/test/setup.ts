@@ -12,6 +12,7 @@ export const server = setupServer(...handlers);
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterEach(() => {
   cleanup();
+  sessionStorage.clear();
   server.resetHandlers();
   resetStore();
   location.hash = "";

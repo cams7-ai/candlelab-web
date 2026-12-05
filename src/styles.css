@@ -913,6 +913,71 @@ dd {
 .results-column .metric {
   font-size: 12px;
 }
+.effective-indicators {
+  display: grid;
+  gap: 16px;
+}
+.effective-indicator {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid #304b59;
+  border-radius: 8px;
+  background: #0c202a;
+}
+.effective-indicator header {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 10px;
+  overflow-wrap: anywhere;
+}
+.effective-indicator h3 {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.effective-indicator-key,
+.effective-indicator code {
+  font-size: 12px;
+}
+.results-column .effective-parameters .metric {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.effective-parameters .metric dt {
+  color: #9bb0c2;
+}
+.effective-parameters .metric dd {
+  text-align: left;
+  font-weight: 400;
+}
+.effective-parameter-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.effective-parameter-tags li {
+  max-width: 100%;
+  padding: 2px 7px;
+  border: 1px solid #365564;
+  border-radius: 5px;
+  background: #142f3a;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.effective-parameter-json {
+  max-height: 240px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 0;
+  font-size: 12px;
+}
 .run-selector {
   position: relative;
   min-width: 190px;

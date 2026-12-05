@@ -15,7 +15,20 @@ import {
 import { DatasetCard, Empty, ErrorNotice, Loading } from "./common";
 import { DeleteConfirmationDialog } from "./DeleteConfirmationDialog";
 export function Sessions({ navigate }: { navigate: (path: string) => void }) {
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(() => {
+    try {
+      return sessionStorage.getItem("candlelab:sessions-search") ?? "";
+    } catch {
+      return "";
+    }
+  });
+  useEffect(() => {
+    try {
+      sessionStorage.setItem("candlelab:sessions-search", search);
+    } catch {
+      // Search remains available without browser storage.
+    }
+  }, [search]);
   const [deleteTarget, setDeleteTarget] = useState<Session>();
   const [deleting, setDeleting] = useState(false);
   const [checkingBeforeDelete, setCheckingBeforeDelete] = useState(false);
@@ -64,11 +77,12 @@ export function Sessions({ navigate }: { navigate: (path: string) => void }) {
     },
     undefined,
     undefined,
-    { storageKey: "sessions", getId: (s) => s.id },
+    { storageKey: "sessions", getId: (s) => s.id, persistSort: true },
   );
   const pagination = usePagination(
     sorting.items,
     JSON.stringify([search, sorting.resetKey]),
+    { storageKey: "sessions", ready: !!query.data && !query.loading },
   );
   useEffect(() => {
     if (!deleteTarget) return;

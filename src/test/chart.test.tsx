@@ -1770,3 +1770,85 @@ it("restaura janela e camadas ao voltar à sessão sem aplicar filtros a outra s
   view.unmount();
   sessionStorage.clear();
 });
+
+it.each(["Zoom +", "Zoom -", "Ver tudo"])(
+  "restaura o enquadramento de %s ao reabrir a mesma sessão",
+  (action) => {
+    const source = candles.slice(0, 6);
+    const chart = (sessionId: string, data = source) => (
+      <Chart
+        sessionId={sessionId}
+        candles={data}
+        indicators={[]}
+        events={[]}
+        equity={[]}
+        signals
+        fills
+      />
+    );
+    let view = render(chart("zoom-navigation"));
+    fireEvent.click(screen.getByRole("button", { name: action }));
+    const range =
+      action === "Ver tudo" ? { from: -1, to: 6 } : { from: 2.5, to: 4.75 };
+    mocks.timeScale.getVisibleLogicalRange.mockReturnValueOnce(range);
+    view.unmount();
+    const fitCalls = mocks.timeScale.fitContent.mock.calls.length;
+    view = render(
+      chart(
+        "zoom-navigation",
+        source.map((c) => ({ ...c })),
+      ),
+    );
+    expect(mocks.timeScale.setVisibleLogicalRange).toHaveBeenLastCalledWith(
+      range,
+    );
+    expect(mocks.timeScale.fitContent).toHaveBeenCalledTimes(fitCalls);
+    view.unmount();
+    view = render(chart("another-session"));
+    expect(mocks.timeScale.fitContent).toHaveBeenCalledTimes(fitCalls + 1);
+    view.unmount();
+  },
+);
+
+it("recupera o zoom anterior à janela mesmo depois de sair e voltar à sessão", () => {
+  const source = candles.slice(0, 6);
+  const chart = () => (
+    <Chart
+      sessionId="window-navigation"
+      candles={source}
+      indicators={[]}
+      events={[]}
+      equity={[]}
+      signals
+      fills
+    />
+  );
+  let view = render(chart());
+  fireEvent.click(screen.getByRole("button", { name: "Janela de tempo" }));
+  for (const [label, index] of [
+    ["Tempo inicial (UTC)", 1],
+    ["Tempo final (UTC)", 3],
+  ] as const)
+    fireEvent.change(screen.getByLabelText(label), {
+      target: {
+        value: new Date(source[index].open_time_ms).toISOString().slice(0, 23),
+      },
+    });
+  const original = { from: 0.5, to: 5.5 };
+  mocks.timeScale.getVisibleLogicalRange.mockReturnValueOnce(original);
+  fireEvent.click(screen.getByRole("button", { name: "Iniciar janela" }));
+  const filtered = { from: 0.25, to: 2.25 };
+  mocks.timeScale.getVisibleLogicalRange.mockReturnValueOnce(filtered);
+  view.unmount();
+  view = render(chart());
+  expect(mocks.timeScale.setVisibleLogicalRange).toHaveBeenLastCalledWith(
+    filtered,
+  );
+  fireEvent.click(
+    screen.getByRole("button", { name: "Fechar janela de tempo" }),
+  );
+  expect(mocks.timeScale.setVisibleLogicalRange).toHaveBeenLastCalledWith(
+    original,
+  );
+  view.unmount();
+});

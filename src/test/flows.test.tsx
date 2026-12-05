@@ -1028,3 +1028,26 @@ it.each(["indicators", "equity"])(
     expect(screen.getByTestId("chart")).toBeVisible();
   },
 );
+
+it("mantém busca e painel de parâmetros ao cancelar um novo processamento", async () => {
+  location.hash = `/sessions/${session.id}?run=${runs[0].id}`;
+  render(<App />);
+  await screen.findByRole("heading", { name: "Parâmetros efetivos" });
+  await userEvent.click(
+    screen.getByRole("button", { name: "Parâmetros", pressed: true }),
+  );
+  await userEvent.click(screen.getByText(/SMA|EMA/, { selector: "summary" }));
+  await userEvent.type(screen.getByLabelText("Buscar estratégia"), "SMA");
+  await userEvent.click(
+    screen.getByRole("button", { name: "Novo processamento" }),
+  );
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Cancelar" }),
+  );
+  await screen.findByRole("button", { name: "Parâmetros", pressed: false });
+  expect(
+    screen.queryByRole("heading", { name: "Parâmetros efetivos" }),
+  ).not.toBeInTheDocument();
+  await userEvent.click(screen.getByText(/SMA|EMA/, { selector: "summary" }));
+  expect(screen.getByLabelText("Buscar estratégia")).toHaveValue("SMA");
+});

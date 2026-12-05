@@ -29,6 +29,7 @@ import type {
 import { format, utc } from "../utils";
 import { Chart } from "./Chart";
 import { SeasonalityTables } from "./SeasonalityTables";
+import { AnalysisEffectiveParameters } from "./AnalysisEffectiveParameters";
 import { AuxiliaryData } from "./AuxiliaryData";
 import { summaryLabels, summaryOrder } from "../financialSummary";
 import { Empty, ErrorNotice, Loading } from "./common";
@@ -129,10 +130,14 @@ export function SessionDetail({
   const [updatedRuns, setUpdatedRuns] = useState<Record<string, Run>>({});
   const [pollError, setPollError] = useState<unknown>();
   const [retry, setRetry] = useState(0);
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useSessionViewState(id, "runSearch", "");
   const [signals, setSignals] = useSessionViewState(id, "signals", true);
   const [fills, setFills] = useSessionViewState(id, "fills", true);
-  const [showParameters, setShowParameters] = useState(true);
+  const [showParameters, setShowParameters] = useSessionViewState(
+    id,
+    "showParameters",
+    true,
+  );
   const [exportingId, setExportingId] = useState<string>();
   const [exportFormat, setExportFormat] = useState<
     "pdf" | AnalysisExportFormat
@@ -604,30 +609,34 @@ export function SessionDetail({
                 {run ? (
                   <>
                     <p className="muted">{name(run)}</p>
-                    <dl>
-                      {runAuxiliaryFiles(run).map(([label, filename]) => (
-                        <div className="metric" key={label}>
-                          <dt>{label}</dt>
-                          <dd className="auxiliary-filename">{filename}</dd>
-                        </div>
-                      ))}
-                      {runParameters(run).map(([k, v]) => (
-                        <div className="metric" key={k}>
-                          <dt>
-                            {isAuxiliaryParameter(k)
-                              ? "Observações auxiliares"
-                              : runParameterLabel(run, k, strategies)}
-                          </dt>
-                          <dd>
-                            {isAuxiliaryParameter(k) ? (
-                              <AuxiliaryData value={v} summaryOnly />
-                            ) : (
-                              format(runParameterValue(run, k, v, strategies))
-                            )}
-                          </dd>
-                        </div>
-                      ))}
-                    </dl>
+                    {isAnalysis(run) ? (
+                      <AnalysisEffectiveParameters run={run} />
+                    ) : (
+                      <dl className="effective-parameters">
+                        {runAuxiliaryFiles(run).map(([label, filename]) => (
+                          <div className="metric" key={label}>
+                            <dt>{label}</dt>
+                            <dd className="auxiliary-filename">{filename}</dd>
+                          </div>
+                        ))}
+                        {runParameters(run).map(([k, v]) => (
+                          <div className="metric" key={k}>
+                            <dt>
+                              {isAuxiliaryParameter(k)
+                                ? "Observações auxiliares"
+                                : runParameterLabel(run, k, strategies)}
+                            </dt>
+                            <dd>
+                              {isAuxiliaryParameter(k) ? (
+                                <AuxiliaryData value={v} summaryOnly />
+                              ) : (
+                                format(runParameterValue(run, k, v, strategies))
+                              )}
+                            </dd>
+                          </div>
+                        ))}
+                      </dl>
+                    )}
                   </>
                 ) : (
                   <Empty>Selecione um processamento.</Empty>

@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ButtonHTMLAttributes, DragEvent, KeyboardEvent } from "react";
 import { Icon } from "./Icon";
 
@@ -13,9 +13,45 @@ export function useTableSort<T, K extends string>(
   columns: Record<K, (item: T) => SortValue>,
   initialSort?: { column: NoInfer<K>; descending: boolean },
   tieBreaker?: (a: T, b: T, column: K) => number,
-  reorder?: { storageKey: string; getId: (item: T) => string },
+  reorder?: {
+    storageKey: string;
+    getId: (item: T) => string;
+    persistSort?: boolean;
+  },
 ) {
-  const [sort, setSort] = useState(initialSort);
+  const sortStorageKey = reorder?.persistSort
+    ? `candlelab:list-sort:${reorder.storageKey}`
+    : undefined;
+  const [sort, setSort] = useState(() => {
+    if (sortStorageKey) {
+      try {
+        const saved = JSON.parse(
+          sessionStorage.getItem(sortStorageKey) ?? "null",
+        );
+        if (
+          saved &&
+          Object.hasOwn(columns, saved.column) &&
+          typeof saved.descending === "boolean"
+        )
+          return {
+            column: saved.column as K,
+            descending: saved.descending as boolean,
+          };
+      } catch {
+        // Sorting remains available without browser storage.
+      }
+    }
+    return initialSort;
+  });
+  useEffect(() => {
+    if (!sortStorageKey) return;
+    try {
+      if (sort) sessionStorage.setItem(sortStorageKey, JSON.stringify(sort));
+      else sessionStorage.removeItem(sortStorageKey);
+    } catch {
+      // Sorting remains available without browser storage.
+    }
+  }, [sortStorageKey, sort]);
   const storageKey = reorder ? `candlelab:row-order:${reorder.storageKey}` : "";
   const readOrder = (): string[] => {
     try {

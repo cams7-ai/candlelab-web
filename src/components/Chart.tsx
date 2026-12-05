@@ -1,4 +1,5 @@
 import { useSessionViewState } from "../useSessionViewState";
+import { readChartRange, saveChartRange } from "../chartViewState";
 import { SavedTimeWindows } from "./SavedTimeWindows";
 import type { TimeWindowRange } from "../types";
 import { RatingsTimeframesTable } from "./RatingsTimeframesTable";
@@ -135,6 +136,15 @@ export function Chart({
     | undefined
   >(sessionId, "timeWindow", undefined);
   const originalRange = useRef<LogicalRange | null>(null);
+  const originalRangeLoaded = useRef(false);
+  if (!originalRangeLoaded.current) {
+    originalRange.current = readChartRange(
+      sessionId,
+      "originalRange",
+      sourceCandles,
+    );
+    originalRangeLoaded.current = true;
+  }
   const restoreRange = useRef(false);
   const windowId = useId();
   const candles = useMemo(
@@ -204,9 +214,16 @@ export function Chart({
   }
   function applyRange(range: TimeWindowRange) {
     if (!validateRange(range)) return;
-    if (!timeWindow)
+    if (!timeWindow) {
       originalRange.current =
         chartRef.current?.timeScale().getVisibleLogicalRange() ?? null;
+      saveChartRange(
+        sessionId,
+        "originalRange",
+        sourceCandles,
+        originalRange.current,
+      );
+    }
     setTimeWindow({ start: range.start_time_ms, end: range.end_time_ms });
   }
   const hasCandleVolume = candles.some(
@@ -279,6 +296,11 @@ export function Chart({
     candles: Candle[];
     range: LogicalRange | null;
   } | null>(null);
+  if (!viewport.current)
+    viewport.current = {
+      candles,
+      range: readChartRange(sessionId, "viewport", candles),
+    };
   const host = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const markersRef = useRef<TradeMarkersPrimitive | null>(null);
@@ -772,6 +794,7 @@ export function Chart({
         candles,
         range: chart.timeScale().getVisibleLogicalRange(),
       };
+      saveChartRange(sessionId, "viewport", candles, viewport.current.range);
       if (scenePrimitive) price.detachPrimitive(scenePrimitive);
       if (updateSceneRef.current === updateScene) updateSceneRef.current = null;
       dailyActive = false;
