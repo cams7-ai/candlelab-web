@@ -62,6 +62,15 @@ export function AnalysisEffectiveParameters({ run }: { run: Run }) {
         const indicator = catalog.data?.items.find(
           (item) => item.id === selection.indicator_id,
         );
+        const prefix = `${selection.key}__`;
+        const recordedOutputs = Object.keys(run.series_metadata ?? {})
+          .filter((key) => key.startsWith(prefix))
+          .map((key) => key.slice(prefix.length));
+        const outputs =
+          selection.outputs ??
+          (recordedOutputs.length
+            ? recordedOutputs
+            : (indicator?.outputs ?? []));
         return (
           <section
             className="effective-indicator"
@@ -99,12 +108,12 @@ export function AnalysisEffectiveParameters({ run }: { run: Run }) {
                   </dd>
                 </div>
               ))}
-              {!!selection.outputs?.length && (
+              {!!outputs.length && (
                 <div className="metric">
-                  <dt>Saídas selecionadas</dt>
+                  <dt>Séries exibidas</dt>
                   <dd>
                     <ul className="effective-parameter-tags">
-                      {selection.outputs.map((output, index) => (
+                      {outputs.map((output, index) => (
                         <li key={index}>{output}</li>
                       ))}
                     </ul>

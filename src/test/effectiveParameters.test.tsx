@@ -40,8 +40,64 @@ it("separa indicador, fonte, observações e ativos sem expor o snapshot bruto",
   expect(section).not.toHaveTextContent("raw-snapshot");
   expect(within(section).getByText("BTCUSDT").tagName).toBe("LI");
   expect(within(section).getByText("ETHUSDT").tagName).toBe("LI");
-  expect(section).toHaveTextContent("Saídas selecionadas");
+  expect(section).toHaveTextContent("Séries exibidas");
   expect(within(section).getByText("advances").tagName).toBe("LI");
+});
+
+it("exibe todas as séries do resultado quando outputs não foi salvo", async () => {
+  server.use(
+    http.get(apiBase + "/indicators", () => HttpResponse.json({ items: [] })),
+  );
+  const run = {
+    ...runs[0],
+    parameters: {
+      indicators_json: JSON.stringify({
+        indicators: [
+          {
+            key: "indicador_1",
+            indicator_id: "AROON@1",
+            parameters: { period: 25 },
+          },
+        ],
+      }),
+    },
+    series_metadata: Object.fromEntries(
+      ["up", "down", "oscillator"].map((output) => [
+        `indicador_1__${output}`,
+        {
+          label: output,
+          unit: "index",
+          pane: "indicador_1",
+          style: "line" as const,
+        },
+      ]),
+    ),
+  };
+  const original = structuredClone(run);
+  render(<AnalysisEffectiveParameters run={run} />);
+  const section = screen.getByRole("region", {
+    name: "Parâmetros de indicador_1",
+  });
+  expect(within(section).getByText("Séries exibidas")).toBeVisible();
+  expect(
+    within(section)
+      .getAllByRole("listitem")
+      .map((item) => item.textContent),
+  ).toEqual(["up", "down", "oscillator"]);
+  expect(run).toEqual(original);
+});
+
+it("usa as saídas do catálogo quando não há seleção nem metadados salvos", async () => {
+  const run = analysisRun();
+  const snapshot = JSON.parse(run.parameters.indicators_json);
+  delete snapshot.indicators[0].outputs;
+  run.parameters.indicators_json = JSON.stringify(snapshot);
+  run.series_metadata = {};
+  render(<AnalysisEffectiveParameters run={run} />);
+  await screen.findByRole("heading", { name: "Linha A/D multiativos" });
+  expect(screen.getByText("Séries exibidas")).toBeVisible();
+  expect(screen.getByText("advances")).toBeVisible();
+  expect(screen.getByText("declines")).toBeVisible();
 });
 
 it("preserva os parâmetros salvos quando o catálogo está indisponível", async () => {
