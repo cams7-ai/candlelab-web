@@ -378,3 +378,207 @@ it("mínimos e máximos da tabela distinguem decimais além da precisão de Numb
   expect(series.min).toBe(f.points[1].values.alpha);
   expect(series.max).toBe(f.points[0].values.alpha);
 });
+
+it("PDF inclui janela preservada, fonte 1m, rótulos, enums e séries dos metadados", () => {
+  const f = fixture(5);
+  const selected = f.source.slice(1, 4);
+  const points = f.points
+    .slice(1, 4)
+    .map((p) => ({ ...p, values: { perfil__poc: "123" } }));
+  f.run.parameters.indicators_json = JSON.stringify({
+    indicators: [
+      {
+        key: "perfil",
+        indicator_id: "PRIOR_DAY_VOLUME_PROFILE@1",
+        parameters: { bins: 24, mode: "daily" },
+      },
+    ],
+  });
+  f.run.series_metadata = { perfil__poc: line };
+  f.run.policy = {
+    analysis_time_window: JSON.stringify({
+      id: "removed-window",
+      name: "Janela preservada",
+      start_time_ms: 60000,
+      end_time_ms: 240000,
+      first_open_time_ms: 60000,
+      last_open_time_ms: 180000,
+      candle_count: 3,
+    }),
+    analysis_sources: JSON.stringify({
+      perfil: {
+        BTCUSDT: {
+          id: "source-snapshot",
+          symbol: "BTCUSDT",
+          interval: "1m",
+          content_hash: "source-hash",
+        },
+      },
+    }),
+  };
+  const original = structuredClone(f.run);
+  const pdf = buildRunPdf({
+    session,
+    dataset: f.data,
+    run: f.run,
+    candles: selected,
+    indicators: points,
+    events: [],
+    equity: [],
+    strategyName: "Análise de indicadores",
+    indicatorCatalog: [
+      {
+        id: "PRIOR_DAY_VOLUME_PROFILE@1",
+        name: "Perfil diário",
+        defaults: {},
+        outputs: ["poc", "unrecorded"],
+        parameters_schema: {
+          properties: {
+            bins: { type: "integer", title: "Faixas de preço" },
+            mode: {
+              type: "string",
+              title: "Modo",
+              "x-enum-labels": { daily: "Diário" },
+            },
+          },
+        },
+      },
+    ],
+  });
+  const text = pdf.internal.pages.flat().join("\n");
+  for (const expected of [
+    "Janela preservada",
+    "Candles processados",
+    "Perfil diário",
+    "PRIOR_DAY_VOLUME_PROFILE@1",
+    "Fonte de cálculo",
+    "BTCUSDT",
+    "1m",
+    "source-snapshot",
+    "Faixas de preço",
+    "Diário",
+    "Séries exibidas",
+    "(poc) Tj",
+  ])
+    expect(text).toContain(expected);
+  expect(text).not.toContain("unrecorded");
+  expect(text).not.toContain("Resumo financeiro");
+  expect(f.run).toEqual(original);
+});
+
+it("PDF resume observações auxiliares e apresenta universo e saídas explícitas", () => {
+  const f = fixture(3);
+  f.run.parameters.indicators_json = JSON.stringify({
+    indicators: [
+      {
+        key: "alpha",
+        indicator_id: "BREADTH_LINE@1",
+        outputs: ["value"],
+        parameters: {
+          source: "fonte.json",
+          universe_json: '["BTCUSDT","ETHUSDT"]',
+          snapshot_json: '[{"secret":"do-not-print"},{}]',
+        },
+      },
+    ],
+  });
+  const pdf = buildRunPdf({
+    session,
+    dataset: f.data,
+    run: f.run,
+    candles: f.source,
+    indicators: f.points,
+    events: [],
+    equity: [],
+    strategyName: "Análise",
+  });
+  const text = pdf.internal.pages.flat().join("\n");
+  for (const expected of [
+    "BREADTH_LINE@1",
+    "Origem declarada",
+    "fonte.json",
+    "Universo de ativos",
+    "BTCUSDT, ETHUSDT",
+    "Fonte externa",
+    "2 observações importadas",
+    "Séries exibidas",
+    "(value) Tj",
+  ])
+    expect(text).toContain(expected);
+  expect(text).not.toContain("do-not-print");
+});
+
+it("reúne a abertura, preserva tabelas curtas e compartilha a página das origens temporais", () => {
+  const f = fixture(240);
+  f.run.parameters.indicators_json = JSON.stringify({
+    indicators: [
+      {
+        key: "perfil",
+        indicator_id: "PRIOR_DAY_VOLUME_PROFILE@1",
+        parameters: { bins: 24, value_area_fraction: "0.7" },
+      },
+    ],
+  });
+  f.run.policy = {
+    analysis_time_window: JSON.stringify({
+      id: "saved",
+      name: "Janela processada",
+      start_time_ms: 0,
+      end_time_ms: 240 * 60000,
+      first_open_time_ms: 0,
+      last_open_time_ms: 239 * 60000,
+      candle_count: 240,
+    }),
+  };
+  f.run.series_metadata = Object.fromEntries(
+    ["poc", "val", "vah", "previous_high", "previous_low"].map((key) => [
+      `perfil__${key}`,
+      { ...line, label: key },
+    ]),
+  );
+  f.run.series_metadata.perfil__origin = {
+    ...line,
+    label: "Origem do perfil",
+    unit: "timestamp_ms",
+    pane: "origin",
+  };
+  f.points.forEach((p) => {
+    p.values = Object.fromEntries(
+      Object.keys(f.run.series_metadata!).map((key) => [
+        key,
+        key.endsWith("origin")
+          ? String(p.open_time_ms)
+          : "12345.12345678901234567890123456789012345678901234567890",
+      ]),
+    );
+  });
+  const pdf = buildRunPdf({
+    session,
+    dataset: f.data,
+    run: f.run,
+    candles: f.source,
+    indicators: f.points,
+    events: [],
+    equity: [],
+    strategyName: "Análise de indicadores",
+    generatedAt: new Date("2026-12-06T17:00:00Z"),
+  });
+  const pages = (pdf.internal.pages as unknown as string[][])
+    .slice(1)
+    .map((p) => p.join("\n"));
+  expect(pages).toHaveLength(3);
+  expect(pages[0]).toContain("Contexto do processamento");
+  expect(pages[0]).toContain("Janela processada");
+  expect(pages[0]).toContain("Parâmetros efetivos");
+  expect(pages[1]).toContain("Candles da análise");
+  const statistics = pages.filter((p) =>
+    p.includes("Estatísticas dos indicadores"),
+  );
+  expect(statistics).toHaveLength(1);
+  expect(statistics[0]).toContain("Origens temporais");
+  for (const page of pages) {
+    expect(page).toContain("CandleLab v");
+    expect(page).toContain("Emissão: 2026-12-06 17:00:00 UTC");
+    expect(page).toContain(`Processamento: ${f.run.id}`);
+  }
+});

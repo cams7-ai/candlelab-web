@@ -1,4 +1,11 @@
-import { isAnalysis, analysisParameters } from "./analysis";
+import { isAnalysis, analysisSelections, analysisTimeWindow } from "./analysis";
+import {
+  analysisOutputs,
+  analysisCalculationSource,
+  analysisParameterLabel,
+  analysisParameterText,
+} from "./analysisPresentation";
+import { isMinuteSource } from "./indicatorSources";
 import { eventDetails } from "./eventPresentation";
 import {
   isAuxiliaryParameter,
@@ -7,6 +14,12 @@ import {
   runCombination,
 } from "./combinations";
 import { jsPDF } from "jspdf";
+import { version } from "../package.json";
+import {
+  drawPdfTimeWindow,
+  pdfTimeWindowBounds,
+  validPdfTimeWindow,
+} from "./pdfTimeWindow";
 import {
   prepareAnalysisPdf,
   prepareReportPanels,
@@ -26,10 +39,12 @@ import type {
   Dataset,
   Equity,
   Indicator,
+  IndicatorDefinition,
   Run,
   Session,
   Strategy,
   TradeEvent,
+  TimeWindowRange,
 } from "./types";
 import { summaryLabels, summaryOrder } from "./financialSummary";
 import {
@@ -47,10 +62,13 @@ export interface RunReport {
   run: Run;
   strategyName: string;
   strategies?: Strategy[];
+  indicatorCatalog?: IndicatorDefinition[];
   candles: Candle[];
   events: TradeEvent[];
   equity: Equity[];
   indicators?: Indicator[];
+  generatedAt?: Date;
+  selectedTimeWindow?: TimeWindowRange;
 }
 
 // Group consecutive candles into OHLC bars so long histories remain readable on paper.
@@ -73,6 +91,15 @@ export function reportBars(candles: Candle[], maxBars = 160) {
 
 export function buildRunPdf(report: RunReport) {
   const { session, dataset, run, candles, events, equity } = report;
+  const window = isAnalysis(run) ? analysisTimeWindow(run) : undefined;
+  const period = window ?? dataset;
+  const selectedTimeWindow = validPdfTimeWindow(report.selectedTimeWindow)
+    ? { ...report.selectedTimeWindow }
+    : undefined;
+  const selectedWindowLabel = selectedTimeWindow
+    ? `${utc(selectedTimeWindow.start_time_ms)} a ${utc(selectedTimeWindow.end_time_ms)}`
+    : undefined;
+  const issuedAt = utc((report.generatedAt ?? new Date()).getTime());
   if (run.status !== "completed" || (!run.summary && !isAnalysis(run)))
     throw new Error("O PDF está disponível para processamentos concluídos.");
   const analysis = isAnalysis(run)
@@ -275,12 +302,7 @@ export function buildRunPdf(report: RunReport) {
         ["Candles no relatório", String(candles.length)],
         [
           "Séries de indicadores",
-          String(
-            analysis?.panels.reduce(
-              (total, panel) => total + panel.series.length,
-              0,
-            ) ?? 0,
-          ),
+          String(Object.keys(run.series_metadata ?? {}).length),
         ],
         ["Ativo de referência", `${dataset.base_asset}/${dataset.quote_asset}`],
         ["Intervalo dos candles", dataset.interval],
@@ -305,10 +327,13 @@ export function buildRunPdf(report: RunReport) {
         ["Trades encerrados", format(run.summary!.closed_trades)],
       ];
   const cardWidth = (contentWidth - 15) / 4;
-  if (y + 38 > bottom) newPage();
+  const cardHeight = isAnalysis(run) ? 21 : 25;
+  if (y + cardHeight + 7 > bottom) newPage();
   overview.forEach(([label, value], index) => {
     const x = margin + index * (cardWidth + 5);
-    doc.setFillColor("#f0f5f7").roundedRect(x, y, cardWidth, 25, 2, 2, "F");
+    doc
+      .setFillColor("#f0f5f7")
+      .roundedRect(x, y, cardWidth, cardHeight, 2, 2, "F");
     text(label, x + 4, y + 7, 8);
     doc.setFont("helvetica", "bold");
     // Fit long asset symbols or amounts without colliding with adjacent cards.
@@ -317,10 +342,10 @@ export function buildRunPdf(report: RunReport) {
       (16 * (cardWidth - 8)) /
         Math.max(1, doc.setFontSize(16).getTextWidth(value)),
     );
-    text(value, x + 4, y + 18, size);
+    text(value, x + 4, y + cardHeight - 7, size);
     doc.setFont("helvetica", "normal");
   });
-  y += 32;
+  y += cardHeight + 6;
   if (!isAnalysis(run)) {
     text(
       "Destaques arredondados a até 2 casas decimais. Valores completos no resumo financeiro.",
@@ -330,45 +355,102 @@ export function buildRunPdf(report: RunReport) {
     );
     y += 9;
   }
-  table(
-    "Identificação",
-    ["Campo", "Informação"],
-    [
-      ["Sessão", session.name],
-      ["Processamento", run.id],
+  if (isAnalysis(run)) {
+    table(
+      "Contexto do processamento",
+      ["Campo", "Informação", "Campo", "Informação"],
       [
-        "Tipo de configuração",
-        isAnalysis(run)
-          ? "Análise independente de indicadores"
-          : snapshot
-            ? kindLabel(snapshot)
-            : "Estratégia do catálogo",
+        [
+          "Sessão",
+          session.name,
+          "Mercado",
+          `${dataset.base_asset}/${dataset.quote_asset} | ${dataset.interval}`,
+        ],
+        [
+          "Conjunto",
+          datasetName(dataset),
+          "Análise executada (ID)",
+          run.strategy_id,
+        ],
+        ...(window
+          ? [
+              [
+                "Janela salva",
+                window.name,
+                "Candles processados",
+                window.candle_count.toLocaleString("pt-BR"),
+              ],
+            ]
+          : []),
+        [
+          "Primeiro candle (UTC)",
+          utc(period.first_open_time_ms),
+          "Último candle (UTC)",
+          utc(period.last_open_time_ms),
+        ],
+        ...(selectedWindowLabel
+          ? [
+              [
+                "Janela destacada (UTC)",
+                selectedWindowLabel,
+                "Origem do destaque",
+                "Seleção atual do gráfico",
+              ],
+            ]
+          : []),
+        [
+          "Processamento",
+          run.id,
+          "Tipo de configuração",
+          "Análise independente de indicadores",
+        ],
       ],
-      ["Nome de referência", snapshot?.name ?? report.strategyName],
+      [43, contentWidth / 2 - 43, 43, contentWidth / 2 - 43],
+    );
+  } else {
+    table(
+      "Identificação",
+      ["Campo", "Informação"],
       [
-        isAnalysis(run)
-          ? "Análise executada (ID)"
-          : "Estratégia executada (ID)",
-        run.strategy_id,
+        ["Sessão", session.name],
+        ["Processamento", run.id],
+        ...(selectedWindowLabel
+          ? [["Janela destacada (UTC)", selectedWindowLabel]]
+          : []),
+        [
+          "Tipo de configuração",
+          isAnalysis(run)
+            ? "Análise independente de indicadores"
+            : snapshot
+              ? kindLabel(snapshot)
+              : "Estratégia do catálogo",
+        ],
+        ["Nome de referência", snapshot?.name ?? report.strategyName],
+        [
+          isAnalysis(run)
+            ? "Análise executada (ID)"
+            : "Estratégia executada (ID)",
+          run.strategy_id,
+        ],
+        ...(run.combination_snapshot
+          ? [["Cadastro de origem (ID)", run.combination_snapshot.id]]
+          : []),
+        ...(snapshot?.kind !== "custom" && snapshot?.strategy_id
+          ? [["Estratégia base (ID)", snapshot.strategy_id]]
+          : []),
+        ["Conjunto", datasetName(dataset)],
+        [
+          "Mercado",
+          `${dataset.base_asset}/${dataset.quote_asset} | ${dataset.interval} | ${candles.length} candles`,
+        ],
+        [
+          "Período (UTC)",
+          `${utc(period.first_open_time_ms)} a ${utc(period.last_open_time_ms)}`,
+        ],
       ],
-      ...(run.combination_snapshot
-        ? [["Cadastro de origem (ID)", run.combination_snapshot.id]]
-        : []),
-      ...(snapshot?.kind !== "custom" && snapshot?.strategy_id
-        ? [["Estratégia base (ID)", snapshot.strategy_id]]
-        : []),
-      ["Conjunto", datasetName(dataset)],
-      [
-        "Mercado",
-        `${dataset.base_asset}/${dataset.quote_asset} | ${dataset.interval} | ${candles.length} candles`,
-      ],
-      [
-        "Período (UTC)",
-        `${utc(dataset.first_open_time_ms)} a ${utc(dataset.last_open_time_ms)}`,
-      ],
-    ],
-    [48, contentWidth - 48],
-  );
+      [48, contentWidth - 48],
+    );
+  }
   if (!isAnalysis(run)) {
     newPage();
     table(
@@ -413,18 +495,43 @@ export function buildRunPdf(report: RunReport) {
       }),
       [58, contentWidth / 2 - 58, 58, contentWidth / 2 - 58],
     );
-  paragraph(
-    snapshot
-      ? "A composição e os parâmetros abaixo correspondem aos valores efetivos registrados neste processamento. O nome é uma referência; valores incluídos nele não substituem as tabelas de parâmetros. Edições posteriores do cadastro de origem não alteram esta execução."
-      : "Os parâmetros abaixo correspondem aos valores efetivos registrados neste processamento.",
-  );
-  if (!snapshot) {
+  if (!isAnalysis(run))
+    paragraph(
+      snapshot
+        ? "A composição e os parâmetros abaixo correspondem aos valores efetivos registrados neste processamento. O nome é uma referência; valores incluídos nele não substituem as tabelas de parâmetros. Edições posteriores do cadastro de origem não alteram esta execução."
+        : "Os parâmetros abaixo correspondem aos valores efetivos registrados neste processamento.",
+    );
+  if (isAnalysis(run)) {
+    const selections = analysisSelections(run);
+    if (!selections.length) paragraph("Nenhum parâmetro disponível.");
+    for (const selection of selections) {
+      const indicator = report.indicatorCatalog?.find(
+        (item) => item.id === selection.indicator_id,
+      );
+      const source = isMinuteSource(selection.indicator_id)
+        ? analysisCalculationSource(run, selection.key)
+        : undefined;
+      const outputs = analysisOutputs(run, selection, indicator);
+      table(
+        `Parâmetros efetivos - ${indicator?.name ?? selection.indicator_id}`,
+        ["Parâmetro", "Valor"],
+        [
+          ["Indicador (ID)", `${selection.indicator_id} | ${selection.key}`],
+          ...(source ? [["Fonte de cálculo", source]] : []),
+          ...Object.entries(selection.parameters).map(([key, value]) => [
+            analysisParameterLabel(key, indicator),
+            analysisParameterText(key, value, indicator),
+          ]),
+          ...(outputs.length ? [["Séries exibidas", outputs.join(", ")]] : []),
+        ],
+        [80, contentWidth - 80],
+      );
+    }
+  } else if (!snapshot) {
     table(
       "Parâmetros efetivos",
       ["Parâmetro", "Valor"],
-      isAnalysis(run)
-        ? analysisParameters(run)
-        : parameterRows(run.parameters, run.strategy_id),
+      parameterRows(run.parameters, run.strategy_id),
       [80, contentWidth - 80],
     );
   } else {
@@ -526,10 +633,13 @@ export function buildRunPdf(report: RunReport) {
     ? Math.min(8, Math.max(0, indicatorModel!.panels[0].series.length - 2) * 4)
     : 0;
   const chartHeight = hasOverlays
-    ? 70
+    ? isAnalysis(run)
+      ? 80
+      : 70
     : combinedCharts
       ? 38 - extraSeriesSpace
       : 96;
+  const chartEnd = top + chartHeight;
   if (bars.length) {
     let min = Math.min(...bars.map((b) => b.low));
     let max = Math.max(...bars.map((b) => b.high));
@@ -614,6 +724,15 @@ export function buildRunPdf(report: RunReport) {
           );
       }
     });
+    const highlighted = drawPdfTimeWindow(
+      doc,
+      candles.map((c) => c.open_time_ms),
+      selectedTimeWindow,
+      left,
+      top,
+      chartWidth,
+      chartHeight,
+    );
     [
       ...new Set([0, Math.floor((bars.length - 1) / 2), bars.length - 1]),
     ].forEach((index, i, indices) => {
@@ -629,7 +748,7 @@ export function buildRunPdf(report: RunReport) {
         });
     });
     text(
-      `Preço (${dataset.quote_asset}) | Tempo (UTC)${hasOverlays ? " | Indicadores técnicos sobrepostos" : ""}`,
+      `Preço (${dataset.quote_asset}) | Tempo (UTC)${hasOverlays ? " | Indicadores técnicos sobrepostos" : ""}${highlighted ? " | Contorno pontilhado: janela selecionada" : selectedTimeWindow ? " | Janela selecionada fora deste período" : ""}`,
       left,
       41,
       9,
@@ -638,33 +757,34 @@ export function buildRunPdf(report: RunReport) {
       text(
         "Análise independente: sem ordens ou resultados financeiros.",
         margin,
-        hasOverlays ? 131 : combinedCharts ? 99 - extraSeriesSpace : 163,
+        chartEnd + (hasOverlays || combinedCharts ? 14 : 20),
         9,
       );
     else
       drawPdfTradeLegend(
         doc,
-        hasOverlays ? 131 : combinedCharts ? 99 - extraSeriesSpace : 163,
+        chartEnd + (hasOverlays || combinedCharts ? 14 : 20),
       );
     text(
       `Visão do período completo: ${candles.length} candles em ${bars.length} barras OHLC${bars.some((b) => b.count > 1) ? " agregadas" : ""}.`,
       margin,
-      hasOverlays ? 138 : combinedCharts ? 106 - extraSeriesSpace : 170,
+      chartEnd + (hasOverlays || combinedCharts ? 21 : 27),
       9,
     );
   } else text("Nenhum candle disponível.", margin, 50);
   y = 180;
   if (indicatorModel) {
+    const panelLayout = hasOverlays
+      ? { overlayStatisticsY: chartEnd + 31 }
+      : combinedCharts
+        ? { firstPanelY: chartEnd + 29 }
+        : undefined;
     drawAnalysisPdf(
       doc,
       indicatorModel,
       newPage,
       tradeMarkers,
-      hasOverlays
-        ? { overlayStatisticsY: 148 }
-        : combinedCharts
-          ? { firstPanelY: 114 - extraSeriesSpace }
-          : undefined,
+      selectedTimeWindow ? { ...panelLayout, selectedTimeWindow } : panelLayout,
     );
     y = bottom;
   }
@@ -675,7 +795,16 @@ export function buildRunPdf(report: RunReport) {
     newPage();
     title(`Evolução do patrimônio (${dataset.quote_asset})`);
     paragraph(
-      "Valores da série patrimonial ao longo do período, incluindo a posição em aberto.",
+      `Valores da série patrimonial ao longo do período, incluindo a posição em aberto.${
+        pdfTimeWindowBounds(
+          equity.map((p) => p.open_time_ms),
+          selectedTimeWindow,
+          0,
+          1,
+        )
+          ? " Contorno pontilhado: janela selecionada."
+          : ""
+      }`,
     );
     const points = [...equity].sort((a, b) => a.open_time_ms - b.open_time_ms);
     const values = points.map((p) => Number(p.equity));
@@ -737,6 +866,17 @@ export function buildRunPdf(report: RunReport) {
         doc.setFillColor("#3167a3").circle(x, py, 1, "F");
       }
     });
+    drawPdfTimeWindow(
+      doc,
+      points.map((point) => point.open_time_ms),
+      selectedTimeWindow,
+      left,
+      plotTop,
+      chartWidth,
+      plotHeight,
+      (index) =>
+        left + ((points[index].open_time_ms - first) / span) * chartWidth,
+    );
     [
       ...new Set([0, Math.floor((points.length - 1) / 2), points.length - 1]),
     ].forEach((index, i, indices) => {
@@ -803,13 +943,17 @@ export function buildRunPdf(report: RunReport) {
       .line(margin, height - 13, width - margin, height - 13);
     text(
       isAnalysis(run)
-        ? "CandleLab | Análise de indicadores | Horários em UTC"
-        : "CandleLab | Backtest histórico | Horários em UTC",
+        ? `CandleLab v${version} | Análise de indicadores | Horários em UTC`
+        : `CandleLab v${version} | Backtest histórico | Horários em UTC`,
       margin,
-      height - 7,
-      8,
+      height - 9,
+      7.5,
     );
-    doc.text(`${page} / ${pageCount}`, width - margin, height - 7, {
+    doc.text(`${page} / ${pageCount}`, width - margin, height - 9, {
+      align: "right",
+    });
+    text(`Emissão: ${issuedAt}`, margin, height - 4.5, 7);
+    doc.text(`Processamento: ${run.id}`, width - margin, height - 4.5, {
       align: "right",
     });
   }

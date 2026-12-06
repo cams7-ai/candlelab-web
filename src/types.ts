@@ -93,6 +93,11 @@ export interface Strategy {
   };
   defaults: Record<string, string | number>;
 }
+export type IndicatorDefinition = Pick<
+  Strategy,
+  "id" | "name" | "parameters_schema" | "defaults"
+> & { outputs: string[]; required_interval?: string };
+
 export interface ApiErrorBody {
   error: { code: string; message: string; details: unknown };
 }

@@ -1,7 +1,7 @@
 import { IconButton } from "./IconButton";
 import { useSessionViewState } from "../useSessionViewState";
 import type { AnalysisExportFormat } from "../analysisExport";
-import { isAnalysis } from "../analysis";
+import { analysisTimeWindow, isAnalysis } from "../analysis";
 import { EventHistory } from "./EventHistory";
 import { Icon } from "./Icon";
 import { RowDragHandle, SortableHeader, useTableSort } from "./SortableHeader";
@@ -13,7 +13,7 @@ import {
   runParameters,
   runStrategyName,
 } from "../combinations";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { allPages, api, request, resource } from "../api";
 import { useQuery } from "../hooks";
 import type {
@@ -21,11 +21,13 @@ import type {
   Dataset,
   Equity,
   Indicator,
+  IndicatorDefinition,
   Run,
   Session,
   Strategy,
   Summary,
   TradeEvent,
+  TimeWindowRange,
 } from "../types";
 import { format, utc } from "../utils";
 import { Chart } from "./Chart";
@@ -150,6 +152,13 @@ export function SessionDetail({
   const deleteController = useRef<AbortController>();
   useEffect(() => () => deleteController.current?.abort(), []);
   const exportController = useRef<AbortController>();
+  const chartTimeWindow = useRef<TimeWindowRange>();
+  const onTimeWindowChange = useCallback(
+    (range: TimeWindowRange | undefined) => {
+      chartTimeWindow.current = range;
+    },
+    [],
+  );
   const selector = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
     setExportingId(undefined);
@@ -178,6 +187,9 @@ export function SessionDetail({
   async function exportPdf(result: Run) {
     if (!query.data || exportingId) return;
     const { session, dataset } = query.data;
+    const selectedTimeWindow = chartTimeWindow.current
+      ? { ...chartTimeWindow.current }
+      : undefined;
     const controller = new AbortController();
     exportController.current = controller;
     setExportingId(result.id);
@@ -189,11 +201,20 @@ export function SessionDetail({
           import("../analysisExport"),
           import("../runPdf"),
         ]);
-        const data = await loadAnalysisData(result.id, controller.signal);
+        const [data, catalog] = await Promise.all([
+          loadAnalysisData(result.id, controller.signal),
+          request<{ items: IndicatorDefinition[] }>("/indicators", {
+            signal: controller.signal,
+          }),
+        ]);
         if (data.run.session_id !== session.id)
           throw new Error("A análise não pertence a esta sessão.");
+        const window = analysisTimeWindow(data.run);
+        const range = window
+          ? `&from_ms=${window.first_open_time_ms}&to_ms=${window.last_open_time_ms + 1}`
+          : "";
         const sourceCandles = await allPages<Candle>(
-          `/datasets/${resource(data.dataset.id)}/candles?limit=1000`,
+          `/datasets/${resource(data.dataset.id)}/candles?limit=1000${range}`,
           controller.signal,
         );
         if (!controller.signal.aborted)
@@ -203,6 +224,8 @@ export function SessionDetail({
             candles: sourceCandles,
             run: data.run,
             indicators: data.points,
+            indicatorCatalog: catalog.items,
+            selectedTimeWindow,
             events: [],
             equity: [],
             strategyName: runStrategyName(data.run, query.data.strategies),
@@ -250,6 +273,7 @@ export function SessionDetail({
           dataset: sourceDataset,
           candles: sourceCandles,
           indicators,
+          selectedTimeWindow,
           run: execution,
           events,
           equity,
@@ -560,6 +584,7 @@ export function SessionDetail({
                 feeRate={query.data.session.fee_rate}
                 signals={signals}
                 fills={fills}
+                onTimeWindowChange={onTimeWindowChange}
                 onSignalsChange={hasRuns ? setSignals : undefined}
                 onFillsChange={hasRuns ? setFills : undefined}
               />

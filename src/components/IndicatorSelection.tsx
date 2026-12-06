@@ -1,7 +1,7 @@
 import { StrategyPicker } from "./StrategyPicker";
 import { Icon } from "./Icon";
 import { priceTargetMock } from "../priceTargetMock";
-import type { Dataset } from "../types";
+import type { Dataset, IndicatorDefinition } from "../types";
 import { DatasetSources } from "./DatasetSources";
 import { useEffect, useId, useRef, useState } from "react";
 import { request } from "../api";
@@ -17,10 +17,7 @@ import {
   intrabarIntervalIssue,
 } from "../indicatorSources";
 
-export type IndicatorDefinition = Pick<
-  Strategy,
-  "id" | "name" | "parameters_schema" | "defaults"
-> & { outputs: string[]; required_interval?: string };
+export type { IndicatorDefinition } from "../types";
 const dmiDescription =
   "Reúne os itens 016 — Average directional index (ADX) e 127 — Índice de movimento direcional (DMI) do relatório. Para ADX, selecione apenas ADX; para DMI, selecione +DI, −DI e ADX. ATR é uma saída auxiliar de volatilidade.";
 const dmiOutputLabels: Record<string, string> = {

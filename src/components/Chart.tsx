@@ -93,6 +93,7 @@ export function Chart({
   fills,
   onSignalsChange,
   onFillsChange,
+  onTimeWindowChange,
   sessionId,
 }: {
   sessionId?: string;
@@ -106,6 +107,7 @@ export function Chart({
   fills: boolean;
   onSignalsChange?: (enabled: boolean) => void;
   onFillsChange?: (enabled: boolean) => void;
+  onTimeWindowChange?: (range: TimeWindowRange | undefined) => void;
 }) {
   const [windowOpen, setWindowOpen] = useSessionViewState(
     sessionId,
@@ -135,6 +137,16 @@ export function Chart({
       }
     | undefined
   >(sessionId, "timeWindow", undefined);
+  useEffect(() => {
+    onTimeWindowChange?.(
+      timeWindow
+        ? {
+            start_time_ms: timeWindow.start,
+            end_time_ms: timeWindow.end,
+          }
+        : undefined,
+    );
+  }, [timeWindow, onTimeWindowChange]);
   const originalRange = useRef<LogicalRange | null>(null);
   const originalRangeLoaded = useRef(false);
   if (!originalRangeLoaded.current) {

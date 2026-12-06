@@ -157,3 +157,35 @@ it("impede misturar dataset, colunas ou ordem das séries", () => {
     buildAnalysisExport({ ...run, status: "running" }, data, points, "json"),
   ).toThrow("concluída");
 });
+
+it.each(["csv", "json"] as const)(
+  "exporta %s da janela persistida e rejeita séries parciais",
+  (format) => {
+    const windowed = {
+      ...run,
+      policy: {
+        analysis_time_window: JSON.stringify({
+          id: "saved-window",
+          name: "Janela",
+          start_time_ms: points[1].open_time_ms,
+          end_time_ms: points[2].open_time_ms,
+          first_open_time_ms: points[1].open_time_ms,
+          last_open_time_ms: points[2].open_time_ms,
+          candle_count: 2,
+        }),
+      },
+    };
+    expect(
+      buildAnalysisExport(windowed, data, points.slice(1), format).content,
+    ).toContain(precise);
+    expect(() =>
+      buildAnalysisExport(windowed, data, points.slice(2), format),
+    ).toThrow("incompletas");
+    expect(() =>
+      buildAnalysisExport(windowed, data, points.slice(0, 2), format),
+    ).toThrow("incompletas");
+    expect(() => buildAnalysisExport(windowed, data, points, format)).toThrow(
+      "incompletas",
+    );
+  },
+);

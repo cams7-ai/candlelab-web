@@ -1,5 +1,5 @@
 import { allPages, request, resource } from "./api";
-import { isAnalysis } from "./analysis";
+import { analysisTimeWindow, isAnalysis } from "./analysis";
 import type { Dataset, Indicator, Run } from "./types";
 export type AnalysisExportFormat = "csv" | "json";
 
@@ -20,10 +20,11 @@ export function validateAnalysisSeries(
     throw new Error(
       "O snapshot da análise não corresponde ao conjunto de dados.",
     );
+  const period = analysisTimeWindow(run) ?? dataset;
   if (
-    points.length !== dataset.candle_count ||
-    points[0]?.open_time_ms !== dataset.first_open_time_ms ||
-    points.at(-1)?.open_time_ms !== dataset.last_open_time_ms
+    points.length !== period.candle_count ||
+    points[0]?.open_time_ms !== period.first_open_time_ms ||
+    points.at(-1)?.open_time_ms !== period.last_open_time_ms
   )
     throw new Error(
       "As séries recebidas estão incompletas. Tente exportar novamente.",

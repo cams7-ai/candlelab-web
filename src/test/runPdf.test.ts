@@ -432,10 +432,14 @@ it("exporta parâmetros de análise sem apresentar resultados financeiros", () =
   });
   const text = doc.internal.pages.flat().join("\n");
   expect(text).toContain("SMA@1");
-  expect(text).toContain("period: 2");
+  expect(text).toContain("Período");
+  expect(text).toContain("(2) Tj");
+  expect(text).toContain("Séries exibidas");
   expect(text).not.toContain("Resumo financeiro");
   expect(text).not.toContain("Caixa inicial do processamento");
-  expect(text).not.toContain("Análise independente sem ordens ou rentabilidade");
+  expect(text).not.toContain(
+    "Análise independente sem ordens ou rentabilidade",
+  );
   expect(text).not.toContain("Este PDF inclui os painéis dos indicadores");
   expect(text).not.toContain("CSV/JSON preservam as séries numéricas");
 });

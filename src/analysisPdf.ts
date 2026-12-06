@@ -6,10 +6,12 @@ import type {
   Run,
   SeriesDescriptor,
   TradeEvent,
+  TimeWindowRange,
 } from "./types";
 import { saleOutcomes, tradeColors } from "./tradeOutcomes";
 import { validateAnalysisSeries } from "./analysisExport";
 import { chartSeriesLayout } from "./chartSeriesLayout";
+import { drawPdfTimeWindow, pdfTimeWindowBounds } from "./pdfTimeWindow";
 
 export const PDF_TIME_BUCKETS = 240;
 export const PDF_SERIES_COLORS = ["#175ca1", "#a13e11", "#5b3994", "#08765b"];
@@ -62,6 +64,7 @@ export interface AnalysisPdfModel {
   panels: PdfPanel[];
   origins: PdfSeries[];
   points: number;
+  times: number[];
   first: number;
   last: number;
   baseAsset: string;
@@ -375,6 +378,7 @@ export function prepareIndicatorPanels(
     panels,
     origins,
     points: points.length,
+    times: points.map((point) => point.open_time_ms),
     first: points[0].open_time_ms,
     last: points.at(-1)!.open_time_ms,
     baseAsset: dataset.base_asset,
@@ -574,7 +578,11 @@ export function drawAnalysisPdf(
   model: AnalysisPdfModel,
   newPage: () => void,
   tradeMarkers: PdfTradeMarker[] = [],
-  layout?: { firstPanelY?: number; overlayStatisticsY?: number },
+  layout?: {
+    firstPanelY?: number;
+    overlayStatisticsY?: number;
+    selectedTimeWindow?: TimeWindowRange;
+  },
 ) {
   const margin = 14,
     width = doc.internal.pageSize.getWidth(),
@@ -617,19 +625,27 @@ export function drawAnalysisPdf(
       });
       y += 6;
     };
-    // Keep the heading with at least the first complete row.
-    doc.setFontSize(7.5);
-    const firstRowHeight = rows.length
-      ? Math.max(
-          ...rows[0].map(
+    // Keep short tables together; long tables repeat their headings after a page break.
+    const rowHeight = (row: string[]) => {
+      doc.setFont("helvetica", "normal").setFontSize(7.5);
+      return (
+        Math.max(
+          ...row.map(
             (value, i) =>
               doc.splitTextToSize(plain(value), widths[i] - 5).length,
           ),
         ) *
           3.5 +
         3
-      : 0;
-    if (y + 12 + firstRowHeight > bottom) {
+      );
+    };
+    const tableHeight =
+      12 + rows.reduce((total, row) => total + rowHeight(row), 0);
+    const requiredHeight =
+      tableHeight <= bottom - 31
+        ? tableHeight
+        : 12 + (rows.length ? rowHeight(rows[0]) : 0);
+    if (y + requiredHeight > bottom) {
       newPage();
       y = 31;
     }
@@ -703,11 +719,12 @@ export function drawAnalysisPdf(
             : PDF_SERIES_COLORS[i % PDF_SERIES_COLORS.length],
       ),
     );
+  let contentY: number | undefined;
   let overlayY = layout?.overlayStatisticsY;
   if (overlayY !== undefined) {
     model.panels.forEach((panel, index) => {
       if (isPdfPriceOverlay(panel))
-        overlayY = statistics(panel, index, overlayY!) + 6;
+        contentY = overlayY = statistics(panel, index, overlayY!) + 6;
     });
   }
   model.panels.forEach((panel, panelIndex) => {
@@ -733,7 +750,7 @@ export function drawAnalysisPdf(
     );
     if (!inline)
       text(
-        `${model.points} pontos | Período completo em UTC | Até ${PDF_TIME_BUCKETS} faixas temporais`,
+        `${model.points} pontos | Período completo em UTC | Até ${PDF_TIME_BUCKETS} faixas temporais${pdfTimeWindowBounds(model.times, layout?.selectedTimeWindow, 0, 1) ? " | Contorno pontilhado: janela selecionada" : ""}`,
         margin,
         headingY + 15,
         8,
@@ -783,6 +800,15 @@ export function drawAnalysisPdf(
         colorOffset: panel.series.length,
       });
     }
+    drawPdfTimeWindow(
+      doc,
+      model.times,
+      layout?.selectedTimeWindow,
+      left,
+      top,
+      w,
+      h,
+    );
     // Mark time rather than execution price: RSI, volume and MACD use other units.
     const markerOffsets = new Map<string, number>();
     for (const marker of tradeMarkers) {
@@ -810,22 +836,23 @@ export function drawAnalysisPdf(
         7,
       );
       if (tradeMarkers.length) drawPdfTradeLegend(doc, top + h + 19);
-      statistics(panel, panelIndex, top + h + (tradeMarkers.length ? 28 : 22));
+      contentY =
+        statistics(
+          panel,
+          panelIndex,
+          top + h + (tradeMarkers.length ? 28 : 22),
+        ) + 6;
     } else {
-      statistics(panel, panelIndex, top + h + 14);
+      contentY = statistics(panel, panelIndex, top + h + 14) + 6;
     }
   });
   if (model.origins.length) {
-    newPage();
-    text("Origens temporais - sem escala de preço", margin, 31, 12);
-    text(
-      "Timestamps preservados nas séries completas CSV/JSON; último valor válido abaixo.",
-      margin,
-      39,
-      8,
-    );
-    rowTable(
-      "Colunas temporais",
+    if (contentY === undefined) {
+      newPage();
+      contentY = 31;
+    }
+    const endY = rowTable(
+      "Origens temporais - sem escala de preço",
       ["Série / coluna", "Válidos / total", "Último UTC ms", "Último UTC"],
       model.origins.map((s) => [
         `${s.descriptor.label}\n${s.key}`,
@@ -834,7 +861,14 @@ export function drawAnalysisPdf(
         s.last === null ? "Ausente" : new Date(Number(s.last)).toISOString(),
       ]),
       [110, 30, 54, width - margin * 2 - 194],
-      49,
+      contentY,
     );
+    if (endY + 7 <= bottom)
+      text(
+        "Timestamps preservados nas séries completas CSV/JSON; último valor válido acima.",
+        margin,
+        endY + 5,
+        8,
+      );
   }
 }

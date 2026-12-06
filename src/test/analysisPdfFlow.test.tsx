@@ -7,15 +7,50 @@ import { downloadRunPdf } from "../runPdf";
 import { apiBase } from "../api";
 import { runs, session, dataset, candles } from "../mocks/fixtures";
 import { server } from "./setup";
+import type { TimeWindowRange } from "../types";
 vi.mock("../runPdf", () => ({ downloadRunPdf: vi.fn() }));
 vi.mock("../components/Chart", () => ({
-  Chart: ({ indicators }: { indicators: unknown[] }) => (
-    <div>Dados completos: {indicators.length}</div>
+  Chart: ({
+    indicators,
+    onTimeWindowChange,
+  }: {
+    indicators: unknown[];
+    onTimeWindowChange?: (range: TimeWindowRange | undefined) => void;
+  }) => (
+    <div>
+      Dados completos: {indicators.length}
+      <button
+        onClick={() =>
+          onTimeWindowChange?.({
+            start_time_ms: candles[30].open_time_ms,
+            end_time_ms: candles[70].open_time_ms,
+          })
+        }
+      >
+        Aplicar janela de teste
+      </button>
+      <button onClick={() => onTimeWindowChange?.(undefined)}>
+        Limpar janela de teste
+      </button>
+    </div>
   ),
 }));
-function source(backtest = false) {
+function source(backtest = false, windowed = false) {
+  const selected = windowed ? candles.slice(20, 130) : candles;
+  const window = {
+    id: "saved-window",
+    name: "Período selecionado",
+    start_time_ms: selected[0].open_time_ms,
+    end_time_ms: selected.at(-1)!.open_time_ms,
+    first_open_time_ms: selected[0].open_time_ms,
+    last_open_time_ms: selected.at(-1)!.open_time_ms,
+    candle_count: selected.length,
+  };
   const run = {
     ...runs[0],
+    policy: windowed
+      ? { analysis_time_window: JSON.stringify(window) }
+      : undefined,
     kind: "analysis",
     strategy_id: "INDICATOR_ANALYSIS@1",
     summary: null,
@@ -31,7 +66,7 @@ function source(backtest = false) {
       strategy_id: runs[0].strategy_id,
       summary: runs[0].summary,
     });
-  const points = candles.map((c) => ({
+  const points = selected.map((c) => ({
     open_time_ms: c.open_time_ms,
     values: { alpha: c.close },
   }));
@@ -59,10 +94,18 @@ function source(backtest = false) {
     }),
     http.get(apiBase + "/datasets/:id/candles", ({ request }) => {
       candleRequests++;
+      const url = new URL(request.url);
+      const filtered = candles.filter(
+        (c) =>
+          (!url.searchParams.has("from_ms") ||
+            c.open_time_ms >= Number(url.searchParams.get("from_ms"))) &&
+          (!url.searchParams.has("to_ms") ||
+            c.open_time_ms < Number(url.searchParams.get("to_ms"))),
+      );
       return HttpResponse.json(
         new URL(request.url).searchParams.has("cursor")
-          ? { items: candles.slice(90), next_cursor: null }
-          : { items: candles.slice(0, 90), next_cursor: "second" },
+          ? { items: filtered.slice(90), next_cursor: null }
+          : { items: filtered.slice(0, 90), next_cursor: "second" },
       );
     }),
   );
@@ -78,6 +121,20 @@ function source(backtest = false) {
 it("PDF de análise recarrega todas as páginas de séries e candles e usa o snapshot da API", async () => {
   vi.mocked(downloadRunPdf).mockClear();
   const data = source();
+  const indicatorCatalog = [
+    {
+      id: "INDICATOR@1",
+      name: "Indicador do catálogo",
+      defaults: {},
+      outputs: ["value"],
+      parameters_schema: { properties: {} },
+    },
+  ];
+  server.use(
+    http.get(apiBase + "/indicators", () =>
+      HttpResponse.json({ items: indicatorCatalog }),
+    ),
+  );
   render(
     <SessionDetail id={session.id} runId={data.run.id} navigate={vi.fn()} />,
   );
@@ -91,6 +148,7 @@ it("PDF de análise recarrega todas as páginas de séries e candles e usa o sna
       dataset,
       candles,
       indicators: data.points,
+      indicatorCatalog,
       events: [],
       equity: [],
     }),
@@ -132,3 +190,96 @@ it("PDF de backtest recarrega indicadores e candles completos antes de baixar", 
   );
   expect(data.counts()).toEqual([before[0] + 2, before[1] + 2]);
 });
+
+it("PDF de análise com janela usa somente os candles e as séries do snapshot", async () => {
+  vi.mocked(downloadRunPdf).mockClear();
+  const data = source(false, true);
+  render(
+    <SessionDetail id={session.id} runId={data.run.id} navigate={vi.fn()} />,
+  );
+  await screen.findByText(`Dados completos: ${data.points.length}`);
+  await userEvent.click(screen.getByRole("button", { name: "Exportar PDF" }));
+  await waitFor(() => expect(downloadRunPdf).toHaveBeenCalledOnce());
+  expect(downloadRunPdf).toHaveBeenCalledWith(
+    expect.objectContaining({
+      dataset,
+      run: data.run,
+      candles: candles.slice(20, 130),
+      indicators: data.points,
+    }),
+  );
+  vi.mocked(downloadRunPdf).mockClear();
+  data.fail();
+  await userEvent.click(screen.getByRole("button", { name: "Exportar PDF" }));
+  expect(
+    await screen.findByText(/séries recebidas estão incompletas/),
+  ).toBeInTheDocument();
+  expect(downloadRunPdf).not.toHaveBeenCalled();
+});
+
+it("não baixa PDF parcial se o catálogo de rótulos falhar", async () => {
+  vi.mocked(downloadRunPdf).mockClear();
+  const data = source();
+  render(
+    <SessionDetail id={session.id} runId={data.run.id} navigate={vi.fn()} />,
+  );
+  await screen.findByText(`Dados completos: ${candles.length}`);
+  server.use(
+    http.get(apiBase + "/indicators", () =>
+      HttpResponse.json(
+        {
+          error: {
+            code: "UNAVAILABLE",
+            message: "Catálogo indisponível",
+            details: null,
+          },
+        },
+        { status: 503 },
+      ),
+    ),
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Exportar PDF" }));
+  expect(await screen.findByText(/Catálogo indisponível/)).toBeInTheDocument();
+  expect(downloadRunPdf).not.toHaveBeenCalled();
+});
+
+it.each([false, true])(
+  "PDF preserva a janela do clique mesmo se ela mudar durante a exportação (backtest=%s)",
+  async (backtest) => {
+    vi.mocked(downloadRunPdf).mockClear();
+    const data = source(backtest);
+    render(
+      <SessionDetail id={session.id} runId={data.run.id} navigate={vi.fn()} />,
+    );
+    await screen.findByText(`Dados completos: ${candles.length}`);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Aplicar janela de teste" }),
+    );
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    server.use(
+      http.get(apiBase + "/runs/:id", async () => {
+        await gate;
+        return HttpResponse.json(data.run);
+      }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Exportar PDF" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Limpar janela de teste" }),
+    );
+    release();
+    await waitFor(() => expect(downloadRunPdf).toHaveBeenCalledOnce());
+    expect(downloadRunPdf).toHaveBeenCalledWith(
+      expect.objectContaining({
+        selectedTimeWindow: {
+          start_time_ms: candles[30].open_time_ms,
+          end_time_ms: candles[70].open_time_ms,
+        },
+        candles,
+        indicators: data.points,
+      }),
+    );
+  },
+);

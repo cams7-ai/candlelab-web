@@ -2,32 +2,16 @@ import { analysisSelections, analysisTimeWindow } from "../analysis";
 import { request } from "../api";
 import { useQuery } from "../hooks";
 import type { Run } from "../types";
-import { format, parameterDisplayValue, parameterLabel, utc } from "../utils";
+import { format, parameterDisplayValue, utc } from "../utils";
+import {
+  analysisOutputs,
+  analysisCalculationSource,
+  analysisParameterLabel,
+} from "../analysisPresentation";
 import type { IndicatorDefinition } from "./IndicatorSelection";
 import { AuxiliaryData } from "./AuxiliaryData";
 import { Empty } from "./common";
 import { isMinuteSource } from "../indicatorSources";
-
-function profileSource(run: Run, key: string): string | undefined {
-  try {
-    const sources: unknown = JSON.parse(run.policy?.analysis_sources ?? "{}");
-    if (!sources || typeof sources !== "object" || !(key in sources)) return;
-    const bindings: unknown = (sources as Record<string, unknown>)[key];
-    if (!bindings || typeof bindings !== "object") return;
-    for (const source of Object.values(bindings)) {
-      if (
-        source &&
-        typeof source === "object" &&
-        typeof source.id === "string" &&
-        typeof source.symbol === "string" &&
-        source.interval === "1m"
-      )
-        return `${source.symbol} · 1m · ${source.id}`;
-    }
-  } catch {
-    // Older analyses may have no source snapshot.
-  }
-}
 
 function ParameterValue({ value }: { value: string | number }) {
   try {
@@ -62,13 +46,6 @@ function ParameterValue({ value }: { value: string | number }) {
     </>
   );
 }
-
-const labels: Record<string, string> = {
-  source: "Origem declarada",
-  snapshot_json: "Fonte externa",
-  comparison_json: "Comparação",
-  universe_json: "Universo de ativos",
-};
 
 export function AnalysisEffectiveParameters({ run }: { run: Run }) {
   const catalog = useQuery(
@@ -108,17 +85,9 @@ export function AnalysisEffectiveParameters({ run }: { run: Run }) {
         const indicator = catalog.data?.items.find(
           (item) => item.id === selection.indicator_id,
         );
-        const prefix = `${selection.key}__`;
-        const recordedOutputs = Object.keys(run.series_metadata ?? {})
-          .filter((key) => key.startsWith(prefix))
-          .map((key) => key.slice(prefix.length));
-        const outputs =
-          selection.outputs ??
-          (recordedOutputs.length
-            ? recordedOutputs
-            : (indicator?.outputs ?? []));
+        const outputs = analysisOutputs(run, selection, indicator);
         const source = isMinuteSource(selection.indicator_id)
-          ? profileSource(run, selection.key)
+          ? analysisCalculationSource(run, selection.key)
           : undefined;
         return (
           <section
@@ -144,7 +113,7 @@ export function AnalysisEffectiveParameters({ run }: { run: Run }) {
               )}
               {Object.entries(selection.parameters).map(([key, value]) => (
                 <div className="metric" key={key}>
-                  <dt>{labels[key] ?? parameterLabel(key, indicator)}</dt>
+                  <dt>{analysisParameterLabel(key, indicator)}</dt>
                   <dd>
                     {[
                       "snapshot_json",

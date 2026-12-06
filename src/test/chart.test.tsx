@@ -1852,3 +1852,53 @@ it("recupera o zoom anterior à janela mesmo depois de sair e voltar à sessão"
   );
   view.unmount();
 });
+
+it("informa a janela aplicada e restaurada ao exportador e remove o destaque ao fechar", () => {
+  const onTimeWindowChange = vi.fn();
+  const range = {
+    start: candles[1].open_time_ms,
+    end: candles[3].open_time_ms,
+  };
+  sessionStorage.setItem(
+    "candlelab:session-view:v1:export-window:timeWindow",
+    JSON.stringify(range),
+  );
+  render(
+    <Chart
+      sessionId="export-window"
+      candles={candles}
+      indicators={[]}
+      events={[]}
+      equity={[]}
+      signals
+      fills
+      onTimeWindowChange={onTimeWindowChange}
+    />,
+  );
+  expect(onTimeWindowChange).toHaveBeenLastCalledWith({
+    start_time_ms: range.start,
+    end_time_ms: range.end,
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Janela de tempo" }));
+  fireEvent.change(screen.getByLabelText("Tempo inicial (UTC)"), {
+    target: {
+      value: new Date(candles[2].open_time_ms).toISOString().slice(0, 16),
+    },
+  });
+  fireEvent.change(screen.getByLabelText("Tempo final (UTC)"), {
+    target: {
+      value: new Date(candles[4].open_time_ms).toISOString().slice(0, 16),
+    },
+  });
+  fireEvent.submit(
+    screen.getByRole("form", { name: "Configurar janela de tempo" }),
+  );
+  expect(onTimeWindowChange).toHaveBeenLastCalledWith({
+    start_time_ms: candles[2].open_time_ms,
+    end_time_ms: candles[4].open_time_ms,
+  });
+  fireEvent.click(
+    screen.getByRole("button", { name: "Fechar janela de tempo" }),
+  );
+  expect(onTimeWindowChange).toHaveBeenLastCalledWith(undefined);
+});
