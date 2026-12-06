@@ -582,3 +582,59 @@ it("reúne a abertura, preserva tabelas curtas e compartilha a página das orige
     expect(page).toContain(`Processamento: ${f.run.id}`);
   }
 });
+
+it("PDF aplica o modo de último garfo às linhas e estatísticas sem alterar as séries originais", () => {
+  const f = fixture(6);
+  f.run.parameters.indicators_json = JSON.stringify({
+    indicators: [
+      {
+        key: "fork",
+        indicator_id: "PIVOT_PITCHFORK@1",
+        parameters: { left: 3, right: 3 },
+      },
+    ],
+  });
+  f.run.series_metadata = Object.fromEntries(
+    [
+      "median",
+      "parallel_b",
+      "parallel_c",
+      "a_time_ms",
+      "b_time_ms",
+      "c_time_ms",
+    ].map((key) => [
+      `fork__${key}`,
+      {
+        ...line,
+        label: key,
+        unit: key.endsWith("time_ms") ? "timestamp_ms" : "price",
+      },
+    ]),
+  );
+  f.points.forEach((p, i) => {
+    p.values = {
+      fork__median: String(10 + i),
+      fork__parallel_b: String(20 + i),
+      fork__parallel_c: String(30 + i),
+      fork__a_time_ms: "0",
+      fork__b_time_ms: "60000",
+      fork__c_time_ms: i < 3 ? "120000" : "180000",
+    };
+  });
+  const original = structuredClone(f.points);
+  const pdf = buildRunPdf({
+    session,
+    dataset: f.data,
+    run: f.run,
+    candles: f.source,
+    indicators: f.points,
+    events: [],
+    equity: [],
+    strategyName: "Pitchfork",
+    latestPitchforkOnly: true,
+  });
+  const text = pdf.internal.pages.flat().join("\n");
+  expect(text).toContain("somente o último garfo confirmado");
+  expect(text.match(/3 \/ 6/g)).toHaveLength(6);
+  expect(f.points).toEqual(original);
+});

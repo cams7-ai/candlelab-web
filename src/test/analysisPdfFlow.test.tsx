@@ -13,12 +13,20 @@ vi.mock("../components/Chart", () => ({
   Chart: ({
     indicators,
     onTimeWindowChange,
+    onLatestPitchforkOnlyChange,
   }: {
     indicators: unknown[];
     onTimeWindowChange?: (range: TimeWindowRange | undefined) => void;
+    onLatestPitchforkOnlyChange?: (enabled: boolean) => void;
   }) => (
     <div>
       Dados completos: {indicators.length}
+      <button onClick={() => onLatestPitchforkOnlyChange?.(true)}>
+        Último garfo de teste
+      </button>
+      <button onClick={() => onLatestPitchforkOnlyChange?.(false)}>
+        Histórico de teste
+      </button>
       <button
         onClick={() =>
           onTimeWindowChange?.({
@@ -255,6 +263,9 @@ it.each([false, true])(
     await userEvent.click(
       screen.getByRole("button", { name: "Aplicar janela de teste" }),
     );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Último garfo de teste" }),
+    );
     let release!: () => void;
     const gate = new Promise<void>((resolve) => {
       release = resolve;
@@ -269,10 +280,14 @@ it.each([false, true])(
     await userEvent.click(
       screen.getByRole("button", { name: "Limpar janela de teste" }),
     );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Histórico de teste" }),
+    );
     release();
     await waitFor(() => expect(downloadRunPdf).toHaveBeenCalledOnce());
     expect(downloadRunPdf).toHaveBeenCalledWith(
       expect.objectContaining({
+        latestPitchforkOnly: true,
         selectedTimeWindow: {
           start_time_ms: candles[30].open_time_ms,
           end_time_ms: candles[70].open_time_ms,

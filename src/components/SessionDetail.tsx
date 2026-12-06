@@ -153,6 +153,10 @@ export function SessionDetail({
   useEffect(() => () => deleteController.current?.abort(), []);
   const exportController = useRef<AbortController>();
   const chartTimeWindow = useRef<TimeWindowRange>();
+  const latestPitchforkOnly = useRef(false);
+  const onLatestPitchforkOnlyChange = useCallback((enabled: boolean) => {
+    latestPitchforkOnly.current = enabled;
+  }, []);
   const onTimeWindowChange = useCallback(
     (range: TimeWindowRange | undefined) => {
       chartTimeWindow.current = range;
@@ -187,6 +191,7 @@ export function SessionDetail({
   async function exportPdf(result: Run) {
     if (!query.data || exportingId) return;
     const { session, dataset } = query.data;
+    const exportLatestPitchforkOnly = latestPitchforkOnly.current;
     const selectedTimeWindow = chartTimeWindow.current
       ? { ...chartTimeWindow.current }
       : undefined;
@@ -226,6 +231,7 @@ export function SessionDetail({
             indicators: data.points,
             indicatorCatalog: catalog.items,
             selectedTimeWindow,
+            latestPitchforkOnly: exportLatestPitchforkOnly,
             events: [],
             equity: [],
             strategyName: runStrategyName(data.run, query.data.strategies),
@@ -274,6 +280,7 @@ export function SessionDetail({
           candles: sourceCandles,
           indicators,
           selectedTimeWindow,
+          latestPitchforkOnly: exportLatestPitchforkOnly,
           run: execution,
           events,
           equity,
@@ -585,6 +592,7 @@ export function SessionDetail({
                 signals={signals}
                 fills={fills}
                 onTimeWindowChange={onTimeWindowChange}
+                onLatestPitchforkOnlyChange={onLatestPitchforkOnlyChange}
                 onSignalsChange={hasRuns ? setSignals : undefined}
                 onFillsChange={hasRuns ? setFills : undefined}
               />

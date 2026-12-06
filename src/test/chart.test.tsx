@@ -1902,3 +1902,96 @@ it("informa a janela aplicada e restaurada ao exportador e remove o destaque ao 
   );
   expect(onTimeWindowChange).toHaveBeenLastCalledWith(undefined);
 });
+
+it("alterna o último garfo confirmado, preserva o histórico e restaura a preferência da sessão", () => {
+  const source = candles.slice(0, 6);
+  const run: Run = {
+    ...runs[0],
+    kind: "analysis",
+    parameters: {
+      indicators_json: JSON.stringify({
+        indicators: [
+          {
+            key: "fork",
+            indicator_id: "PIVOT_PITCHFORK@1",
+            parameters: { left: 3, right: 3 },
+          },
+        ],
+      }),
+    },
+    series_metadata: Object.fromEntries(
+      [
+        "median",
+        "parallel_b",
+        "parallel_c",
+        "a_time_ms",
+        "b_time_ms",
+        "c_time_ms",
+      ].map((key) => [
+        `fork__${key}`,
+        {
+          label: key === "median" ? "Mediana" : key,
+          unit: key.endsWith("time_ms") ? "timestamp_ms" : "price",
+          pane: "price",
+          style: "line",
+        },
+      ]),
+    ),
+  };
+  const indicators = source.map((c, i) => ({
+    open_time_ms: c.open_time_ms,
+    values: {
+      fork__median: String(10 + i),
+      fork__parallel_b: String(20 + i),
+      fork__parallel_c: String(30 + i),
+      fork__a_time_ms: String(source[0].open_time_ms),
+      fork__b_time_ms: String(source[1].open_time_ms),
+      fork__c_time_ms: String(source[i < 3 ? 2 : 3].open_time_ms),
+    },
+  }));
+  const original = structuredClone(indicators);
+  const onLatestPitchforkOnlyChange = vi.fn();
+  const props = {
+    sessionId: "pitchfork-view",
+    candles: source,
+    indicators,
+    run,
+    events: [],
+    equity: [],
+    signals: true,
+    fills: true,
+    onLatestPitchforkOnlyChange,
+  };
+  const medianData = () => {
+    for (let i = mocks.chart.addSeries.mock.calls.length - 1; i >= 0; i--) {
+      const [, options] = mocks.chart.addSeries.mock.calls[i] as unknown as [
+        unknown,
+        { title?: string },
+      ];
+      if (options?.title?.includes("Mediana"))
+        return mocks.chart.addSeries.mock.results[
+          i
+        ].value.setData.mock.calls.at(-1)![0] as {
+          time: number;
+          value?: number;
+        }[];
+    }
+    throw Error("Mediana não criada");
+  };
+  let view = render(<Chart {...props} />);
+  expect(medianData().filter((p) => p.value !== undefined)).toHaveLength(6);
+  openChartOptions();
+  const toggle = screen.getByRole("checkbox", {
+    name: "Exibir somente o último garfo confirmado",
+  });
+  fireEvent.click(toggle);
+  expect(medianData().filter((p) => p.value !== undefined)).toHaveLength(3);
+  expect(onLatestPitchforkOnlyChange).toHaveBeenLastCalledWith(true);
+  fireEvent.click(toggle);
+  expect(medianData().filter((p) => p.value !== undefined)).toHaveLength(6);
+  fireEvent.click(toggle);
+  view.unmount();
+  view = render(<Chart {...props} />);
+  expect(medianData().filter((p) => p.value !== undefined)).toHaveLength(3);
+  expect(indicators).toEqual(original);
+});

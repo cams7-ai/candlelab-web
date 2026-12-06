@@ -5,6 +5,10 @@ import {
   analysisParameterLabel,
   analysisParameterText,
 } from "./analysisPresentation";
+import {
+  canShowLatestPitchfork,
+  latestPitchforkPoints,
+} from "./pitchforkPresentation";
 import { isMinuteSource } from "./indicatorSources";
 import { eventDetails } from "./eventPresentation";
 import {
@@ -69,6 +73,7 @@ export interface RunReport {
   indicators?: Indicator[];
   generatedAt?: Date;
   selectedTimeWindow?: TimeWindowRange;
+  latestPitchforkOnly?: boolean;
 }
 
 // Group consecutive candles into OHLC bars so long histories remain readable on paper.
@@ -96,6 +101,15 @@ export function buildRunPdf(report: RunReport) {
   const selectedTimeWindow = validPdfTimeWindow(report.selectedTimeWindow)
     ? { ...report.selectedTimeWindow }
     : undefined;
+  const showLatestPitchfork =
+    !!report.latestPitchforkOnly && canShowLatestPitchfork(run);
+  const displayedIndicators = showLatestPitchfork
+    ? latestPitchforkPoints(
+        run,
+        report.indicators ?? [],
+        selectedTimeWindow?.end_time_ms,
+      )
+    : (report.indicators ?? []);
   const selectedWindowLabel = selectedTimeWindow
     ? `${utc(selectedTimeWindow.start_time_ms)} a ${utc(selectedTimeWindow.end_time_ms)}`
     : undefined;
@@ -594,6 +608,10 @@ export function buildRunPdf(report: RunReport) {
     renderDefinition(snapshot);
   }
 
+  if (showLatestPitchfork)
+    paragraph(
+      "Apresentação do pitchfork: somente o último garfo confirmado até o fim da janela selecionada ou do processamento. Linhas disponíveis a partir da confirmação de C; histórico calculado preservado.",
+    );
   newPage();
   title(
     isAnalysis(run) ? "Candles da análise" : "Candles e operações executadas",
@@ -604,7 +622,7 @@ export function buildRunPdf(report: RunReport) {
       ? prepareReportPanels(
           run,
           dataset,
-          report.indicators ?? [],
+          displayedIndicators,
           candles,
           originalIndicatorModel,
         )

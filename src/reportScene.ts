@@ -29,6 +29,7 @@ export function reportScene(
   candles: Candle[],
   points: Indicator[],
   run?: Run,
+  options?: { latestPitchforkOnly?: boolean },
 ): ReportScene {
   const scene: ReportScene = {
     shapes: [],
@@ -61,6 +62,7 @@ export function reportScene(
       return Number.isFinite(value) ? value : undefined;
     };
     const id = study.indicator_id;
+    if (id === "PIVOT_PITCHFORK@1" && options?.latestPitchforkOnly) continue;
     const before = scene.shapes.length;
     if (id === "MOON_PHASES@1") {
       const labels = [

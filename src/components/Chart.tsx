@@ -1,3 +1,8 @@
+import {
+  canShowLatestPitchfork,
+  latestPitchforkPoints,
+  pitchforkSelections,
+} from "../pitchforkPresentation";
 import { useSessionViewState } from "../useSessionViewState";
 import { readChartRange, saveChartRange } from "../chartViewState";
 import { SavedTimeWindows } from "./SavedTimeWindows";
@@ -94,6 +99,7 @@ export function Chart({
   onSignalsChange,
   onFillsChange,
   onTimeWindowChange,
+  onLatestPitchforkOnlyChange,
   sessionId,
 }: {
   sessionId?: string;
@@ -108,6 +114,7 @@ export function Chart({
   onSignalsChange?: (enabled: boolean) => void;
   onFillsChange?: (enabled: boolean) => void;
   onTimeWindowChange?: (range: TimeWindowRange | undefined) => void;
+  onLatestPitchforkOnlyChange?: (enabled: boolean) => void;
 }) {
   const [windowOpen, setWindowOpen] = useSessionViewState(
     sessionId,
@@ -147,6 +154,16 @@ export function Chart({
         : undefined,
     );
   }, [timeWindow, onTimeWindowChange]);
+  const [latestPitchforkOnly, setLatestPitchforkOnly] = useSessionViewState(
+    sessionId,
+    "latestPitchforkOnly",
+    false,
+  );
+  const showLatestPitchfork =
+    latestPitchforkOnly && canShowLatestPitchfork(run);
+  useEffect(() => {
+    onLatestPitchforkOnlyChange?.(showLatestPitchfork);
+  }, [showLatestPitchfork, onLatestPitchforkOnlyChange]);
   const originalRange = useRef<LogicalRange | null>(null);
   const originalRangeLoaded = useRef(false);
   if (!originalRangeLoaded.current) {
@@ -170,17 +187,18 @@ export function Chart({
         : sourceCandles,
     [sourceCandles, timeWindow],
   );
-  const indicators = useMemo(
-    () =>
-      timeWindow
-        ? sourceIndicators.filter(
-            (p) =>
-              p.open_time_ms >= timeWindow.start &&
-              p.open_time_ms <= timeWindow.end,
-          )
-        : sourceIndicators,
-    [sourceIndicators, timeWindow],
-  );
+  const indicators = useMemo(() => {
+    const points = showLatestPitchfork
+      ? latestPitchforkPoints(run, sourceIndicators, timeWindow?.end)
+      : sourceIndicators;
+    return timeWindow
+      ? points.filter(
+          (p) =>
+            p.open_time_ms >= timeWindow.start &&
+            p.open_time_ms <= timeWindow.end,
+        )
+      : points;
+  }, [sourceIndicators, timeWindow, showLatestPitchfork, run]);
   const equity = useMemo(
     () =>
       timeWindow
@@ -527,7 +545,9 @@ export function Chart({
       }
       hiddenSceneKeys = new Set<string>();
       if (sceneEnabledRef.current && technicalEnabled) {
-        const scene = reportScene(candles, indicators, run);
+        const scene = reportScene(candles, indicators, run, {
+          latestPitchforkOnly: showLatestPitchfork,
+        });
         setSceneNotes(scene.notes);
         setActiveGaps(scene.gaps);
         setGapLimit(100);
@@ -891,6 +911,7 @@ export function Chart({
     equity,
     run,
     events,
+    showLatestPitchfork,
     timeWindow,
     signals,
     fills,
@@ -1374,6 +1395,27 @@ export function Chart({
           </fieldset>
           <fieldset className="chart-option-group">
             <legend>Desenhos</legend>
+            {pitchforkSelections(run).length > 0 && (
+              <>
+                <label className="toggle">
+                  <input
+                    type="checkbox"
+                    aria-label="Exibir somente o último garfo confirmado"
+                    checked={showLatestPitchfork}
+                    disabled={!canShowLatestPitchfork(run)}
+                    onChange={(event) =>
+                      setLatestPitchforkOnly(event.target.checked)
+                    }
+                  />
+                  Exibir somente o último garfo confirmado
+                </label>
+                <p className="muted">
+                  {canShowLatestPitchfork(run)
+                    ? "Usa as últimas âncoras confirmadas até o fim da janela aplicada. As linhas começam na confirmação de C; o histórico calculado é preservado."
+                    : "Inclua as séries Origem A, Origem B e Origem C no processamento para utilizar esta opção."}
+                </p>
+              </>
+            )}
             <label className="toggle">
               <input
                 type="checkbox"
