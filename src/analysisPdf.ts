@@ -47,6 +47,7 @@ export interface PlotBucket {
   max: number | null;
 }
 export interface PdfSeries {
+  referenceLevel?: number;
   barColors?: string[];
   key: string;
   descriptor: SeriesDescriptor;
@@ -399,6 +400,7 @@ export function prepareReportPanels(
   original: AnalysisPdfModel,
 ): AnalysisPdfModel {
   const metadata: Record<string, SeriesDescriptor> = {};
+  const references = new Map<string, number>();
   const hasVolume = candles.some(
     (c) =>
       c.base_volume != null &&
@@ -429,6 +431,8 @@ export function prepareReportPanels(
   for (const series of source) {
     const layout = chartSeriesLayout(series.key, snapshot, candles, hasVolume);
     if (layout.hidden && series.descriptor.unit !== "timestamp_ms") continue;
+    if (layout.referenceLevel !== undefined)
+      references.set(series.key, layout.referenceLevel);
     metadata[series.key] = {
       ...layout.presentation,
       pane: layout.sharedVolume
@@ -459,6 +463,11 @@ export function prepareReportPanels(
     ),
   }));
   const model = prepareIndicatorPanels(metadata, dataset, normalized);
+  for (const panel of model.panels)
+    for (const series of panel.series) {
+      const referenceLevel = references.get(series.key);
+      if (referenceLevel !== undefined) series.referenceLevel = referenceLevel;
+    }
   const base = model.panels.find(
     (p) => p.pane === "volume_bars" && p.unit === "volume",
   );
@@ -798,6 +807,28 @@ export function drawAnalysisPdf(
           .setLineWidth(0.15)
           .line(left, py(v), left + w, py(v));
         text(axis(v), panel.secondary ? left + w + 2 : margin, py(v) + 1, 7);
+      }
+      const references = new Set(
+        panel.series
+          .filter((series) => series.count > 0)
+          .map((series) => series.referenceLevel)
+          .filter((value): value is number => value !== undefined),
+      );
+      for (const value of references) {
+        if (value < min || value > max) continue;
+        doc.saveGraphicsState();
+        doc
+          .setDrawColor("#7b8790")
+          .setLineWidth(0.25)
+          .setLineDashPattern([1, 1], 0)
+          .line(left, py(value), left + w, py(value));
+        doc.restoreGraphicsState();
+        text(
+          value === 0 ? "Zero" : axis(value),
+          left + w - 10,
+          py(value) - 1,
+          7,
+        );
       }
       drawPdfSeries(doc, panel.series, px, py, w);
     } else

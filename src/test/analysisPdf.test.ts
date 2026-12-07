@@ -6,6 +6,7 @@ import {
   PDF_TIME_BUCKETS,
   prepareReportPanels,
   drawPdfSeries,
+  drawAnalysisPdf,
   PDF_HISTOGRAM_COLORS,
   PDF_SERIES_COLORS,
 } from "../analysisPdf";
@@ -689,4 +690,107 @@ it("PDF aplica o modo de último garfo às linhas e estatísticas sem alterar as
   expect(text).toContain("somente o último garfo confirmado");
   expect(text.match(/3 \/ 6/g)).toHaveLength(6);
   expect(f.points).toEqual(original);
+});
+
+it.each([
+  "CMF@1",
+  "BALANCE_OF_POWER@1",
+  "TREND_STRENGTH@1",
+  "RELATIVE_VIGOR@1",
+  "SMI_ERGODIC@1",
+  "TRUE_STRENGTH@1",
+  "PPO@1",
+  "PVO@1",
+  "TRIX@1",
+  "DPO@1",
+  "MFI@1",
+])(
+  "renders the report zero reference and automatic scale for %s when applicable",
+  (id) => {
+    const f = fixture(3);
+    f.run.parameters.indicators_json = JSON.stringify({
+      indicators: [{ key: "alpha", indicator_id: id, parameters: {} }],
+    });
+    const outputs =
+      id === "SMI_ERGODIC@1"
+        ? ["value", "signal", "histogram"]
+        : ["value", "signal"];
+    f.run.series_metadata = Object.fromEntries(
+      outputs.map((output) => [
+        `alpha__${output}`,
+        {
+          label: `${id} ${output}`,
+          unit: "ratio",
+          pane: output === "histogram" ? "alpha_histogram" : "alpha",
+          style: output === "histogram" ? "histogram" : "line",
+          bounds: [-1, 1],
+        },
+      ]),
+    );
+    f.points.forEach(
+      (point, i) =>
+        (point.values = Object.fromEntries(
+          outputs.map((output) => [`alpha__${output}`, String((i - 1) * 0.1)]),
+        )),
+    );
+    const before = JSON.stringify(f);
+    const model = prepareReportPanels(
+      f.run,
+      f.data,
+      f.points,
+      f.source,
+      prepareAnalysisPdf(f.run, f.data, f.points, f.source),
+    );
+    const automatic = id !== "MFI@1";
+    expect(model.panels).toHaveLength(id === "SMI_ERGODIC@1" ? 2 : 1);
+    for (const panel of model.panels) {
+      expect(panel.range).toEqual(automatic ? [-0.1, 0.1] : [-1, 1]);
+      for (const series of panel.series)
+        expect(series.referenceLevel).toBe(automatic ? 0 : undefined);
+    }
+    const doc = new jsPDF({ orientation: "landscape" });
+    const dash = vi.spyOn(doc, "setLineDashPattern");
+    drawAnalysisPdf(doc, model, () => {
+      doc.addPage();
+    });
+    const references = dash.mock.calls.filter(
+      ([pattern]) => JSON.stringify(pattern) === "[1,1]",
+    );
+    expect(references).toHaveLength(automatic ? model.panels.length : 0);
+    expect(doc.internal.pages.flat().join("\n").includes("(Zero)")).toBe(
+      automatic,
+    );
+    expect(JSON.stringify(f)).toBe(before);
+  },
+);
+
+it("keeps the automatic range when zero is outside the report panel", () => {
+  const f = fixture(3);
+  f.run.parameters.indicators_json = JSON.stringify({
+    indicators: [
+      { key: "alpha", indicator_id: "CMF@1", parameters: { period: 20 } },
+    ],
+  });
+  f.run.series_metadata = {
+    alpha__value: { ...line, unit: "ratio", pane: "alpha", bounds: [-1, 1] },
+  };
+  f.points.forEach(
+    (point, i) => (point.values = { alpha__value: String(0.1 + i * 0.1) }),
+  );
+  const model = prepareReportPanels(
+    f.run,
+    f.data,
+    f.points,
+    f.source,
+    prepareAnalysisPdf(f.run, f.data, f.points, f.source),
+  );
+  expect(model.panels[0].range).toEqual([0.1, 0.30000000000000004]);
+  const doc = new jsPDF({ orientation: "landscape" });
+  const dash = vi.spyOn(doc, "setLineDashPattern");
+  drawAnalysisPdf(doc, model, () => {
+    doc.addPage();
+  });
+  expect(
+    dash.mock.calls.some(([pattern]) => JSON.stringify(pattern) === "[1,1]"),
+  ).toBe(false);
 });
