@@ -817,6 +817,89 @@ it("separa RSI aninhado e usa os limiares do membro interno", () => {
   );
 });
 
+it.each([
+  ["BBTREND@1", "value", "index"],
+  ["AWESOME_OSCILLATOR@1", "value", "price"],
+  ["MACD@1", "histogram", "price"],
+  ["SMI_ERGODIC@1", "histogram", "ratio"],
+  ["NET_VOLUME@1", "value", "volume"],
+])(
+  "distingue barras positivas e negativas de %s sem alterar valores ou lacunas",
+  (id, output, unit) => {
+    const start = mocks.chart.addSeries.mock.calls.length;
+    const key = `indicador_1__${output}`;
+    const points = ["-2", "-1", "0", "3", null, "invalid"].map(
+      (value, index) => ({
+        open_time_ms: candles[index].open_time_ms,
+        values: { [key]: value },
+      }),
+    );
+    const original = structuredClone(points);
+    render(
+      <Chart
+        candles={candles}
+        indicators={points}
+        events={[]}
+        equity={[]}
+        signals={false}
+        fills={false}
+        run={{
+          ...runs[0],
+          kind: "analysis",
+          parameters: {
+            indicators_json: JSON.stringify({
+              indicators: [
+                { key: "indicador_1", indicator_id: id, parameters: {} },
+              ],
+            }),
+          },
+          series_metadata: {
+            [key]: { label: id, unit, pane: "indicador_1", style: "histogram" },
+          },
+        }}
+      />,
+    );
+    const index = mocks.chart.addSeries.mock.calls.findIndex(
+      (call, index) => index >= start && (call as unknown[])[0] === "histogram",
+    );
+    expect(index).toBeGreaterThanOrEqual(start);
+    const positiveColor = (
+      mocks.chart.addSeries.mock.calls[index] as unknown as [
+        unknown,
+        { color: string },
+      ]
+    )[1].color;
+    if (id === "BBTREND@1") expect(positiveColor).toBe("#13dfbe80");
+    expect(
+      mocks.chart.addSeries.mock.results[index].value.setData,
+    ).toHaveBeenCalledWith([
+      {
+        time: chartTime(points[0].open_time_ms),
+        value: -2,
+        color: "#ff626e80",
+      },
+      {
+        time: chartTime(points[1].open_time_ms),
+        value: -1,
+        color: "#ff626e80",
+      },
+      {
+        time: chartTime(points[2].open_time_ms),
+        value: 0,
+        color: positiveColor,
+      },
+      {
+        time: chartTime(points[3].open_time_ms),
+        value: 3,
+        color: positiveColor,
+      },
+      { time: chartTime(points[4].open_time_ms) },
+      { time: chartTime(points[5].open_time_ms) },
+    ]);
+    expect(points).toEqual(original);
+  },
+);
+
 it("renders a new histogram and shared pane from the run's metadata", () => {
   const start = mocks.chart.addSeries.mock.calls.length;
   render(

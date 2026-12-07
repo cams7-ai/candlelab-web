@@ -3,7 +3,13 @@ import {
   latestPitchforkPoints,
   pitchforkSelections,
 } from "../pitchforkPresentation";
-import { candleData, indicatorData, equityData } from "../chartData";
+import {
+  candleData,
+  indicatorData,
+  equityData,
+  histogramData,
+  histogramColors,
+} from "../chartData";
 import { useSessionViewState } from "../useSessionViewState";
 import { readChartRange, saveChartRange } from "../chartViewState";
 import { SavedTimeWindows } from "./SavedTimeWindows";
@@ -735,21 +741,21 @@ export function Chart({
             }
           : {}),
       };
-      const data = indicatorData(indicators, key);
       if (presentation.style === "histogram") {
+        const positiveColor = sharesVolumePane
+          ? palette[index % palette.length]
+          : histogramColors.positive;
         addSeries(
           HistogramSeries,
           {
             ...options,
-            color: sharesVolumePane
-              ? palette[index % palette.length]
-              : "#13dfbe80",
+            color: positiveColor,
             ...(presentation.unit === "volume"
               ? { priceFormat: { type: "volume" as const } }
               : {}),
           },
           paneIndex,
-        ).setData(data);
+        ).setData(histogramData(indicators, key, positiveColor));
       } else {
         const series = addSeries(
           LineSeries,
@@ -757,7 +763,7 @@ export function Chart({
           paneIndex,
         );
         sourceSeries.set(key, series);
-        series.setData(data);
+        series.setData(indicatorData(indicators, key));
         if (presentation.bounds)
           chart
             .priceScale("right", paneIndex)
