@@ -2118,9 +2118,18 @@ it("alterna o último garfo confirmado, preserva o histórico e restaura a prefe
 
 it.each([
   ["CMF@1", [-1, 1], true],
+  ["BALANCE_OF_POWER@1", [-1, 1], true],
+  ["TREND_STRENGTH@1", [-1, 1], true],
+  ["RELATIVE_VIGOR@1", [-1, 1], true],
+  ["SMI_ERGODIC@1", [-1, 1], true],
+  ["TRUE_STRENGTH@1", [-100, 100], true],
+  ["PPO@1", null, true],
+  ["PVO@1", null, true],
+  ["TRIX@1", null, true],
+  ["DPO@1", null, true],
   ["MFI@1", [0, 100], false],
 ] as const)(
-  "applies the visible CMF scale and zero reference without changing %s bounds",
+  "applies the oscillator scale and zero reference without changing %s metadata",
   (id, bounds, automatic) => {
     const start = mocks.chart.addSeries.mock.calls.length;
     const metadata = {
@@ -2128,7 +2137,7 @@ it.each([
       unit: "ratio" as const,
       pane: "indicator",
       style: "line" as const,
-      bounds: [...bounds] as [number, number],
+      bounds: bounds ? ([...bounds] as [number, number]) : null,
     };
     render(
       <Chart
@@ -2182,10 +2191,113 @@ it.each([
       );
     } else {
       expect(options.autoscaleInfoProvider?.()).toEqual({
-        priceRange: { minValue: bounds[0], maxValue: bounds[1] },
+        priceRange: { minValue: bounds![0], maxValue: bounds![1] },
       });
       expect(series.createPriceLine).not.toHaveBeenCalled();
     }
     expect(metadata.bounds).toEqual(bounds);
   },
 );
+
+it("autoscales Ergodic lines and histogram with one zero reference per pane", () => {
+  const start = mocks.chart.addSeries.mock.calls.length;
+  const descriptors = {
+    indicator__value: {
+      label: "Ergodic value",
+      unit: "ratio",
+      pane: "indicator",
+      style: "line",
+      bounds: [-1, 1],
+    },
+    indicator__signal: {
+      label: "Ergodic signal",
+      unit: "ratio",
+      pane: "indicator",
+      style: "line",
+      bounds: [-1, 1],
+    },
+    indicator__histogram: {
+      label: "Ergodic histogram",
+      unit: "ratio",
+      pane: "indicator_histogram",
+      style: "histogram",
+      bounds: [-2, 2],
+    },
+  } as const;
+  const series_metadata = Object.fromEntries(
+    Object.entries(descriptors).map(([key, value]) => [
+      key,
+      { ...value, bounds: [...value.bounds] as [number, number] },
+    ]),
+  );
+  render(
+    <Chart
+      candles={candles}
+      indicators={[
+        {
+          open_time_ms: candles[0].open_time_ms,
+          values: {
+            indicator__value: "0.2",
+            indicator__signal: "0.1",
+            indicator__histogram: "0.1",
+          },
+        },
+      ]}
+      events={[]}
+      equity={[]}
+      run={{
+        ...runs[0],
+        kind: "analysis",
+        parameters: {
+          indicators_json: JSON.stringify({
+            indicators: [
+              {
+                key: "indicator",
+                indicator_id: "SMI_ERGODIC@1",
+                parameters: {},
+              },
+            ],
+          }),
+        },
+        series_metadata,
+      }}
+      signals
+      fills
+    />,
+  );
+  const created = mocks.chart.addSeries.mock.calls.flatMap((call, index) => {
+    const args = call as unknown[];
+    const options = args[1] as {
+      title?: string;
+      autoscaleInfoProvider?: unknown;
+    };
+    return index >= start && options.title?.includes("Ergodic")
+      ? [
+          {
+            type: args[0],
+            pane: args[2],
+            options,
+            series: mocks.chart.addSeries.mock.results[index].value,
+          },
+        ]
+      : [];
+  });
+  expect(created).toHaveLength(3);
+  const lines = created.filter((s) => s.type === "line");
+  const histogram = created.find((s) => s.type === "histogram")!;
+  expect(lines).toHaveLength(2);
+  expect(lines[0].pane).toBe(lines[1].pane);
+  expect(histogram.pane).not.toBe(lines[0].pane);
+  for (const entry of created)
+    expect(entry.options.autoscaleInfoProvider).toBeUndefined();
+  expect(
+    lines.reduce(
+      (count, s) => count + s.series.createPriceLine.mock.calls.length,
+      0,
+    ),
+  ).toBe(1);
+  expect(histogram.series.createPriceLine).toHaveBeenCalledWith(
+    expect.objectContaining({ price: 0, title: "Zero" }),
+  );
+  expect(series_metadata.indicator__histogram.bounds).toEqual([-2, 2]);
+});

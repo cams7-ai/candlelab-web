@@ -742,11 +742,12 @@ export function Chart({
             }
           : {}),
       };
+      let referenceSeries: ReturnType<typeof chart.addSeries>;
       if (presentation.style === "histogram") {
         const positiveColor = sharesVolumePane
           ? palette[index % palette.length]
           : histogramColors.positive;
-        addSeries(
+        referenceSeries = addSeries(
           HistogramSeries,
           {
             ...options,
@@ -756,24 +757,17 @@ export function Chart({
               : {}),
           },
           paneIndex,
-        ).setData(histogramData(indicators, key, positiveColor));
+        );
+        referenceSeries.setData(histogramData(indicators, key, positiveColor));
       } else {
         const series = addSeries(
           LineSeries,
           { ...options, visible: !hiddenSceneKeys.has(key) },
           paneIndex,
         );
+        referenceSeries = series;
         sourceSeries.set(key, series);
         series.setData(indicatorData(indicators, key));
-        if (referenceLevel !== undefined)
-          series.createPriceLine({
-            price: referenceLevel,
-            color: "#9ca3af",
-            lineWidth: 1,
-            lineStyle: LineStyle.Dashed,
-            axisLabelVisible: true,
-            title: "Zero",
-          });
         if (presentation.bounds)
           chart
             .priceScale("right", paneIndex)
@@ -792,6 +786,24 @@ export function Chart({
                 title: k,
               });
             }
+          });
+        }
+      }
+      if (referenceLevel !== undefined) {
+        const referenceKey = JSON.stringify([
+          paneIndex,
+          "zero",
+          referenceLevel,
+        ]);
+        if (!thresholds.has(referenceKey)) {
+          thresholds.add(referenceKey);
+          referenceSeries.createPriceLine({
+            price: referenceLevel,
+            color: "#9ca3af",
+            lineWidth: 1,
+            lineStyle: LineStyle.Dashed,
+            axisLabelVisible: true,
+            title: "Zero",
           });
         }
       }

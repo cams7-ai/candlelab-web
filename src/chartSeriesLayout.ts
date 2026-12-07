@@ -28,6 +28,20 @@ const separateIndicators = new Set([
   "RELATIVE_VOLUME_TIME@1",
   "VOLUME_DELTA_INTRABAR@1",
 ]);
+const zeroCenteredIndicators = new Set([
+  "CMF@1",
+  "BALANCE_OF_POWER@1",
+  "TREND_STRENGTH@1",
+  "RELATIVE_VIGOR@1",
+  "SMI_ERGODIC@1",
+  "TRUE_STRENGTH@1",
+  "PPO@1",
+  "PVO@1",
+  "TRIX@1",
+  "DPO@1",
+]);
+const zeroCenteredOutputs = new Set(["value", "signal", "histogram"]);
+
 const priceIndicators = new Set([
   "VWAP@1",
   "VWMA@1",
@@ -52,8 +66,11 @@ export function chartSeriesLayout(
   );
   const id = selection?.indicator_id;
   const output = selection ? key.slice(selection.key.length + 2) : indicatorKey;
-  const referenceLevel = id === "CMF@1" && output === "value" ? 0 : undefined;
-  // CMF bounds describe its domain; visible values determine the chart scale.
+  const referenceLevel =
+    id && zeroCenteredIndicators.has(id) && zeroCenteredOutputs.has(output)
+      ? 0
+      : undefined;
+  // Domain bounds do not constrain the visible scale of zero-centered oscillators.
   if (referenceLevel !== undefined) presentation.bounds = null;
   const matchingIntrabars =
     id === "UP_DOWN_INTRABAR@1" &&
