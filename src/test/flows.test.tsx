@@ -303,8 +303,48 @@ it("reabre sessão pela URL e troca resumo, parâmetros, eventos e gráfico", as
     expect(screen.getByTestId("chart")).toHaveTextContent("demo-ema"),
   );
 });
+it("lista os processamentos por criação mais recente e mantém essa ordem ao reabrir", async () => {
+  const items = [
+    { ...runs[0], id: "z-antigo", created_at: "2026-12-01T12:00:00Z" },
+    { ...runs[0], id: "legado-sem-data" },
+    { ...runs[1], id: "a-recente", created_at: "2026-12-07T12:00:00Z" },
+  ];
+  server.use(
+    http.get(apiBase + "/sessions/:id/runs", () =>
+      HttpResponse.json({ items, next_cursor: null }),
+    ),
+    http.get(apiBase + "/runs/:id", ({ params }) =>
+      HttpResponse.json(items.find((r) => r.id === params.id)),
+    ),
+    http.get(apiBase + "/runs/:id/series", () =>
+      HttpResponse.json({ items: [], next_cursor: null }),
+    ),
+  );
+  const element = (
+    <SessionDetail id={session.id} runId={items[0].id} navigate={vi.fn()} />
+  );
+  const view = render(element);
+  const checkOrder = async () => {
+    const heading = await screen.findByRole("heading", {
+      name: "Comparar processamentos",
+    });
+    const rows = within(heading.closest("section")!)
+      .getAllByRole("row")
+      .slice(1);
+    expect(rows).toHaveLength(3);
+    expect(rows[0]).toHaveTextContent("a-recente");
+    expect(rows[1]).toHaveTextContent("z-antigo");
+    expect(rows[2]).toHaveTextContent("legado-sem-data");
+  };
+  await checkOrder();
+  view.unmount();
+  render(element);
+  await checkOrder();
+});
+
 it("mantém o novo resultado na comparação ao selecionar outro processamento", async () => {
-  const pending = { ...runs[1], status: "running", summary: null };
+  const completed = { ...runs[1], created_at: "2026-12-07T12:00:00Z" };
+  const pending = { ...completed, status: "running", summary: null };
   let reads = 0;
   server.use(
     http.get(apiBase + "/sessions/:id/runs", () =>
@@ -312,7 +352,7 @@ it("mantém o novo resultado na comparação ao selecionar outro processamento",
     ),
     http.get(apiBase + `/runs/${pending.id}`, () => {
       reads++;
-      return HttpResponse.json(reads === 1 ? pending : runs[1]);
+      return HttpResponse.json(reads === 1 ? pending : completed);
     }),
   );
   location.hash = `/sessions/${session.id}?run=${pending.id}`;
@@ -323,6 +363,9 @@ it("mantém o novo resultado na comparação ao selecionar outro processamento",
     name: "Comparar processamentos",
   }).parentElement!;
   expect(within(comparison).getAllByRole("row")).toHaveLength(3);
+  expect(within(comparison).getAllByRole("row")[1]).toHaveTextContent(
+    pending.id,
+  );
 
   await userEvent.click(
     within(comparison).getByRole("button", {
@@ -333,6 +376,9 @@ it("mantém o novo resultado na comparação ao selecionar outro processamento",
     expect(screen.getByTestId("chart")).toHaveTextContent(runs[0].id),
   );
   expect(within(comparison).getAllByRole("row")).toHaveLength(3);
+  expect(within(comparison).getAllByRole("row")[1]).toHaveTextContent(
+    pending.id,
+  );
 
   await userEvent.click(
     within(comparison).getByRole("button", {
@@ -911,6 +957,150 @@ it("oculta controles e painéis de resultados quando a sessão não tem processa
   ).toBeInTheDocument();
   expect(await screen.findByTestId("chart")).toBeInTheDocument();
 });
+
+it("carrega candles e séries em páginas de 1.000 sem perder registros", async () => {
+  const source = Array.from({ length: 1201 }, (_, index) => ({
+    ...candles[0],
+    open_time_ms: candles[0].open_time_ms + index * 60000,
+  }));
+  const requests: Record<string, number> = {};
+  function page(request: Request, kind: string, items: unknown[]) {
+    const url = new URL(request.url);
+    expect(url.searchParams.get("limit")).toBe("1000");
+    requests[kind] = (requests[kind] ?? 0) + 1;
+    const offset = Number(url.searchParams.get("cursor") ?? 0);
+    return HttpResponse.json({
+      items: items.slice(offset, offset + 1000),
+      next_cursor: offset + 1000 < items.length ? String(offset + 1000) : null,
+    });
+  }
+  server.use(
+    http.get(apiBase + "/datasets/:id/candles", ({ request }) =>
+      page(request, "candles", source),
+    ),
+    http.get(apiBase + "/runs/:id/series", ({ request }) => {
+      const kind = new URL(request.url).searchParams.get("kind")!;
+      return page(
+        request,
+        kind,
+        kind === "indicators"
+          ? source.map((c) => ({ open_time_ms: c.open_time_ms, values: {} }))
+          : [],
+      );
+    }),
+  );
+  render(
+    <SessionDetail id={session.id} runId={runs[0].id} navigate={vi.fn()} />,
+  );
+  await screen.findByText(`Gráfico ${runs[0].id} · 1201 indicadores`);
+  await waitFor(() =>
+    expect(requests).toEqual({
+      candles: 2,
+      indicators: 2,
+      equity: 1,
+      events: 1,
+    }),
+  );
+});
+
+it("reutiliza séries ao voltar ao processamento e recarrega se o snapshot mudar", async () => {
+  const requests: Record<string, number> = {};
+  let changed = false;
+  server.use(
+    http.get(apiBase + "/runs/:id", ({ params }) => {
+      const run = runs.find((r) => r.id === params.id)!;
+      return HttpResponse.json({
+        ...run,
+        completed_at: changed ? "2026-12-07T12:00:00Z" : "2026-12-07T11:00:00Z",
+      });
+    }),
+    http.get(apiBase + "/runs/:id/series", ({ params, request }) => {
+      const kind = new URL(request.url).searchParams.get("kind")!;
+      const key = `${params.id}:${kind}`;
+      requests[key] = (requests[key] ?? 0) + 1;
+      return HttpResponse.json({
+        items:
+          kind === "indicators"
+            ? [{ open_time_ms: candles[0].open_time_ms, values: {} }]
+            : [],
+        next_cursor: null,
+      });
+    }),
+  );
+  const props = { id: session.id, navigate: vi.fn() };
+  const view = render(<SessionDetail {...props} runId={runs[0].id} />);
+  await screen.findByText(`Gráfico ${runs[0].id} · 1 indicadores`);
+  view.rerender(<SessionDetail {...props} runId={runs[1].id} />);
+  await screen.findByText(`Gráfico ${runs[1].id} · 1 indicadores`);
+  view.rerender(<SessionDetail {...props} runId={runs[0].id} />);
+  await screen.findByText(`Gráfico ${runs[0].id} · 1 indicadores`);
+  for (const kind of ["indicators", "equity", "events"])
+    expect(requests[`${runs[0].id}:${kind}`]).toBe(1);
+
+  view.rerender(<SessionDetail {...props} runId={runs[1].id} />);
+  await screen.findByText(`Gráfico ${runs[1].id} · 1 indicadores`);
+  changed = true;
+  view.rerender(<SessionDetail {...props} runId={runs[0].id} />);
+  await screen.findByText(`Gráfico ${runs[0].id} · 1 indicadores`);
+  await waitFor(() => {
+    for (const kind of ["indicators", "equity", "events"])
+      expect(requests[`${runs[0].id}:${kind}`]).toBe(2);
+  });
+});
+
+it.each(["indicators", "equity"])(
+  "aguarda todas as páginas de %s antes de exibir os gráficos, inclusive ao trocar de processamento",
+  async (delayedKind) => {
+    const releases: (() => void)[] = [];
+    const gates = runs.map(
+      () => new Promise<void>((resolve) => releases.push(resolve)),
+    );
+    const pending = vi.fn();
+    server.use(
+      http.get(apiBase + "/runs/:id/series", async ({ params, request }) => {
+        const index = runs.findIndex((run) => run.id === params.id);
+        const url = new URL(request.url);
+        const kind = url.searchParams.get("kind");
+        if (kind === delayedKind && !url.searchParams.has("cursor"))
+          return HttpResponse.json({ items: [], next_cursor: "last-page" });
+        if (kind === delayedKind) {
+          pending(params.id);
+          await gates[index];
+        }
+        return HttpResponse.json({
+          items:
+            kind === "indicators"
+              ? [{ open_time_ms: candles[0].open_time_ms, values: {} }]
+              : [],
+          next_cursor: null,
+        });
+      }),
+    );
+    const view = render(
+      <SessionDetail id={session.id} runId={runs[0].id} navigate={vi.fn()} />,
+    );
+    try {
+      await waitFor(() => expect(pending).toHaveBeenCalledWith(runs[0].id));
+      expect(screen.queryByTestId("chart")).not.toBeInTheDocument();
+      releases[0]();
+      await screen.findByText(`Gráfico ${runs[0].id} · 1 indicadores`);
+      const originalChart = screen.getByTestId("chart");
+
+      view.rerender(
+        <SessionDetail id={session.id} runId={runs[1].id} navigate={vi.fn()} />,
+      );
+      expect(screen.getByTestId("chart")).not.toBeVisible();
+      await waitFor(() => expect(pending).toHaveBeenCalledWith(runs[1].id));
+      expect(screen.getByTestId("chart")).not.toBeVisible();
+      releases[1]();
+      await screen.findByText(`Gráfico ${runs[1].id} · 1 indicadores`);
+      expect(screen.getByTestId("chart")).toBe(originalChart);
+      expect(originalChart).toBeVisible();
+    } finally {
+      releases.forEach((release) => release());
+    }
+  },
+);
 
 it("mantém resultados concluídos e oculta o histórico quando não há eventos", async () => {
   server.use(

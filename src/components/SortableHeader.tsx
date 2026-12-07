@@ -17,6 +17,7 @@ export function useTableSort<T, K extends string>(
     storageKey: string;
     getId: (item: T) => string;
     persistSort?: boolean;
+    newItemsFirst?: boolean;
   },
 ) {
   const sortStorageKey = reorder?.persistSort
@@ -91,8 +92,9 @@ export function useTableSort<T, K extends string>(
     const rank = new Map(order.map((id, index) => [id, index]));
     sorted = [...items].sort(
       (a, b) =>
-        (rank.get(reorder.getId(a)) ?? Infinity) -
-        (rank.get(reorder.getId(b)) ?? Infinity),
+        (rank.get(reorder.getId(a)) ??
+          (reorder.newItemsFirst ? -1 : Infinity)) -
+        (rank.get(reorder.getId(b)) ?? (reorder.newItemsFirst ? -1 : Infinity)),
     );
   }
   const move = (source: string, target: string) => {

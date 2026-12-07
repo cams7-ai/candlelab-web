@@ -13,7 +13,7 @@ import {
   runParameters,
   runStrategyName,
 } from "../combinations";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { allPages, api, request, resource } from "../api";
 import { useQuery } from "../hooks";
 import type {
@@ -30,7 +30,8 @@ import type {
   TimeWindowRange,
 } from "../types";
 import { format, utc } from "../utils";
-import { Chart } from "./Chart";
+import { SynchronizedChart } from "./SynchronizedChart";
+import { SeriesCache } from "../seriesCache";
 import { SeasonalityTables } from "./SeasonalityTables";
 import { AnalysisEffectiveParameters } from "./AnalysisEffectiveParameters";
 import { AuxiliaryData } from "./AuxiliaryData";
@@ -43,6 +44,30 @@ const statusLabels = {
   completed: "Concluído",
   failed: "Falhou",
 };
+const emptyIndicators: Indicator[] = [];
+const emptyEquity: Equity[] = [];
+const emptyEvents: TradeEvent[] = [];
+
+function runCreatedAt(run: Run) {
+  const timestamp = Date.parse(run.created_at ?? "");
+  return Number.isFinite(timestamp) ? timestamp : 0;
+}
+
+// Keep only complete, successful reads, scoped to the open session.
+async function cachedSeries<T>(
+  cache: SeriesCache<T>,
+  key: string,
+  signal: AbortSignal,
+  load: () => Promise<T>,
+): Promise<T> {
+  const cached = cache.get(key);
+  if (cached !== undefined) return cached;
+  const data = await load();
+  if (!signal.aborted) {
+    cache.set(key, data);
+  }
+  return data;
+}
 export function FinancialSummary({ summary }: { summary: Summary }) {
   return (
     <dl>
@@ -76,14 +101,15 @@ export function FinancialSummary({ summary }: { summary: Summary }) {
 async function loadChartSeries(id: string, signal: AbortSignal) {
   const path = `/runs/${resource(id)}/series`;
   const [indicators, equity] = await Promise.all([
-    allPages<Indicator>(path + "?kind=indicators", signal, (i) =>
+    allPages<Indicator>(path + "?kind=indicators&limit=1000", signal, (i) =>
       String(i.open_time_ms),
     ),
-    allPages<Equity>(path + "?kind=equity", signal, (e) =>
+    allPages<Equity>(path + "?kind=equity&limit=1000", signal, (e) =>
       String(e.open_time_ms),
     ),
   ]);
   return {
+    runId: id,
     indicators: indicators.sort((a, b) => a.open_time_ms - b.open_time_ms),
     equity: equity.sort((a, b) => a.open_time_ms - b.open_time_ms),
   };
@@ -109,7 +135,7 @@ export function SessionDetail({
         request<{ items: Strategy[] }>("/strategies", { signal }),
         allPages<Run>(`/sessions/${resource(id)}/runs`, signal, (r) => r.id),
         allPages<Candle>(
-          `/datasets/${resource(session.dataset_id)}/candles`,
+          `/datasets/${resource(session.dataset_id)}/candles?limit=1000`,
           signal,
           (c) => String(c.open_time_ms),
         ),
@@ -130,6 +156,17 @@ export function SessionDetail({
       ? runId
       : query.data?.runs.find((r) => !deletedIds.includes(r.id))?.id;
   const [run, setRun] = useState<Run>();
+  const chartCache = useRef(
+    new SeriesCache<Awaited<ReturnType<typeof loadChartSeries>>>(),
+  );
+  const eventCache = useRef(new SeriesCache<TradeEvent[]>(4 * 1024 * 1024));
+  useEffect(() => {
+    chartCache.current.clear();
+    eventCache.current.clear();
+  }, [id]);
+  // Includes completion timestamps and metadata from the fresh run detail,
+  // so a changed result cannot reuse the previous snapshot's series.
+  const seriesCacheKey = useMemo(() => JSON.stringify(run), [run]);
   const [updatedRuns, setUpdatedRuns] = useState<Record<string, Run>>({});
   const [pollError, setPollError] = useState<unknown>();
   const [retry, setRetry] = useState(0);
@@ -321,26 +358,40 @@ export function SessionDetail({
       clearTimeout(timer);
     };
   }, [selectedId, id, retry]);
-  const series = useQuery(
+  const series = useQuery<{
+    runId?: string;
+    indicators: Indicator[];
+    equity: Equity[];
+  }>(
     (signal) =>
-      run?.status === "completed"
-        ? loadChartSeries(run.id, signal)
-        : Promise.resolve({ indicators: [], equity: [] }),
-    [run?.id, run?.status],
+      run?.id === selectedId && run?.status === "completed"
+        ? cachedSeries(chartCache.current, seriesCacheKey, signal, () =>
+            loadChartSeries(run.id, signal),
+          )
+        : Promise.resolve({ runId: undefined, indicators: [], equity: [] }),
+    [selectedId, run?.id, run?.status, seriesCacheKey],
   );
   const eventSeries = useQuery(
     async (signal) => {
-      if (run?.status !== "completed") return [];
-      const events = await allPages<TradeEvent>(
-        `/runs/${resource(run.id)}/series?kind=events`,
+      if (run?.id !== selectedId || run?.status !== "completed")
+        return emptyEvents;
+      return cachedSeries(
+        eventCache.current,
+        seriesCacheKey,
         signal,
-        (event) => event.id,
-      );
-      return events.sort(
-        (a, b) => a.open_time_ms - b.open_time_ms || a.seq - b.seq,
+        async () => {
+          const events = await allPages<TradeEvent>(
+            `/runs/${resource(run.id)}/series?kind=events&limit=1000`,
+            signal,
+            (event) => event.id,
+          );
+          return events.sort(
+            (a, b) => a.open_time_ms - b.open_time_ms || a.seq - b.seq,
+          );
+        },
       );
     },
-    [run?.id, run?.status],
+    [selectedId, run?.id, run?.status, seriesCacheKey],
   );
   const name = (r: Run) =>
     `${runStrategyName(r, query.data?.strategies)} · ${r.strategy_id}`;
@@ -359,9 +410,19 @@ export function SessionDetail({
     (r) => !deletedIds.includes(r.id),
   );
   const hasRuns = runs.length > 0;
-  const completedRuns = runs.filter(
-    (r) => r.status === "completed" && (r.summary || isAnalysis(r)),
+  // Candles belong to the session and arrive before the selected run's series.
+  // Check the result's identity too: query state resets in an effect after selection.
+  const chartLoading = Boolean(
+    selectedId &&
+      !pollError &&
+      (run?.id !== selectedId ||
+        (run?.status === "completed" &&
+          (series.loading ||
+            (!series.error && series.data?.runId !== selectedId)))),
   );
+  const completedRuns = runs
+    .filter((r) => r.status === "completed" && (r.summary || isAnalysis(r)))
+    .sort((a, b) => runCreatedAt(b) - runCreatedAt(a));
   const parameterEntries = (r: Run) => [
     ...runAuxiliaryFiles(r).map(([label, filename]) => `${label}: ${filename}`),
     ...runParameters(r)
@@ -385,7 +446,11 @@ export function SessionDetail({
     },
     undefined,
     undefined,
-    { storageKey: `session-runs:${id}`, getId: (r) => r.id },
+    {
+      storageKey: `session-runs:${id}`,
+      getId: (r) => r.id,
+      newItemsFirst: true,
+    },
   );
   if (query.loading) return <Loading />;
   if (query.error)
@@ -401,6 +466,8 @@ export function SessionDetail({
     try {
       await api.deleteRun(result.id, controller.signal);
       if (controller.signal.aborted) return;
+      chartCache.current.clear();
+      eventCache.current.clear();
       setDeletedIds((previous) => [...previous, result.id]);
       setDeleteTarget(undefined);
       if (selectedId === result.id) {
@@ -575,30 +642,32 @@ export function SessionDetail({
               retry={series.retry}
             />
           )}
-          {series.loading && run?.status === "completed" && <Loading />}
           <div className="panel chart-panel">
             {!query.data.candles.length ? (
               <Empty>Nenhum candle disponível.</Empty>
             ) : (
-              <Chart
+              <SynchronizedChart
                 key={id}
-                sessionId={id}
-                candles={query.data.candles}
-                indicators={series.data?.indicators ?? []}
-                events={eventSeries.data ?? []}
-                equity={series.data?.equity ?? []}
-                run={run}
-                feeRate={query.data.session.fee_rate}
-                signals={signals}
-                fills={fills}
-                onTimeWindowChange={onTimeWindowChange}
-                onLatestPitchforkOnlyChange={onLatestPitchforkOnlyChange}
-                onSignalsChange={hasRuns ? setSignals : undefined}
-                onFillsChange={hasRuns ? setFills : undefined}
+                loading={chartLoading}
+                chartProps={{
+                  sessionId: id,
+                  candles: query.data.candles,
+                  indicators: series.data?.indicators ?? emptyIndicators,
+                  events: eventSeries.data ?? emptyEvents,
+                  equity: series.data?.equity ?? emptyEquity,
+                  run,
+                  feeRate: query.data.session.fee_rate,
+                  signals,
+                  fills,
+                  onTimeWindowChange,
+                  onLatestPitchforkOnlyChange,
+                  onSignalsChange: hasRuns ? setSignals : undefined,
+                  onFillsChange: hasRuns ? setFills : undefined,
+                }}
               />
             )}
           </div>
-          {!series.loading && !series.error && (
+          {!chartLoading && !series.loading && !series.error && (
             <SeasonalityTables
               run={run}
               points={series.data?.indicators ?? []}

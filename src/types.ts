@@ -127,6 +127,7 @@ export interface SeriesDescriptor {
   threshold_parameters?: string[];
 }
 export interface Run {
+  created_at?: string | null;
   kind?: "backtest" | "analysis";
   policy?: Record<string, string>;
   dataset_snapshot?: Record<string, string>;

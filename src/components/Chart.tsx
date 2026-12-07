@@ -3,6 +3,7 @@ import {
   latestPitchforkPoints,
   pitchforkSelections,
 } from "../pitchforkPresentation";
+import { candleData, indicatorData, equityData } from "../chartData";
 import { useSessionViewState } from "../useSessionViewState";
 import { readChartRange, saveChartRange } from "../chartViewState";
 import { SavedTimeWindows } from "./SavedTimeWindows";
@@ -25,7 +26,14 @@ import { calendarSeriesKeys } from "../seasonality";
 import { isAnalysis } from "../analysis";
 import { chartSeriesLayout } from "../chartSeriesLayout";
 import { Icon } from "./Icon";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { visibleAverageIndex, type VisibleAverage } from "../visibleAverage";
 import { format, utc } from "../utils";
 import {
@@ -37,6 +45,10 @@ import {
   LineStyle,
   LineType,
   type IChartApi,
+  type ISeriesApi,
+  type SeriesDefinition,
+  type SeriesType,
+  type SeriesPartialOptionsMap,
   type IPriceLine,
   type MouseEventParams,
   type UTCTimestamp,
@@ -256,44 +268,80 @@ export function Chart({
     }
     setTimeWindow({ start: range.start_time_ms, end: range.end_time_ms });
   }
-  const hasCandleVolume = candles.some(
-    (c) =>
-      c.base_volume != null &&
-      Number.isFinite(Number(c.base_volume)) &&
-      Number(c.base_volume) >= 0,
+  const hasCandleVolume = useMemo(
+    () =>
+      candles.some(
+        (c) =>
+          c.base_volume != null &&
+          Number.isFinite(Number(c.base_volume)) &&
+          Number(c.base_volume) >= 0,
+      ),
+    [candles],
   );
-  const seriesKeys = Array.from(
-    new Set(indicators.flatMap((point) => Object.keys(point.values))),
+  const seriesKeys = useMemo(
+    () =>
+      Array.from(
+        new Set(indicators.flatMap((point) => Object.keys(point.values))),
+      ),
+    [indicators],
   );
-  const seriesLayouts = new Map(
-    seriesKeys.map((key) => [
-      key,
-      chartSeriesLayout(key, run, candles, hasCandleVolume),
-    ]),
+  const seriesLayouts = useMemo(
+    () =>
+      new Map(
+        seriesKeys.map((key) => [
+          key,
+          chartSeriesLayout(key, run, candles, hasCandleVolume),
+        ]),
+      ),
+    [seriesKeys, run, candles, hasCandleVolume],
   );
-  const volumeLegend = seriesKeys.flatMap((key, index) => {
-    const { presentation, sharedVolume, quoteVolume, hidden } =
-      seriesLayouts.get(key)!;
-    if (
-      !sharedVolume ||
-      hidden ||
-      !indicators.some(
-        (point) =>
-          point.values[key] != null &&
-          Number.isFinite(Number(point.values[key])),
-      )
-    )
-      return [];
-    const { prefix } = indicatorContext(run, key);
-    return [
-      {
-        key,
-        label: prefix + presentation.label,
-        quoteVolume,
-        color: palette[index % palette.length],
-      },
-    ];
-  });
+  const volumeLegend = useMemo(
+    () =>
+      seriesKeys.flatMap((key, index) => {
+        const { presentation, sharedVolume, quoteVolume, hidden } =
+          seriesLayouts.get(key)!;
+        if (
+          !sharedVolume ||
+          hidden ||
+          !indicators.some(
+            (point) =>
+              point.values[key] != null &&
+              Number.isFinite(Number(point.values[key])),
+          )
+        )
+          return [];
+        const { prefix } = indicatorContext(run, key);
+        return [
+          {
+            key,
+            label: prefix + presentation.label,
+            quoteVolume,
+            color: palette[index % palette.length],
+          },
+        ];
+      }),
+    [seriesKeys, seriesLayouts, indicators, run],
+  );
+  const volumeData = useMemo(
+    () =>
+      candles.map((c) => {
+        const value = Number(c.base_volume);
+        const time = chartTime(c.open_time_ms);
+        return c.base_volume == null || !Number.isFinite(value) || value < 0
+          ? { time }
+          : {
+              time,
+              value,
+              color:
+                Number(c.close) >= Number(c.open) ? "#13dfbe80" : "#ff626e80",
+            };
+      }),
+    [candles],
+  );
+  const preparedVolumeGroups = useMemo(
+    () => volumeCandleGroups(indicators, run?.series_metadata),
+    [indicators, run?.series_metadata],
+  );
   const hasQuoteVolume = volumeLegend.some((item) => item.quoteVolume);
   const optionsId = useId();
   const optionsButton = useRef<HTMLButtonElement>(null);
@@ -333,6 +381,8 @@ export function Chart({
     };
   const host = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
+  const priceRef = useRef<ISeriesApi<"Candlestick"> | null>(null);
+  const loadedCandles = useRef<Candle[]>();
   const markersRef = useRef<TradeMarkersPrimitive | null>(null);
   const executionLinesRef = useRef<ExecutionLinesPrimitive[]>([]);
   const [hoveredTrade, setHoveredTrade] = useState<{
@@ -419,54 +469,73 @@ export function Chart({
       to: center + halfRange,
     });
   }
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!host.current) return;
-    const chart = createChart(host.current, {
-      autoSize: true,
-      height: 580,
-      layout: {
-        background: { type: ColorType.Solid, color: "#0c1a24" },
-        textColor: "#bbcad5",
-        panes: { separatorColor: "#36505e", enableResize: true },
-      },
-      grid: {
-        vertLines: { color: "#213540" },
-        horzLines: { color: "#213540" },
-      },
-      rightPriceScale: {
-        borderColor: "#36505e",
-        scaleMargins: { top: 0.08, bottom: 0.08 },
-      },
-      // Chart-wide axis width is determined from the first pane.
+    if (!chartRef.current) {
+      const chart = createChart(host.current, {
+        autoSize: true,
+        height: 580,
+        layout: {
+          background: { type: ColorType.Solid, color: "#0c1a24" },
+          textColor: "#bbcad5",
+          panes: { separatorColor: "#36505e", enableResize: true },
+        },
+        grid: {
+          vertLines: { color: "#213540" },
+          horzLines: { color: "#213540" },
+        },
+        rightPriceScale: {
+          borderColor: "#36505e",
+          scaleMargins: { top: 0.08, bottom: 0.08 },
+        },
+        // Chart-wide axis width is determined from the first pane.
+        leftPriceScale: {
+          visible: technicalEnabled && hasQuoteVolume,
+          minimumWidth: 72,
+          borderColor: "#36505e",
+        },
+        timeScale: {
+          borderColor: "#36505e",
+          timeVisible: true,
+          secondsVisible: false,
+        },
+        localization: { locale: "pt-BR" },
+        crosshair: { mode: 0 },
+      });
+      chartRef.current = chart;
+      const price = chart.addSeries(CandlestickSeries, {
+        upColor: "#13dfbe",
+        downColor: "#ff626e",
+        borderVisible: false,
+        wickUpColor: "#13dfbe",
+        wickDownColor: "#ff626e",
+      });
+      priceRef.current = price;
+    }
+    const chart = chartRef.current!;
+    const price = priceRef.current!;
+    chart.applyOptions({
       leftPriceScale: {
         visible: technicalEnabled && hasQuoteVolume,
         minimumWidth: 72,
-        borderColor: "#36505e",
       },
-      timeScale: {
-        borderColor: "#36505e",
-        timeVisible: true,
-        secondsVisible: false,
-      },
-      localization: { locale: "pt-BR" },
-      crosshair: { mode: 0 },
+      rightPriceScale: { scaleMargins: { top: 0.08, bottom: 0.08 } },
     });
-    chartRef.current = chart;
-    const price = chart.addSeries(CandlestickSeries, {
-      upColor: "#13dfbe",
-      downColor: "#ff626e",
-      borderVisible: false,
-      wickUpColor: "#13dfbe",
-      wickDownColor: "#ff626e",
-    });
-    const priceData = candles.map((c) => ({
-      time: chartTime(c.open_time_ms),
-      open: Number(c.open),
-      high: Number(c.high),
-      low: Number(c.low),
-      close: Number(c.close),
-    }));
-    price.setData(priceData);
+    const removeSeries: (() => void)[] = [];
+    const addSeries = <T extends SeriesType>(
+      definition: SeriesDefinition<T>,
+      options?: SeriesPartialOptionsMap[T],
+      paneIndex?: number,
+    ) => {
+      const series = chart.addSeries(definition, options, paneIndex);
+      removeSeries.push(() => chart.removeSeries(series));
+      return series;
+    };
+    const priceData = candleData(candles);
+    if (loadedCandles.current !== candles) {
+      price.setData(priceData);
+      loadedCandles.current = candles;
+    }
     let customBars: ReturnType<typeof chart.addCustomSeries> | undefined;
     let styleActive = true;
     const updateBarStyle = () => {
@@ -478,6 +547,8 @@ export function Chart({
             { priceLineVisible: false, lastValueVisible: false },
             0,
           );
+          const customSeries = customBars;
+          removeSeries.push(() => chart.removeSeries(customSeries));
           customBars.setData(priceData);
           // Keep the original price source first and indicator lines above the bars.
           customBars.setSeriesOrder(1);
@@ -564,11 +635,9 @@ export function Chart({
     updateScene();
     const markers = new TradeMarkersPrimitive(price, candles);
     markersRef.current = markers;
-    const keys = Array.from(
-      new Set(indicators.flatMap((i) => Object.keys(i.values))),
-    );
+    const keys = seriesKeys;
     const tableKeys = calendarSeriesKeys(run);
-    const volumeGroups = volumeCandleGroups(indicators, run?.series_metadata);
+    const volumeGroups = preparedVolumeGroups;
     const renderedVolume = new Set<string>();
     let pane = 1;
     let volumePane: number | undefined;
@@ -611,36 +680,34 @@ export function Chart({
       );
       if (volumeGroup) {
         if (!renderedVolume.has(volumeGroup.prefix)) {
-          chart
-            .addSeries(
-              CandlestickSeries,
-              {
-                upColor: "#13dfbe",
-                downColor: "#ff626e",
-                borderVisible: false,
-                wickUpColor: "#13dfbe",
-                wickDownColor: "#ff626e",
-                priceLineVisible: false,
-                lastValueVisible: !sharesVolumePane,
-                title: sharesVolumePane ? "" : volumeGroup.prefix,
-                priceFormat: { type: "volume" },
-                priceScaleId,
-              },
-              paneIndex,
-            )
-            .setData(
-              volumeGroup.candles.map((c) =>
-                c.open === undefined
-                  ? { time: chartTime(c.open_time_ms) }
-                  : {
-                      time: chartTime(c.open_time_ms),
-                      open: c.open,
-                      high: c.high!,
-                      low: c.low!,
-                      close: c.close!,
-                    },
-              ),
-            );
+          addSeries(
+            CandlestickSeries,
+            {
+              upColor: "#13dfbe",
+              downColor: "#ff626e",
+              borderVisible: false,
+              wickUpColor: "#13dfbe",
+              wickDownColor: "#ff626e",
+              priceLineVisible: false,
+              lastValueVisible: !sharesVolumePane,
+              title: sharesVolumePane ? "" : volumeGroup.prefix,
+              priceFormat: { type: "volume" },
+              priceScaleId,
+            },
+            paneIndex,
+          ).setData(
+            volumeGroup.candles.map((c) =>
+              c.open === undefined
+                ? { time: chartTime(c.open_time_ms) }
+                : {
+                    time: chartTime(c.open_time_ms),
+                    open: c.open,
+                    high: c.high!,
+                    low: c.low!,
+                    close: c.close!,
+                  },
+            ),
+          );
           renderedVolume.add(volumeGroup.prefix);
         }
         return;
@@ -668,29 +735,23 @@ export function Chart({
             }
           : {}),
       };
-      const data = indicators.map((i) =>
-        i.values[key] == null || !Number.isFinite(Number(i.values[key]))
-          ? { time: chartTime(i.open_time_ms) }
-          : { time: chartTime(i.open_time_ms), value: Number(i.values[key]) },
-      );
+      const data = indicatorData(indicators, key);
       if (presentation.style === "histogram") {
-        chart
-          .addSeries(
-            HistogramSeries,
-            {
-              ...options,
-              color: sharesVolumePane
-                ? palette[index % palette.length]
-                : "#13dfbe80",
-              ...(presentation.unit === "volume"
-                ? { priceFormat: { type: "volume" as const } }
-                : {}),
-            },
-            paneIndex,
-          )
-          .setData(data);
+        addSeries(
+          HistogramSeries,
+          {
+            ...options,
+            color: sharesVolumePane
+              ? palette[index % palette.length]
+              : "#13dfbe80",
+            ...(presentation.unit === "volume"
+              ? { priceFormat: { type: "volume" as const } }
+              : {}),
+          },
+          paneIndex,
+        ).setData(data);
       } else {
-        const series = chart.addSeries(
+        const series = addSeries(
           LineSeries,
           { ...options, visible: !hiddenSceneKeys.has(key) },
           paneIndex,
@@ -722,20 +783,9 @@ export function Chart({
       if (isQuoteVolume)
         chart.priceScale("left", paneIndex).applyOptions({ visible: true });
     });
-    const volumeData = candles.map((c) => {
-      const value = Number(c.base_volume);
-      const time = chartTime(c.open_time_ms);
-      return c.base_volume == null || !Number.isFinite(value) || value < 0
-        ? { time }
-        : {
-            time,
-            value,
-            color:
-              Number(c.close) >= Number(c.open) ? "#13dfbe80" : "#ff626e80",
-          };
-    });
+
     if (volumeEnabled && volumeData.some((point) => "value" in point)) {
-      const volume = chart.addSeries(
+      const volume = addSeries(
         HistogramSeries,
         {
           title: "",
@@ -750,7 +800,7 @@ export function Chart({
       volume.setSeriesOrder(0);
     }
     if (equityEnabled && equity.length) {
-      const s = chart.addSeries(
+      const s = addSeries(
         LineSeries,
         {
           color: "#7caafc",
@@ -759,12 +809,7 @@ export function Chart({
         },
         pane++,
       );
-      s.setData(
-        equity.map((e) => ({
-          time: chartTime(e.open_time_ms),
-          value: Number(e.equity),
-        })),
-      );
+      s.setData(equityData(equity));
     }
     const executionLines = chart.panes().map((p, index) => {
       p.setStretchFactor(index === 0 ? 350 : 120);
@@ -841,13 +886,12 @@ export function Chart({
       if (updateAverageRef.current === updateAverage)
         updateAverageRef.current = null;
       if (averageLine) price.removePriceLine(averageLine);
-      chartRef.current = null;
       markersRef.current = null;
       executionLinesRef.current = [];
       for (const { pane, primitive } of executionLines)
         pane.detachPrimitive(primitive);
       markers.detach();
-      chart.remove();
+      for (const remove of removeSeries.reverse()) remove();
     };
   }, [
     candles,
@@ -857,7 +901,21 @@ export function Chart({
     technicalEnabled,
     volumeEnabled,
     equityEnabled,
+    seriesKeys,
+    seriesLayouts,
+    hasQuoteVolume,
+    preparedVolumeGroups,
+    volumeData,
   ]);
+  useLayoutEffect(
+    () => () => {
+      chartRef.current?.remove();
+      chartRef.current = null;
+      priceRef.current = null;
+      loadedCandles.current = undefined;
+    },
+    [],
+  );
   useEffect(() => {
     const markers = markersFor(
       events,

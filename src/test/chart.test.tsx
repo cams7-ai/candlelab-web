@@ -27,6 +27,8 @@ const mocks = vi.hoisted(() => {
     setVisibleLogicalRange: vi.fn(),
   };
   const chart = {
+    applyOptions: vi.fn(),
+    removeSeries: vi.fn(),
     addCustomSeries: vi.fn(() => series()),
     addSeries: vi.fn((type: unknown) => {
       const s = type === "candles" ? price : series();
@@ -84,6 +86,40 @@ vi.mock("../tradeMarkersPrimitive", async (importOriginal) => {
 import type { Run } from "../types";
 import { Chart, chartTime, markersFor } from "../components/Chart";
 import { tradeColors } from "../tradeOutcomes";
+it("reutiliza gráfico, candles e pontos preparados ao alternar processamentos", () => {
+  const first = makeSeries(runs[0], candles);
+  const second = makeSeries(runs[1], candles);
+  const creations = vi.mocked(createChart).mock.calls.length;
+  const candleWrites = mocks.price.setData.mock.calls.length;
+  const removals = mocks.chart.remove.mock.calls.length;
+  const lineStart = mocks.lines.length;
+  const view = render(
+    <Chart candles={candles} {...first} run={runs[0]} signals fills />,
+  );
+  const firstLine = mocks.lines[lineStart];
+  const prepared = firstLine.setData.mock.calls[0][0];
+  view.rerender(
+    <Chart candles={candles} {...second} run={runs[1]} signals fills />,
+  );
+  expect(createChart).toHaveBeenCalledTimes(creations + 1);
+  expect(mocks.price.setData).toHaveBeenCalledTimes(candleWrites + 1);
+  expect(mocks.chart.removeSeries).toHaveBeenCalledWith(firstLine);
+  expect(mocks.chart.remove).toHaveBeenCalledTimes(removals);
+  const start = mocks.lines.length;
+  view.rerender(
+    <Chart candles={candles} {...first} run={runs[0]} signals fills />,
+  );
+  expect(mocks.lines[start].setData.mock.calls[0][0]).toBe(prepared);
+  expect(mocks.price.setData).toHaveBeenCalledTimes(candleWrites + 1);
+  view.rerender(
+    <Chart candles={candles.slice(1)} {...first} run={runs[0]} signals fills />,
+  );
+  expect(mocks.price.setData).toHaveBeenCalledTimes(candleWrites + 2);
+  expect(createChart).toHaveBeenCalledTimes(creations + 1);
+  view.unmount();
+  expect(mocks.chart.remove).toHaveBeenCalledTimes(removals + 1);
+});
+
 it("exibe o volume original dos candles mesmo sem indicadores", () => {
   const source = [
     { ...candles[0], open: "10", close: "11", base_volume: "125.5" },
@@ -193,12 +229,12 @@ it("sobrepõe indicadores às barras de volume com escalas próprias para BTC e 
       }),
     }),
   );
-  expect(calls).toHaveLength(4);
-  expect(calls.slice(1).map((call) => call[2])).toEqual([1, 1, 1]);
-  expect(calls[1][1]).toMatchObject({ priceScaleId: "left" });
-  expect(calls[2][1]).toMatchObject({ priceScaleId: "right" });
-  expect(calls[3][0]).toBe("histogram");
-  for (const call of calls.slice(1))
+  expect(calls).toHaveLength(3);
+  expect(calls.map((call) => call[2])).toEqual([1, 1, 1]);
+  expect(calls[0][1]).toMatchObject({ priceScaleId: "left" });
+  expect(calls[1][1]).toMatchObject({ priceScaleId: "right" });
+  expect(calls[2][0]).toBe("histogram");
+  for (const call of calls)
     expect(call[1]).toMatchObject({ lastValueVisible: false, title: "" });
   const legend = screen.getByRole("group", {
     name: "Legenda do painel de volume",
@@ -210,7 +246,7 @@ it("sobrepõe indicadores às barras de volume com escalas próprias para BTC e 
     "Volume 24h (USDT) · moeda de cotação · eixo esquerdo",
   );
   expect(
-    mocks.chart.addSeries.mock.results[volumeStart + 3].value.setSeriesOrder,
+    mocks.chart.addSeries.mock.results[volumeStart + 2].value.setSeriesOrder,
   ).toHaveBeenCalledWith(0);
   scale.mockRestore();
 });
@@ -267,8 +303,8 @@ it("mantém ADL acumulado em painel próprio sem misturá-lo ao volume por candl
   const calls = mocks.chart.addSeries.mock.calls.slice(
     volumeStart,
   ) as unknown[][];
-  expect(calls).toHaveLength(4);
-  expect(calls[1]).toEqual([
+  expect(calls).toHaveLength(3);
+  expect(calls[0]).toEqual([
     "line",
     expect.objectContaining({
       title: "ADL",
@@ -277,10 +313,10 @@ it("mantém ADL acumulado em painel próprio sem misturá-lo ao volume por candl
     }),
     1,
   ]);
+  expect(calls[1][2]).toBe(2);
   expect(calls[2][2]).toBe(2);
-  expect(calls[3][2]).toBe(2);
   expect(
-    mocks.chart.addSeries.mock.results[volumeStart + 1].value.setData,
+    mocks.chart.addSeries.mock.results[volumeStart].value.setData,
   ).toHaveBeenCalledWith([
     { time: chartTime(points[0].open_time_ms), value: -12214.79 },
   ]);
@@ -354,13 +390,13 @@ it("organiza uma análise mista sem duplicar barras ou unir acumulativos e oscil
   const calls = mocks.chart.addSeries.mock.calls.slice(
     volumeStart,
   ) as unknown[][];
-  // Price, mean, OBV, CVD, PVO + signal, VWMA, net, taker x3, original bars.
-  expect(calls).toHaveLength(12);
+  // The price series is retained. Rebuild mean, OBV, CVD, PVO + signal, VWMA, net, taker x3, original bars.
+  expect(calls).toHaveLength(11);
   expect(calls.map((call) => call[2] ?? 0)).toEqual([
-    0, 1, 2, 3, 4, 4, 0, 1, 1, 1, 1, 1,
+    1, 2, 3, 4, 4, 0, 1, 1, 1, 1, 1,
   ]);
-  expect(calls[1][0]).toBe("line");
-  expect(calls[11][0]).toBe("histogram");
+  expect(calls[0][0]).toBe("line");
+  expect(calls[10][0]).toBe("histogram");
   const legend = screen.getByRole("group", {
     name: "Legenda do painel de volume",
   });
@@ -369,7 +405,7 @@ it("organiza uma análise mista sem duplicar barras ou unir acumulativos e oscil
   for (const label of ["obv", "cvd", "pvo", "vwma"])
     expect(legend).not.toHaveTextContent(label);
   const takerColors = calls
-    .slice(8, 11)
+    .slice(7, 10)
     .map((call) => (call[1] as { color: string }).color);
   expect(new Set(takerColors).size).toBe(3);
 });
@@ -430,12 +466,12 @@ it("controla indicadores, operações e volume com os padrões solicitados e pre
   });
   expect(
     mocks.chart.addSeries.mock.calls.slice(start).map((call) => call[0]),
-  ).toEqual(["candles", "line", "histogram", "line"]);
+  ).toEqual(["line", "histogram", "line"]);
   start = mocks.chart.addSeries.mock.calls.length;
   fireEvent.click(technical);
   expect(
     mocks.chart.addSeries.mock.calls.slice(start).map((call) => call[0]),
-  ).toEqual(["candles", "histogram", "line"]);
+  ).toEqual(["histogram", "line"]);
   const creations = vi.mocked(createChart).mock.calls.length;
   fireEvent.click(operations);
   expect(mocks.setMarkers).toHaveBeenLastCalledWith([]);
@@ -446,12 +482,12 @@ it("controla indicadores, operações e volume com os padrões solicitados e pre
   fireEvent.click(volume);
   expect(
     mocks.chart.addSeries.mock.calls.slice(start).map((call) => call[0]),
-  ).toEqual(["candles", "line"]);
+  ).toEqual(["line"]);
   start = mocks.chart.addSeries.mock.calls.length;
   fireEvent.click(equity);
   expect(
     mocks.chart.addSeries.mock.calls.slice(start).map((call) => call[0]),
-  ).toEqual(["candles"]);
+  ).toEqual([]);
   fireEvent.click(equity);
   expect(equity).toBeChecked();
   fireEvent.click(technical);
@@ -689,9 +725,10 @@ it("usa painel RSI de 0 a 100, limiar efetivo, lacunas e limpa o gráfico", () =
     />,
   );
   expect(mocks.detach).toHaveBeenCalledTimes(1);
-  expect(mocks.chart.remove).toHaveBeenCalledTimes(1);
+  expect(mocks.chart.remove).not.toHaveBeenCalled();
+  expect(mocks.chart.removeSeries).toHaveBeenCalledWith(rsi);
   view.unmount();
-  expect(mocks.chart.remove).toHaveBeenCalledTimes(2);
+  expect(mocks.chart.remove).toHaveBeenCalledTimes(1);
 });
 
 it("mantém fills ETH no histórico sem plotá-los na escala de BTC", () => {
@@ -1380,12 +1417,12 @@ it("omite painéis de indicadores sem valores e preserva séries válidas de zer
     />,
   );
   calls = mocks.chart.addSeries.mock.calls.slice(before) as unknown[][];
-  expect(calls).toHaveLength(3);
-  expect((calls[1][1] as { title: string }).title).toBe("Pico diário");
-  expect(calls[1][1]).toMatchObject({ lineType: 1 });
-  expect(calls[1][2]).toBe(1);
-  expect((calls[2][1] as { title: string }).title).toBe("Bloqueio diário");
-  expect(calls[2][2]).toBe(2);
+  expect(calls).toHaveLength(2);
+  expect((calls[0][1] as { title: string }).title).toBe("Pico diário");
+  expect(calls[0][1]).toMatchObject({ lineType: 1 });
+  expect(calls[0][2]).toBe(1);
+  expect((calls[1][1] as { title: string }).title).toBe("Bloqueio diário");
+  expect(calls[1][2]).toBe(2);
 });
 
 it("explica a ausência das séries diárias em processamentos antigos sem criar painéis vazios", () => {

@@ -17,13 +17,13 @@ const records = [
   { id: "b", name: "Beta" },
   { id: "c", name: "Charlie" },
 ];
-function Table({ scope = "test", items = records }) {
+function Table({ scope = "test", items = records, newItemsFirst = false }) {
   const sorting = useTableSort(
     items,
     { name: (item) => item.name },
     undefined,
     undefined,
-    { storageKey: scope, getId: (item) => item.id },
+    { storageKey: scope, getId: (item) => item.id, newItemsFirst },
   );
   return (
     <table>
@@ -90,4 +90,25 @@ it("reordena pelo teclado, mantém registros ocultos e isola a ordem entre lista
   expect(names()).toEqual(["Beta", "Charlie", "Alpha"]);
   view.rerender(<Table scope="other" />);
   expect(names()).toEqual(["Alpha", "Beta", "Charlie"]);
+});
+
+it("insere novos registros no topo preservando a ordem manual e a ordenação por coluna", () => {
+  const view = render(<Table newItemsFirst />);
+  fireEvent.keyDown(within(rows()[1]).getByRole("button"), {
+    key: "ArrowUp",
+    altKey: true,
+  });
+  expect(names()).toEqual(["Beta", "Alpha", "Charlie"]);
+  const items = [
+    { id: "d", name: "Delta" },
+    { id: "e", name: "Echo" },
+    ...records,
+  ];
+  view.rerender(<Table items={items} newItemsFirst />);
+  expect(names()).toEqual(["Delta", "Echo", "Beta", "Alpha", "Charlie"]);
+  view.unmount();
+  render(<Table items={items} newItemsFirst />);
+  expect(names()).toEqual(["Delta", "Echo", "Beta", "Alpha", "Charlie"]);
+  fireEvent.click(screen.getByRole("button", { name: "Nome" }));
+  expect(names()).toEqual(["Alpha", "Beta", "Charlie", "Delta", "Echo"]);
 });

@@ -777,6 +777,7 @@ export const handlers = [
         : {}),
       id: crypto.randomUUID(),
       session_id: String(params.id),
+      created_at: new Date().toISOString(),
       status: "queued",
       summary: null,
       error: null,
