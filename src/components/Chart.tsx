@@ -669,6 +669,7 @@ export function Chart({
         quoteVolume: isQuoteVolume,
         hidden,
         separatePane,
+        referenceLevel,
       } = seriesLayouts.get(key)!;
       if (hidden) return;
       const isVolume = presentation.unit === "volume" || isQuoteVolume;
@@ -764,6 +765,15 @@ export function Chart({
         );
         sourceSeries.set(key, series);
         series.setData(indicatorData(indicators, key));
+        if (referenceLevel !== undefined)
+          series.createPriceLine({
+            price: referenceLevel,
+            color: "#9ca3af",
+            lineWidth: 1,
+            lineStyle: LineStyle.Dashed,
+            axisLabelVisible: true,
+            title: "Zero",
+          });
         if (presentation.bounds)
           chart
             .priceScale("right", paneIndex)

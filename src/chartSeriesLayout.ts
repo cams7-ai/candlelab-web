@@ -52,6 +52,9 @@ export function chartSeriesLayout(
   );
   const id = selection?.indicator_id;
   const output = selection ? key.slice(selection.key.length + 2) : indicatorKey;
+  const referenceLevel = id === "CMF@1" && output === "value" ? 0 : undefined;
+  // CMF bounds describe its domain; visible values determine the chart scale.
+  if (referenceLevel !== undefined) presentation.bounds = null;
   const matchingIntrabars =
     id === "UP_DOWN_INTRABAR@1" &&
     candles.length > 0 &&
@@ -79,5 +82,12 @@ export function chartSeriesLayout(
     id && (separateIndicators.has(id) || id === "UP_DOWN_INTRABAR@1")
       ? selection!.key
       : undefined;
-  return { presentation, sharedVolume, quoteVolume, hidden, separatePane };
+  return {
+    presentation,
+    sharedVolume,
+    quoteVolume,
+    hidden,
+    separatePane,
+    referenceLevel,
+  };
 }

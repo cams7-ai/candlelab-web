@@ -2115,3 +2115,77 @@ it("alterna o último garfo confirmado, preserva o histórico e restaura a prefe
   expect(medianData().filter((p) => p.value !== undefined)).toHaveLength(3);
   expect(indicators).toEqual(original);
 });
+
+it.each([
+  ["CMF@1", [-1, 1], true],
+  ["MFI@1", [0, 100], false],
+] as const)(
+  "applies the visible CMF scale and zero reference without changing %s bounds",
+  (id, bounds, automatic) => {
+    const start = mocks.chart.addSeries.mock.calls.length;
+    const metadata = {
+      label: id,
+      unit: "ratio" as const,
+      pane: "indicator",
+      style: "line" as const,
+      bounds: [...bounds] as [number, number],
+    };
+    render(
+      <Chart
+        candles={candles}
+        indicators={[
+          {
+            open_time_ms: candles[0].open_time_ms,
+            values: { indicator__value: "0.02" },
+          },
+        ]}
+        events={[]}
+        equity={[]}
+        run={{
+          ...runs[0],
+          kind: "analysis",
+          parameters: {
+            indicators_json: JSON.stringify({
+              indicators: [
+                {
+                  key: "indicator",
+                  indicator_id: id,
+                  parameters: { period: 20 },
+                },
+              ],
+            }),
+          },
+          series_metadata: { indicator__value: metadata },
+        }}
+        signals
+        fills
+      />,
+    );
+    const index = mocks.chart.addSeries.mock.calls.findIndex(
+      (call, index) => index >= start && (call as unknown[])[0] === "line",
+    );
+    expect(index).toBeGreaterThanOrEqual(start);
+    const options = (
+      mocks.chart.addSeries.mock.calls[index] as unknown[]
+    )[1] as {
+      autoscaleInfoProvider?: () => unknown;
+    };
+    const series = mocks.chart.addSeries.mock.results[index].value;
+    if (automatic) {
+      expect(options.autoscaleInfoProvider).toBeUndefined();
+      expect(series.createPriceLine).toHaveBeenCalledWith(
+        expect.objectContaining({
+          price: 0,
+          title: "Zero",
+          lineStyle: 2,
+        }),
+      );
+    } else {
+      expect(options.autoscaleInfoProvider?.()).toEqual({
+        priceRange: { minValue: bounds[0], maxValue: bounds[1] },
+      });
+      expect(series.createPriceLine).not.toHaveBeenCalled();
+    }
+    expect(metadata.bounds).toEqual(bounds);
+  },
+);
