@@ -1,9 +1,13 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
+import { jsPDF } from "jspdf";
 import {
   prepareAnalysisPdf,
   samplePdfSeries,
   PDF_TIME_BUCKETS,
   prepareReportPanels,
+  drawPdfSeries,
+  PDF_HISTOGRAM_COLORS,
+  PDF_SERIES_COLORS,
 } from "../analysisPdf";
 import { analysisParameters } from "../analysis";
 import { buildRunPdf } from "../runPdf";
@@ -85,6 +89,54 @@ it("histogramas preservam máximos/mínimos por faixa sem somar volumes ou preen
   });
   expect(result.buckets[3]).toMatchObject({ min: null, max: null });
 });
+it.each(["oscillator", "shared-volume", "candle-volume"])(
+  "colore separadamente os dois lados de zero na mesma faixa e preserva cores próprias de volume (%s)",
+  (mode) => {
+    const customColors = mode === "candle-volume";
+    const { points } = fixture(1000);
+    points[0].values.alpha = "8";
+    points[1].values.alpha = "-4";
+    for (let i = 5; i < 10; i++) points[i].values.alpha = null;
+    const original = JSON.stringify(points);
+    const series = samplePdfSeries(points, "alpha", {
+      ...line,
+      pane: mode === "shared-volume" ? "volume_bars" : line.pane,
+      style: "histogram",
+    });
+    if (customColors) series.barColors = series.buckets.map(() => "#123456");
+    const doc = new jsPDF();
+    const fills: string[] = [];
+    let currentFill = "";
+    const setFill = doc.setFillColor.bind(doc);
+    vi.spyOn(doc, "setFillColor").mockImplementation((...args) => {
+      currentFill = String(args[0]);
+      return setFill(...args);
+    });
+    const rect = doc.rect.bind(doc);
+    vi.spyOn(doc, "rect").mockImplementation((...args) => {
+      fills.push(currentFill);
+      return rect(...args);
+    });
+    drawPdfSeries(
+      doc,
+      [series],
+      (index) => index,
+      (value) => 100 - value,
+      200,
+    );
+    expect(fills).toEqual(
+      customColors
+        ? ["#123456", "#123456"]
+        : [
+            PDF_HISTOGRAM_COLORS.negative,
+            mode === "shared-volume"
+              ? PDF_SERIES_COLORS[0]
+              : PDF_HISTOGRAM_COLORS.positive,
+          ],
+    );
+    expect(JSON.stringify(points)).toBe(original);
+  },
+);
 it("inclui barras OHLCV e Volume 24h no PDF com escalas independentes", () => {
   const f = fixture(3);
   f.run.parameters.indicators_json = JSON.stringify({

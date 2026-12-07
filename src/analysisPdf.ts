@@ -15,6 +15,10 @@ import { drawPdfTimeWindow, pdfTimeWindowBounds } from "./pdfTimeWindow";
 
 export const PDF_TIME_BUCKETS = 240;
 export const PDF_SERIES_COLORS = ["#175ca1", "#a13e11", "#5b3994", "#08765b"];
+export const PDF_HISTOGRAM_COLORS = {
+  positive: "#71b8a8",
+  negative: "#dd8992",
+};
 export const PDF_TRADE_MARKER_STYLE = {
   halfWidth: 0.75,
   height: 1.4,
@@ -472,8 +476,8 @@ export function prepareReportPanels(
   if (volume)
     volume.barColors = volume.buckets.map((bucket) =>
       Number(candles[bucket.to].close) >= Number(candles[bucket.from].open)
-        ? "#71b8a8"
-        : "#dd8992",
+        ? PDF_HISTOGRAM_COLORS.positive
+        : PDF_HISTOGRAM_COLORS.negative,
     );
   return model;
 }
@@ -528,22 +532,35 @@ export function drawPdfSeries(
       .setFillColor(color)
       .setLineWidth(style?.subtle ? 0.35 : 0.4);
     if (series.descriptor.style === "histogram") {
+      const positiveColor =
+        series.descriptor.pane === "volume_bars"
+          ? color
+          : PDF_HISTOGRAM_COLORS.positive;
       for (const [bucketIndex, b] of series.buckets.entries()) {
         if (b.min === null || b.max === null) continue;
-        if (series.barColors) doc.setFillColor(series.barColors[bucketIndex]);
+        const bucketColor = series.barColors?.[bucketIndex];
         const x = px((b.from + b.to) / 2),
           bw = Math.max(0.1, (width / series.buckets.length) * 0.6);
         if (b.min === 0 && b.max === 0)
-          doc.line(x - bw / 2, py(0), x + bw / 2, py(0));
+          doc
+            .setDrawColor(bucketColor ?? positiveColor)
+            .line(x - bw / 2, py(0), x + bw / 2, py(0));
         for (const value of [b.min < 0 ? b.min : 0, b.max > 0 ? b.max : 0])
-          if (value !== 0)
-            doc.rect(
-              x - bw / 2,
-              Math.min(py(0), py(value)),
-              bw,
-              Math.max(0.12, Math.abs(py(value) - py(0))),
-              "F",
-            );
+          if (value !== 0) {
+            // A sampled bucket can cross zero: color each half independently.
+            doc
+              .setFillColor(
+                bucketColor ??
+                  (value < 0 ? PDF_HISTOGRAM_COLORS.negative : positiveColor),
+              )
+              .rect(
+                x - bw / 2,
+                Math.min(py(0), py(value)),
+                bw,
+                Math.max(0.12, Math.abs(py(value) - py(0))),
+                "F",
+              );
+          }
       }
     } else {
       series.samples.forEach((point, i) => {
@@ -712,8 +729,10 @@ export function drawAnalysisPdf(
       [94, 27, 49, 49, width - margin * 2 - 219],
       top,
       [...panel.series, ...(panel.secondary?.series ?? [])].map((s, i) =>
-        s.barColors
-          ? "#71b8a8"
+        s.barColors ||
+        (s.descriptor.style === "histogram" &&
+          s.descriptor.pane !== "volume_bars")
+          ? PDF_HISTOGRAM_COLORS.positive
           : layout?.overlayStatisticsY !== undefined && isPdfPriceOverlay(panel)
             ? pdfMutedColor(PDF_SERIES_COLORS[i])
             : PDF_SERIES_COLORS[i % PDF_SERIES_COLORS.length],
@@ -828,6 +847,40 @@ export function drawAnalysisPdf(
     doc
       .setFontSize(7)
       .text(stamp(model.last), left + w, top + h + 6, { align: "right" });
+    const signedHistogram = [
+      ...panel.series,
+      ...(panel.secondary?.series ?? []),
+    ].some(
+      (series) =>
+        series.count > 0 &&
+        series.descriptor.style === "histogram" &&
+        !series.barColors,
+    );
+    if (signedHistogram) {
+      const y = top + h + (inline ? 10 : 19);
+      const sharedVolume = panel.pane === "volume_bars";
+      const histogramIndex = panel.series.findIndex(
+        (series) =>
+          series.descriptor.style === "histogram" && !series.barColors,
+      );
+      const positiveColor = sharedVolume
+        ? PDF_SERIES_COLORS[
+            Math.max(0, histogramIndex) % PDF_SERIES_COLORS.length
+          ]
+        : PDF_HISTOGRAM_COLORS.positive;
+      const negativeOffset = sharedVolume ? 51 : 31;
+      doc.setFillColor(positiveColor).rect(margin, y - 2, 2, 2, "F");
+      text(
+        sharedVolume ? "Positivo / zero: cor da série" : "Positivo / zero",
+        margin + 4,
+        y,
+        7,
+      );
+      doc
+        .setFillColor(PDF_HISTOGRAM_COLORS.negative)
+        .rect(margin + negativeOffset, y - 2, 2, 2, "F");
+      text("Negativo", margin + negativeOffset + 4, y, 7);
+    }
     if (!inline) {
       text(
         "Linhas: primeiro/mínimo/máximo/último por faixa; lacunas não são ligadas. Histogramas: extremos por faixa.",
@@ -835,12 +888,13 @@ export function drawAnalysisPdf(
         top + h + 13,
         7,
       );
-      if (tradeMarkers.length) drawPdfTradeLegend(doc, top + h + 19);
+      if (tradeMarkers.length)
+        drawPdfTradeLegend(doc, top + h + 19 + (signedHistogram ? 6 : 0));
       contentY =
         statistics(
           panel,
           panelIndex,
-          top + h + (tradeMarkers.length ? 28 : 22),
+          top + h + (tradeMarkers.length ? 28 : 22) + (signedHistogram ? 6 : 0),
         ) + 6;
     } else {
       contentY = statistics(panel, panelIndex, top + h + 14) + 6;
