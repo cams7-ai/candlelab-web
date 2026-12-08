@@ -1,0 +1,24 @@
+{
+  "mockoon": "9.11.0",
+  "api_worker": "real",
+  "database": "isolated",
+  "completed": true,
+  "source_reused_after_reload": true,
+  "observations": 12,
+  "series_points": 12,
+  "synthetic_diagnostic": true,
+  "viewports": [
+    1440,
+    390
+  ],
+  "browser_errors": [],
+  "test_database_removed": true,
+  "api_regression_tests": 297,
+  "frontend_regression_tests": 31,
+  "mockoon_scenarios": 6,
+  "intervals": [
+    "1m",
+    "5m",
+    "1h"
+  ]
+}

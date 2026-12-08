@@ -3,6 +3,12 @@ import { Icon } from "./Icon";
 import { priceTargetMock } from "../priceTargetMock";
 import type { Dataset, IndicatorDefinition } from "../types";
 import { DatasetSources } from "./DatasetSources";
+import { listExternalSources } from "../externalSourceApi";
+import { ExternalObservationSources } from "./ExternalObservationSources";
+import {
+  isExternalObservationSource,
+  type ExternalObservationSource,
+} from "../externalObservationSources";
 import { useEffect, useId, useRef, useState } from "react";
 import { request } from "../api";
 import { indicatorDefinitions } from "../indicatorDefinitions";
@@ -73,7 +79,18 @@ export function IndicatorSelection({
       request<{ items: IndicatorDefinition[] }>("/indicators", { signal }),
     [],
   );
+  const hasExternalSources = value.some((item) =>
+    isExternalObservationSource(item.indicator_id),
+  );
+  const externalSources = useQuery(
+    (signal) =>
+      hasExternalSources ? listExternalSources(signal) : Promise.resolve([]),
+    [hasExternalSources],
+  );
   const [selected, setSelected] = useState("");
+  const [observationSources, setObservationSources] = useState<
+    ExternalObservationSource[]
+  >([]);
   const [pickerOpen, setPickerOpen] = useState(false);
   const indicatorLabel = useId();
   const [importing, setImporting] = useState(false);
@@ -133,6 +150,9 @@ export function IndicatorSelection({
         indicator_id: current.id,
         parameters: {
           ...current.defaults,
+          ...(current.id === "OPEN_INTEREST@1" && dataset
+            ? { contract_symbol: dataset.symbol }
+            : {}),
           ...(INTRABAR_IDS.includes(current.id) && interval === "5m"
             ? { aggregate_minutes: 5 }
             : {}),
@@ -269,12 +289,15 @@ export function IndicatorSelection({
             </div>
           )}
           {importError && <p role="alert">{importError}</p>}
-          {importing && (
-            <p role="status">Importando fechamentos de comparação…</p>
-          )}
+          {importing && <p role="status">Importando dados auxiliares…</p>}
           {value.map((s, index) => {
             const definition = definitions.find((i) => i.id === s.indicator_id);
             const breadth = s.indicator_id.startsWith("BREADTH_");
+            const external = isExternalObservationSource(s.indicator_id);
+            const correlation = [
+              "RETURN_CORRELATION@1",
+              "CORRELATION@2",
+            ].includes(s.indicator_id);
             const ParametersContainer = breadth ? "details" : "div";
             return (
               <fieldset
@@ -303,6 +326,49 @@ export function IndicatorSelection({
                 {s.indicator_id === "DMI@1" && (
                   <p className="muted">{dmiDescription}</p>
                 )}
+                {external &&
+                  definition?.parameters_schema.properties.snapshot_json && (
+                    <ExternalObservationSources
+                      study={s.key}
+                      indicatorId={s.indicator_id}
+                      parameters={s.parameters}
+                      dataset={dataset}
+                      schema={
+                        definition.parameters_schema.properties.snapshot_json
+                      }
+                      sources={[
+                        ...observationSources,
+                        ...(externalSources.data ?? []).filter(
+                          (item) =>
+                            !observationSources.some(
+                              (loaded) => loaded.id === item.id,
+                            ),
+                        ),
+                      ]}
+                      libraryError={externalSources.error}
+                      libraryLoading={externalSources.loading}
+                      onRefresh={externalSources.retry}
+                      onBusyChange={(busy) => {
+                        setImporting(busy);
+                        onImportingChange?.(busy);
+                      }}
+                      onImport={(source) =>
+                        setObservationSources((items) => {
+                          return [
+                            source,
+                            ...items.filter((item) => item.id !== source.id),
+                          ];
+                        })
+                      }
+                      onChange={(parameters) =>
+                        onChange(
+                          value.map((item) =>
+                            item.key === s.key ? { ...item, parameters } : item,
+                          ),
+                        )
+                      }
+                    />
+                  )}
                 {s.indicator_id === "ANALYST_PRICE_TARGET@1" && (
                   <div>
                     <p className="muted">
@@ -411,120 +477,165 @@ export function IndicatorSelection({
                     )}
                   <div className="field-grid indicator-parameter-grid">
                     {definition &&
-                      Object.entries(
-                        definition.parameters_schema.properties,
-                      ).map(([key, schema]) => {
-                        const label = parameterLabel(
-                          key,
-                          definition as Strategy,
-                        );
-                        const update = (v: string) => {
-                          if (
-                            ["comparison_symbol", "universe_json"].includes(
-                              key,
-                            ) &&
-                            datasetSources[s.key]
-                          ) {
-                            const next = { ...datasetSources };
-                            delete next[s.key];
-                            onDatasetSources?.(next);
-                          }
-                          onChange(
-                            value.map((item, i) =>
-                              i === index
-                                ? {
-                                    ...item,
-                                    parameters: {
-                                      ...item.parameters,
-                                      [key]: v,
-                                    },
-                                  }
-                                : item,
-                            ),
+                      Object.entries(definition.parameters_schema.properties)
+                        .sort(([a], [b]) => {
+                          const manualKey = correlation
+                            ? "comparison_json"
+                            : external
+                              ? "snapshot_json"
+                              : undefined;
+                          return (
+                            Number(a === manualKey) - Number(b === manualKey)
                           );
-                        };
-                        const fieldId = `${s.key}-${key}`;
-                        return (
-                          <div key={key}>
-                            <label htmlFor={fieldId}>{label}</label>
-                            {schema.enum ? (
-                              <ParameterSelect
-                                schema={schema}
-                                label={`${s.key} · ${label}`}
-                                value={String(s.parameters[key] ?? "")}
-                                onChange={update}
-                              />
-                            ) : schema.contentMediaType ===
-                              "application/json" ? (
-                              <>
-                                <input
-                                  type="file"
-                                  accept=".json,application/json"
-                                  aria-label={`Importar ${s.key} · ${label}`}
-                                  onChange={async (e) => {
-                                    const file = e.target.files?.[0];
-                                    if (!file) return;
-                                    const revision = ++importRevision.current;
-                                    setImporting(true);
-                                    onImportingChange?.(true);
-                                    setImportError(undefined);
-                                    try {
-                                      if (file.size > 8 * 1024 * 1024)
-                                        throw new Error(
-                                          "Arquivo de comparação excede 8 MiB.",
-                                        );
-                                      const raw = await file.text();
-                                      if (revision !== importRevision.current)
-                                        return;
-                                      parameterValue(raw, schema);
-                                      update(raw);
-                                    } catch (error) {
-                                      if (revision === importRevision.current)
-                                        setImportError(
-                                          error instanceof Error
-                                            ? error.message
-                                            : "Falha ao importar comparação.",
-                                        );
-                                    } finally {
-                                      if (revision === importRevision.current) {
-                                        setImporting(false);
-                                        onImportingChange?.(false);
-                                      }
+                        })
+                        .map(([key, schema]) => {
+                          const label = parameterLabel(
+                            key,
+                            definition as Strategy,
+                          );
+                          const update = (v: string) => {
+                            if (
+                              ["comparison_symbol", "universe_json"].includes(
+                                key,
+                              ) &&
+                              datasetSources[s.key]
+                            ) {
+                              const next = { ...datasetSources };
+                              delete next[s.key];
+                              onDatasetSources?.(next);
+                            }
+                            onChange(
+                              value.map((item, i) =>
+                                i === index
+                                  ? {
+                                      ...item,
+                                      parameters: {
+                                        ...item.parameters,
+                                        ...(external &&
+                                        [
+                                          "contract_symbol",
+                                          "quote_currency",
+                                        ].includes(key)
+                                          ? { snapshot_json: "[]" }
+                                          : {}),
+                                        [key]: v,
+                                      },
                                     }
-                                  }}
+                                  : item,
+                              ),
+                            );
+                          };
+                          const fieldId = `${s.key}-${key}`;
+                          const manualComparison =
+                            (correlation && key === "comparison_json") ||
+                            (external && key === "snapshot_json");
+                          const FieldContainer = manualComparison
+                            ? "details"
+                            : "div";
+                          return (
+                            <FieldContainer
+                              key={key}
+                              className={
+                                manualComparison
+                                  ? "correlation-manual-parameters"
+                                  : undefined
+                              }
+                            >
+                              {manualComparison && (
+                                <>
+                                  <summary>
+                                    {external
+                                      ? "Configurações avançadas e observações manuais"
+                                      : "Configurações avançadas e fechamentos manuais"}
+                                  </summary>
+                                  <p className="muted">
+                                    {external
+                                      ? "Edite as observações manualmente ou use Carregar fonte para importar um arquivo validado."
+                                      : "Informe uma observação por candle da sessão, com open_time_ms, close_time_ms e close. Para usar este JSON, deixe a fonte de comparação sem vínculo."}
+                                  </p>
+                                </>
+                              )}
+                              <label htmlFor={fieldId}>{label}</label>
+                              {schema.enum ? (
+                                <ParameterSelect
+                                  schema={schema}
+                                  label={`${s.key} · ${label}`}
+                                  value={String(s.parameters[key] ?? "")}
+                                  onChange={update}
                                 />
-                                <textarea
+                              ) : schema.contentMediaType ===
+                                "application/json" ? (
+                                <>
+                                  <input
+                                    type="file"
+                                    accept=".json,application/json"
+                                    aria-label={`Importar ${s.key} · ${label}`}
+                                    onChange={async (e) => {
+                                      const file = e.target.files?.[0];
+                                      if (!file) return;
+                                      const revision = ++importRevision.current;
+                                      setImporting(true);
+                                      onImportingChange?.(true);
+                                      setImportError(undefined);
+                                      try {
+                                        if (file.size > 8 * 1024 * 1024)
+                                          throw new Error(
+                                            "Arquivo de comparação excede 8 MiB.",
+                                          );
+                                        const raw = await file.text();
+                                        if (revision !== importRevision.current)
+                                          return;
+                                        parameterValue(raw, schema);
+                                        update(raw);
+                                      } catch (error) {
+                                        if (revision === importRevision.current)
+                                          setImportError(
+                                            error instanceof Error
+                                              ? error.message
+                                              : "Falha ao importar comparação.",
+                                          );
+                                      } finally {
+                                        if (
+                                          revision === importRevision.current
+                                        ) {
+                                          setImporting(false);
+                                          onImportingChange?.(false);
+                                        }
+                                      }
+                                    }}
+                                  />
+                                  <textarea
+                                    id={fieldId}
+                                    aria-label={`${s.key} · ${label}`}
+                                    required
+                                    rows={5}
+                                    maxLength={schema.maxLength}
+                                    value={String(s.parameters[key] ?? "")}
+                                    onChange={(e) => update(e.target.value)}
+                                  />
+                                </>
+                              ) : (
+                                <input
                                   id={fieldId}
                                   aria-label={`${s.key} · ${label}`}
                                   required
-                                  rows={5}
-                                  maxLength={schema.maxLength}
+                                  inputMode={
+                                    schema.contentMediaType === "text/plain"
+                                      ? "text"
+                                      : schema.type === "integer"
+                                        ? "numeric"
+                                        : "decimal"
+                                  }
                                   value={String(s.parameters[key] ?? "")}
                                   onChange={(e) => update(e.target.value)}
                                 />
-                              </>
-                            ) : (
-                              <input
-                                id={fieldId}
-                                aria-label={`${s.key} · ${label}`}
-                                required
-                                inputMode={
-                                  schema.contentMediaType === "text/plain"
-                                    ? "text"
-                                    : schema.type === "integer"
-                                      ? "numeric"
-                                      : "decimal"
-                                }
-                                value={String(s.parameters[key] ?? "")}
-                                onChange={(e) => update(e.target.value)}
-                              />
-                            )}
-                            {schema.description && (
-                              <p className="muted">{schema.description}</p>
-                            )}
-                          </div>
-                        );
-                      })}
+                              )}
+                              {schema.description && (
+                                <p className="muted">{schema.description}</p>
+                              )}
+                            </FieldContainer>
+                          );
+                        })}
                   </div>
                 </ParametersContainer>
                 <fieldset className="indicator-outputs">

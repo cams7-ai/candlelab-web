@@ -247,3 +247,7 @@ As janelas de tempo também podem ser cadastradas por sessão: informe o **Nome 
 Contrato da API: `GET` e `POST /api/v1/sessions/{session_id}/time-windows`, e `DELETE /api/v1/sessions/{session_id}/time-windows/{window_id}`. O cadastro recebe `name`, `start_time_ms` e `end_time_ms`; a listagem usa a paginação padrão. Requer a versão correspondente do projeto `candlelab-api`.
 
 Janelas com o mesmo início e fim na mesma sessão não podem ser cadastradas novamente, mesmo com nomes diferentes. A interface seleciona o cadastro existente e informa o conflito; a API também rejeita duplicações com HTTP 409 (`TIME_WINDOW_EXISTS`), incluindo requisições simultâneas. Intervalos sobrepostos com limites diferentes e intervalos iguais em sessões distintas são permitidos. Cadastros duplicados antigos são preservados e impedem novas repetições.
+
+O `ANALYST_PRICE_TARGET@1` inclui um [exemplo importável no Mockoon, com configuração e contrato documentados](docs/analyst_price_target_v0.4.0.md).
+
+O `OPEN_INTEREST@1` também oferece um [exemplo Mockoon de histórico fictício, com configuração e cenários de teste](docs/open_interest_v0.4.0.md).

@@ -1,3 +1,4 @@
+import { externalObservationIssue } from "../externalObservationSources";
 import { indicatorDefinitions } from "../indicatorDefinitions";
 import { ExistingRunDialog } from "./ExistingRunDialog";
 import { configurationKey, matchesRunConfiguration } from "../runConfiguration";
@@ -16,6 +17,7 @@ import {
   isMinuteSource,
   intrabarIntervalIssue,
   breadthSourceIssue,
+  correlationSourceIssue,
 } from "../indicatorSources";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api, request, resource } from "../api";
@@ -119,6 +121,16 @@ export function NewRun({
     invalidWindow ||
     analysisIndicators.some(
       (item) =>
+        !!externalObservationIssue(
+          item.indicator_id,
+          item.parameters,
+          analysisDataset,
+        ) ||
+        !!correlationSourceIssue(
+          item.indicator_id,
+          item.parameters,
+          datasetSources[item.key],
+        ) ||
         !!breadthSourceIssue(
           item.indicator_id,
           item.parameters,
@@ -222,6 +234,12 @@ export function NewRun({
             throw new Error(
               "Selecione uma fonte auxiliar de 1m do mesmo ativo com a cobertura e agregação necessárias ao indicador.",
             );
+          const observationIssue = externalObservationIssue(
+            item.indicator_id,
+            item.parameters,
+            analysisDataset,
+          );
+          if (observationIssue) throw new Error(observationIssue);
           return {
             ...item,
             parameters: Object.fromEntries(

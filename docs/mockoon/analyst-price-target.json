@@ -1,0 +1,228 @@
+{
+  "uuid": "0f6bf6d0-9840-4e8f-b6f1-1f22c19cc1f7",
+  "lastMigration": 33,
+  "name": "CandleLab — ANALYST_PRICE_TARGET@1 (MOCK)",
+  "endpointPrefix": "",
+  "latency": 0,
+  "port": 3001,
+  "hostname": "127.0.0.1",
+  "folders": [],
+  "routes": [
+    {
+      "uuid": "94ce7fbc-6615-4063-82f9-a9280cbc8bc2",
+      "type": "http",
+      "documentation": "ANALYST_PRICE_TARGET@1 — somente dados fictícios. Consulta dinâmica por symbol, currency, published_at_ms e horizon_end_ms. scenario=empty, invalid ou error para testar falhas.",
+      "method": "get",
+      "endpoint": "v1/analyst-consensus",
+      "responses": [
+        {
+          "uuid": "9e9c63cf-52f8-44f2-b35c-da7704455208",
+          "body": "[]",
+          "latency": 0,
+          "statusCode": 200,
+          "label": "Sem consenso",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "X-CandleLab-Synthetic",
+              "value": "true"
+            }
+          ],
+          "bodyType": "INLINE",
+          "filePath": "",
+          "databucketID": "",
+          "sendFileAsBody": false,
+          "rules": [
+            {
+              "target": "query",
+              "modifier": "scenario",
+              "value": "empty",
+              "operator": "equals",
+              "invert": false
+            }
+          ],
+          "rulesOperator": "OR",
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "default": false,
+          "crudKey": "id",
+          "callbacks": []
+        },
+        {
+          "uuid": "4b1a43ca-5ca8-4903-9904-774db084571b",
+          "body": "[\n  {\n    \"published_at_ms\": {{queryParam 'published_at_ms' '1781049600000'}},\n    \"horizon_end_ms\": {{queryParam 'horizon_end_ms' '1812585600000'}},\n    \"symbol\": \"{{queryParam 'symbol' 'BTCUSDT'}}\",\n    \"currency\": \"{{queryParam 'currency' 'USDT'}}\",\n    \"low\": \"90000\",\n    \"mean\": \"70000\",\n    \"high\": \"80000\",\n    \"analyst_count\": 3,\n    \"provider\": \"MOCK — três analistas fictícios (Mockoon)\",\n    \"source_url\": \"https://example.invalid/candlelab/price-target-mock\"\n  }\n]",
+          "latency": 0,
+          "statusCode": 200,
+          "label": "Observação inválida para testar rejeição",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "X-CandleLab-Synthetic",
+              "value": "true"
+            }
+          ],
+          "bodyType": "INLINE",
+          "filePath": "",
+          "databucketID": "",
+          "sendFileAsBody": false,
+          "rules": [
+            {
+              "target": "query",
+              "modifier": "scenario",
+              "value": "invalid",
+              "operator": "equals",
+              "invert": false
+            }
+          ],
+          "rulesOperator": "OR",
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "default": false,
+          "crudKey": "id",
+          "callbacks": []
+        },
+        {
+          "uuid": "0d04163a-df30-4a55-9faf-7f01e8b28198",
+          "body": "{\"error\":{\"code\":\"MOCK_UNAVAILABLE\",\"message\":\"Falha fictícia do provedor Mockoon\"}}",
+          "latency": 0,
+          "statusCode": 503,
+          "label": "Provedor indisponível",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "X-CandleLab-Synthetic",
+              "value": "true"
+            }
+          ],
+          "bodyType": "INLINE",
+          "filePath": "",
+          "databucketID": "",
+          "sendFileAsBody": false,
+          "rules": [
+            {
+              "target": "query",
+              "modifier": "scenario",
+              "value": "error",
+              "operator": "equals",
+              "invert": false
+            }
+          ],
+          "rulesOperator": "OR",
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "default": false,
+          "crudKey": "id",
+          "callbacks": []
+        },
+        {
+          "uuid": "c6bc5736-6fb0-4d62-8a18-42a0329ec4fc",
+          "body": "[\n  {\n    \"published_at_ms\": {{queryParam 'published_at_ms' '1781049600000'}},\n    \"horizon_end_ms\": {{queryParam 'horizon_end_ms' '1812585600000'}},\n    \"symbol\": \"{{queryParam 'symbol' 'BTCUSDT'}}\",\n    \"currency\": \"{{queryParam 'currency' 'USDT'}}\",\n    \"low\": \"60000\",\n    \"mean\": \"70000\",\n    \"high\": \"80000\",\n    \"analyst_count\": 3,\n    \"provider\": \"MOCK — três analistas fictícios (Mockoon)\",\n    \"source_url\": \"https://example.invalid/candlelab/price-target-mock\"\n  }\n]",
+          "latency": 0,
+          "statusCode": 200,
+          "label": "Consenso MOCK válido",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "X-CandleLab-Synthetic",
+              "value": "true"
+            }
+          ],
+          "bodyType": "INLINE",
+          "filePath": "",
+          "databucketID": "",
+          "sendFileAsBody": false,
+          "rules": [],
+          "rulesOperator": "OR",
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "default": true,
+          "crudKey": "id",
+          "callbacks": []
+        }
+      ],
+      "responseMode": null,
+      "streamingMode": null,
+      "streamingInterval": 0
+    },
+    {
+      "uuid": "0f04a2b4-8c6f-4b83-923c-56602ba418f2",
+      "type": "http",
+      "documentation": "",
+      "method": "get",
+      "endpoint": "health",
+      "responses": [
+        {
+          "uuid": "13bc99fd-51f6-410f-b220-e9b7c95096d0",
+          "body": "{\"status\":\"ok\",\"synthetic\":true,\"indicator\":\"ANALYST_PRICE_TARGET@1\"}",
+          "latency": 0,
+          "statusCode": 200,
+          "label": "Health",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "X-CandleLab-Synthetic",
+              "value": "true"
+            }
+          ],
+          "bodyType": "INLINE",
+          "filePath": "",
+          "databucketID": "",
+          "sendFileAsBody": false,
+          "rules": [],
+          "rulesOperator": "OR",
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "default": true,
+          "crudKey": "id",
+          "callbacks": []
+        }
+      ],
+      "responseMode": null,
+      "streamingMode": null,
+      "streamingInterval": 0
+    }
+  ],
+  "rootChildren": [
+    {
+      "type": "route",
+      "uuid": "94ce7fbc-6615-4063-82f9-a9280cbc8bc2"
+    },
+    {
+      "type": "route",
+      "uuid": "0f04a2b4-8c6f-4b83-923c-56602ba418f2"
+    }
+  ],
+  "proxyMode": false,
+  "proxyHost": "",
+  "proxyRemovePrefix": false,
+  "tlsOptions": {
+    "enabled": false,
+    "type": "CERT",
+    "pfxPath": "",
+    "certPath": "",
+    "keyPath": "",
+    "caPath": "",
+    "passphrase": ""
+  },
+  "cors": true,
+  "headers": [],
+  "proxyReqHeaders": [],
+  "proxyResHeaders": [],
+  "data": [],
+  "callbacks": []
+}

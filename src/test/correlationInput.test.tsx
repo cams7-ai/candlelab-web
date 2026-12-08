@@ -32,6 +32,12 @@ async function form() {
   await userEvent.click(
     screen.getByRole("button", { name: "Adicionar indicador" }),
   );
+  const advanced = screen.getByText(
+    "Configurações avançadas e fechamentos manuais",
+  );
+  expect(advanced.closest("details")).not.toHaveAttribute("open");
+  expect(screen.getByLabelText(label, { exact: true })).not.toBeVisible();
+  await userEvent.click(advanced);
 }
 it.each(["returns", "prices"])(
   "importa comparação explícita e envia o modo %s com a versão do cálculo",

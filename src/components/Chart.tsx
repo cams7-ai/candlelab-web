@@ -1040,6 +1040,14 @@ export function Chart({
           consenso real.
         </p>
       )}
+      {run?.diagnostics?.some((code) =>
+        code.startsWith("MOCK_OPEN_INTEREST:"),
+      ) && (
+        <p role="note">
+          MOCK de Open Interest: observações fictícias para teste, sem dados
+          reais de mercado.
+        </p>
+      )}
       {run?.strategy_id === "TV_BAR_UP_DOWN@1" &&
         indicators.length > 0 &&
         indicators.every(

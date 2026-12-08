@@ -1,8 +1,8 @@
 # Fontes auxiliares para análises de indicadores
 
-Atualizado em 05/12/2026.
+Atualizado em 08/12/2026.
 
-Em Novo processamento → Análise de indicadores, o carregamento de fontes usa o mesmo formulário da tela Candles, em um modal com as abas **Buscar na Binance** e **Enviar JSON**. Ativo, intervalo e período inicial são definidos pelo estudo. Após carregar, a fonte é selecionada no indicador, sem iniciar o processamento nem perder os parâmetros. A fonte pode ser escolhida também entre datasets já carregados.
+Em Novo processamento → Análise de indicadores, o carregamento de fontes de candles usa o mesmo formulário da tela Candles, em um modal com as abas **Buscar na Binance** e **Enviar JSON**. Ativo, intervalo e período inicial são definidos pelo estudo. Após carregar, a fonte é selecionada no indicador, sem iniciar o processamento nem perder os parâmetros. A fonte pode ser escolhida também entre datasets já carregados.
 
 ## Requisitos por indicador
 
@@ -12,6 +12,20 @@ Em Novo processamento → Análise de indicadores, o carregamento de fontes usa 
 | `UP_DOWN_INTRABAR@1`, `VOLUME_DELTA_INTRABAR@1`, `CVD_INTRABAR@1` | 1m do mesmo ativo, cobrindo todos os minutos até o fechamento principal | 1m, 5m ou 1h                                             |
 | `RETURN_CORRELATION@1`, `CORRELATION@2`                           | Candles do ativo de comparação                                          | Mesmo intervalo e timestamps da sessão                   |
 | `BREADTH_LINE@1`, `BREADTH_RATIO@1`, `BREADTH_CVI@1`              | Uma fonte para cada ativo de `universe_json`                            | Mesmo intervalo e timestamps da sessão                   |
+
+## Observações externas e apresentação uniforme
+
+Os indicadores de correlação, amplitude, intrabarras e perfil diário mostram a seção de fontes aberta, com cartão de seleção e indicação da fonte utilizada. A correlação exige uma fonte selecionada ou fechamentos manuais antes de habilitar o processamento. O JSON de comparação permanece nas configurações avançadas.
+
+`OPEN_INTEREST@1` e `ANALYST_PRICE_TARGET@1` também apresentam um cartão de fonte e o botão **Carregar fonte**, com um modal para importar observações JSON e declarar a origem. A importação valida a estrutura antes da seleção e não inicia a análise. Os arquivos importados são cadastrados na biblioteca persistente da API e ficam disponíveis para outras seleções e sessões compatíveis; a identidade considera indicador, ativo, moeda, origem e hash do conteúdo normalizado. A listagem é paginada e carrega os snapshots completos somente na seleção. Os parâmetros `source` e `snapshot_json` selecionados são enviados e persistidos com o processamento pela API existente.
+
+- Open Interest exige uma lista não vazia de `observed_at_ms`, `quantity` e `value_usdt`, com timestamps crescentes e valores decimais em string. O contrato USD-M deve corresponder ao ativo da sessão. O seletor não utiliza candles Spot como observações de derivativos.
+- Consenso de analistas exige `published_at_ms`, `horizon_end_ms`, `symbol`, `currency` (padrão USDT), `low`, `mean`, `high`, `analyst_count`, `provider` e `source_url` HTTPS. Ativo e moeda devem coincidir com a sessão e a configuração; o horizonte deve terminar após a publicação. Uma lista vazia continua registrando indisponibilidade. O exemplo fictício permanece identificado como MOCK.
+- O modal aceita arquivos de até 8 MiB e listas de até 100000 observações, respeitando também o tamanho publicado pelo catálogo. Erros e cancelamentos preservam a fonte anteriormente selecionada. Durante a leitura, o processamento fica bloqueado; sair da análise descarta a leitura pendente.
+
+A API oferece aquisição de Open Interest pela Binance USD-M Futures, limitada aos últimos 30 dias, com paginação e tratamento de limites/indisponibilidade. Períodos anteriores continuam dependendo de arquivos históricos. Para Open Interest também há um [exemplo Mockoon](open_interest_v0.4.0.md), configurado por `CANDLELAB_OPEN_INTEREST_MOCK_URL`, para simular o histórico da sessão e testar lacunas/falhas com identificação explícita de dados fictícios. Para consenso de analistas, há uma integração explicitamente fictícia com o [exemplo Mockoon do ANALYST_PRICE_TARGET@1](analyst_price_target_v0.4.0.md), configurada por `CANDLELAB_ANALYST_MOCK_URL`. Os modais também preservam a importação JSON. A validação definitiva e a associação temporal das observações continuam no servidor; lacunas de OI e períodos sem consenso não são preenchidos artificialmente.
+
+Os demais indicadores calculados sobre OHLCV continuam usando a fonte principal da sessão. Parâmetros JSON que representam configuração, como listas de timeframes, não são fontes de observações.
 
 ## Indicadores intrabar
 

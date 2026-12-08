@@ -2961,3 +2961,30 @@ details[open] > .details-toggle .icon {
 .run-analysis-window p:last-child {
   margin-bottom: 0;
 }
+
+.correlation-manual-parameters {
+  grid-column: 1 / -1;
+  padding-top: 16px;
+  border-top: 1px solid #3d505e;
+}
+.correlation-manual-parameters > summary {
+  color: #b5c5d1;
+  font-weight: 600;
+}
+
+.external-observation-dialog .binance-source-footer {
+  gap: 12px;
+}
+.external-observation-dialog > [role="status"],
+.external-observation-dialog > [role="alert"] {
+  margin: 16px 24px;
+}
+@media (max-width: 600px) {
+  .external-observation-dialog .binance-source-footer {
+    flex-direction: column;
+  }
+  .external-observation-dialog > [role="status"],
+  .external-observation-dialog > [role="alert"] {
+    margin: 16px;
+  }
+}

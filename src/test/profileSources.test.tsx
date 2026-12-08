@@ -396,9 +396,10 @@ it.each(["CORRELATION@2"])(
     await userEvent.click(
       screen.getByRole("button", { name: "Adicionar indicador" }),
     );
-    await userEvent.click(
-      screen.getByText("Usar datasets carregados como fonte"),
-    );
+    expect(
+      screen.getByText("Fonte do ativo de comparação").closest("details"),
+    ).toHaveAttribute("open");
+    expect(screen.getByText("Fonte pendente")).toBeVisible();
     await userEvent.click(
       screen.getByRole("button", { name: "Carregar candles de ETHUSDT" }),
     );

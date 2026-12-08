@@ -1,3 +1,6 @@
+import type { StoredSource } from "../externalSourceApi";
+import { validateExternalObservations } from "../externalObservationSources";
+import { priceTargetMock } from "../priceTargetMock";
 import { http, HttpResponse } from "msw";
 import {
   indicatorCatalog,
@@ -60,6 +63,7 @@ function auxiliaryMembers(
 }
 
 interface Store {
+  externalSources: StoredSource[];
   combinations: StrategyCombination[];
   datasets: Dataset[];
   sessions: Session[];
@@ -71,6 +75,7 @@ const storageKey = "candlelab-demo-v1";
 function seed(): Store {
   return structuredClone({
     combinations: [],
+    externalSources: [],
     datasets: [dataset],
     sessions: [session],
     timeWindows: [],
@@ -231,7 +236,11 @@ function normalizeCombination(
 }
 
 const base = "*/api/v1";
-const error = (status: number, message: string, details: unknown = null) =>
+const errorResponse = (
+  status: number,
+  message: string,
+  details: unknown = null,
+) =>
   HttpResponse.json(
     {
       error: {
@@ -247,6 +256,7 @@ const error = (status: number, message: string, details: unknown = null) =>
     },
     { status },
   );
+const error = errorResponse;
 function page<T>(items: T[], request: Request) {
   const url = new URL(request.url);
   const from = Number(url.searchParams.get("cursor") || 0);
@@ -288,7 +298,133 @@ function storeDataset(
   save();
   return item;
 }
+function publishExternalDemo(
+  source: Omit<StoredSource, "id" | "observation_count" | "synthetic">,
+) {
+  const count = validateExternalObservations(
+    source.indicator_id,
+    source.snapshot_json ?? "[]",
+    {
+      contract_symbol: source.symbol,
+      quote_currency: source.currency ?? "USDT",
+    },
+  );
+  const existing = store.externalSources.find(
+    (item) =>
+      item.indicator_id === source.indicator_id &&
+      item.symbol === source.symbol &&
+      item.currency === source.currency &&
+      item.source === source.source &&
+      item.snapshot_json === source.snapshot_json,
+  );
+  if (existing) return existing;
+  const saved: StoredSource = {
+    ...source,
+    id: crypto.randomUUID(),
+    observation_count: count,
+    synthetic:
+      source.source.startsWith("MOCK_PRICE_TARGET@1") ||
+      source.source.startsWith("MOCK_OPEN_INTEREST@1"),
+  };
+  store.externalSources.push(saved);
+  save();
+  return saved;
+}
 export const handlers = [
+  http.get(base + "/external-sources", ({ request }) => {
+    const url = new URL(request.url);
+    const sources = store.externalSources.filter(
+      (item) =>
+        (!url.searchParams.get("indicator_id") ||
+          item.indicator_id === url.searchParams.get("indicator_id")) &&
+        (!url.searchParams.get("symbol") ||
+          item.symbol === url.searchParams.get("symbol")),
+    );
+    return page(
+      sources.map(({ snapshot_json: _snapshot, ...item }) => item),
+      request,
+    );
+  }),
+  http.post(base + "/external-sources", async ({ request }) => {
+    try {
+      return HttpResponse.json(
+        publishExternalDemo(
+          (await request.json()) as Parameters<typeof publishExternalDemo>[0],
+        ),
+      );
+    } catch (error) {
+      return errorResponse(
+        422,
+        error instanceof Error ? error.message : "Observações inválidas.",
+      );
+    }
+  }),
+  http.post(base + "/external-sources/analyst-mock", async ({ request }) => {
+    const body = (await request.json()) as {
+      dataset_id: string;
+      currency: string;
+    };
+    const main = store.datasets.find((item) => item.id === body.dataset_id);
+    if (!main) return error(404, "Dataset não encontrado.");
+    const mock = priceTargetMock(main);
+    const rows = JSON.parse(mock.snapshot_json).map(
+      (row: Record<string, unknown>) => ({
+        ...row,
+        currency: body.currency ?? "USDT",
+      }),
+    );
+    return HttpResponse.json(
+      publishExternalDemo({
+        indicator_id: "ANALYST_PRICE_TARGET@1",
+        symbol: main.symbol,
+        currency: body.currency ?? "USDT",
+        name: "MOCK — consenso de demonstração",
+        source: "MOCK_PRICE_TARGET@1 — demonstração, sem consenso real",
+        snapshot_json: JSON.stringify(rows),
+      }),
+    );
+  }),
+  http.post(
+    base + "/external-sources/open-interest/mockoon",
+    async ({ request }) => {
+      const body = (await request.json()) as { dataset_id: string };
+      const main = store.datasets.find((item) => item.id === body.dataset_id);
+      if (!main) return error(404, "Dataset não encontrado.");
+      if (main.candle_count > 100000)
+        return error(
+          422,
+          "O exemplo Mockoon aceita sessões com até 100000 candles.",
+        );
+      const duration =
+        { "1m": 60000, "5m": 300000, "1h": 3600000 }[main.interval] ?? 300000;
+      const rows = Array.from({ length: main.candle_count }, (_, i) => ({
+        observed_at_ms: main.first_open_time_ms + i * duration,
+        quantity: String(12500 + (i % 4) * 25),
+        value_usdt: String((12500 + (i % 4) * 25) * 70000),
+      }));
+      return HttpResponse.json(
+        publishExternalDemo({
+          indicator_id: "OPEN_INTEREST@1",
+          symbol: main.symbol,
+          name: "MOCK — Open Interest de demonstração",
+          source: "MOCK_OPEN_INTEREST@1 — demonstração, observações fictícias",
+          snapshot_json: JSON.stringify(rows),
+        }),
+      );
+    },
+  ),
+  http.post(base + "/external-sources/open-interest/binance", () =>
+    error(
+      503,
+      "Use a API conectada para buscar Open Interest real na Binance Futures.",
+    ),
+  ),
+  http.get(base + "/external-sources/:id", ({ params }) => {
+    const source = store.externalSources.find((item) => item.id === params.id);
+    return source
+      ? HttpResponse.json(source)
+      : error(404, "Fonte externa não encontrada.");
+  }),
   http.get(base + "/instruments", () =>
     HttpResponse.json({
       acquisition_limits: {

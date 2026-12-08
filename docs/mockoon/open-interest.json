@@ -1,0 +1,300 @@
+{
+  "uuid": "ac658070-6316-4e3d-8ea5-263f6a036542",
+  "lastMigration": 33,
+  "name": "CandleLab — OPEN_INTEREST@1 (MOCK)",
+  "endpointPrefix": "",
+  "latency": 0,
+  "port": 3002,
+  "hostname": "127.0.0.1",
+  "folders": [],
+  "routes": [
+    {
+      "uuid": "43d615fc-51a7-434e-be06-e06a34d7bc72",
+      "type": "http",
+      "documentation": "OPEN_INTEREST@1 — observações fictícias. count e interval_ms definem uma observação por candle. Cenários: constant, gaps (sessão >= 3 candles), empty, invalid, error.",
+      "method": "get",
+      "endpoint": "v1/open-interest",
+      "responses": [
+        {
+          "uuid": "fd060687-86b4-4203-850f-443031b5425a",
+          "body": "[]",
+          "latency": 0,
+          "statusCode": 200,
+          "label": "Sem observações",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "X-CandleLab-Synthetic",
+              "value": "true"
+            }
+          ],
+          "bodyType": "INLINE",
+          "filePath": "",
+          "databucketID": "",
+          "sendFileAsBody": false,
+          "rules": [
+            {
+              "target": "query",
+              "modifier": "scenario",
+              "value": "empty",
+              "operator": "equals",
+              "invert": false
+            }
+          ],
+          "rulesOperator": "OR",
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "default": false,
+          "crudKey": "id",
+          "callbacks": []
+        },
+        {
+          "uuid": "0632177e-1234-4f5c-b8ce-f46fa342b7a5",
+          "body": "[{\"observed_at_ms\":{{queryParam 'start_time_ms' '1781049600000'}},\"quantity\":\"-1\",\"value_usdt\":\"875000000\"}]",
+          "latency": 0,
+          "statusCode": 200,
+          "label": "Observação inválida",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "X-CandleLab-Synthetic",
+              "value": "true"
+            }
+          ],
+          "bodyType": "INLINE",
+          "filePath": "",
+          "databucketID": "",
+          "sendFileAsBody": false,
+          "rules": [
+            {
+              "target": "query",
+              "modifier": "scenario",
+              "value": "invalid",
+              "operator": "equals",
+              "invert": false
+            }
+          ],
+          "rulesOperator": "OR",
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "default": false,
+          "crudKey": "id",
+          "callbacks": []
+        },
+        {
+          "uuid": "eed92f1e-cc23-4b46-976b-8c198927b555",
+          "body": "{\"error\":{\"code\":\"MOCK_UNAVAILABLE\",\"message\":\"Falha fictícia do provedor de Open Interest\"}}",
+          "latency": 0,
+          "statusCode": 503,
+          "label": "Provedor indisponível",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "X-CandleLab-Synthetic",
+              "value": "true"
+            }
+          ],
+          "bodyType": "INLINE",
+          "filePath": "",
+          "databucketID": "",
+          "sendFileAsBody": false,
+          "rules": [
+            {
+              "target": "query",
+              "modifier": "scenario",
+              "value": "error",
+              "operator": "equals",
+              "invert": false
+            }
+          ],
+          "rulesOperator": "OR",
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "default": false,
+          "crudKey": "id",
+          "callbacks": []
+        },
+        {
+          "uuid": "f6b08bce-3334-4629-9726-2cda1b3201f9",
+          "body": "[\n{{#repeat (queryParam 'count' '12')}}\n  {\"observed_at_ms\":{{add (queryParam 'start_time_ms' '1781049600000') (multiply @index (queryParam 'interval_ms' '300000'))}},\"quantity\":\"12500\",\"value_usdt\":\"875000000\"}\n{{/repeat}}\n]",
+          "latency": 0,
+          "statusCode": 200,
+          "label": "Valores constantes",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "X-CandleLab-Synthetic",
+              "value": "true"
+            }
+          ],
+          "bodyType": "INLINE",
+          "filePath": "",
+          "databucketID": "",
+          "sendFileAsBody": false,
+          "rules": [
+            {
+              "target": "query",
+              "modifier": "scenario",
+              "value": "constant",
+              "operator": "equals",
+              "invert": false
+            }
+          ],
+          "rulesOperator": "OR",
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "default": false,
+          "crudKey": "id",
+          "callbacks": []
+        },
+        {
+          "uuid": "f1d28043-f256-41d3-9d46-1bb1d770e66f",
+          "body": "[{\"observed_at_ms\":{{queryParam 'start_time_ms' '1781049600000'}},\"quantity\":\"12500\",\"value_usdt\":\"875000000\"},{\"observed_at_ms\":{{add (queryParam 'start_time_ms' '1781049600000') (multiply 2 (queryParam 'interval_ms' '300000'))}},\"quantity\":\"12550\",\"value_usdt\":\"878500000\"}]",
+          "latency": 0,
+          "statusCode": 200,
+          "label": "Lacuna de observações",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "X-CandleLab-Synthetic",
+              "value": "true"
+            }
+          ],
+          "bodyType": "INLINE",
+          "filePath": "",
+          "databucketID": "",
+          "sendFileAsBody": false,
+          "rules": [
+            {
+              "target": "query",
+              "modifier": "scenario",
+              "value": "gaps",
+              "operator": "equals",
+              "invert": false
+            }
+          ],
+          "rulesOperator": "OR",
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "default": false,
+          "crudKey": "id",
+          "callbacks": []
+        },
+        {
+          "uuid": "4d8ea606-53dc-4064-afa9-8a9e41a33d6a",
+          "body": "[\n{{#repeat (queryParam 'count' '12')}}\n  {\"observed_at_ms\":{{add (queryParam 'start_time_ms' '1781049600000') (multiply @index (queryParam 'interval_ms' '300000'))}},\"quantity\":\"{{add 12500 (multiply (modulo @index 4) 25)}}\",\"value_usdt\":\"{{multiply (add 12500 (multiply (modulo @index 4) 25)) 70000}}\"}\n{{/repeat}}\n]",
+          "latency": 0,
+          "statusCode": 200,
+          "label": "Histórico fictício com altas e quedas",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "X-CandleLab-Synthetic",
+              "value": "true"
+            }
+          ],
+          "bodyType": "INLINE",
+          "filePath": "",
+          "databucketID": "",
+          "sendFileAsBody": false,
+          "rules": [],
+          "rulesOperator": "OR",
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "default": true,
+          "crudKey": "id",
+          "callbacks": []
+        }
+      ],
+      "responseMode": null,
+      "streamingMode": null,
+      "streamingInterval": 0
+    },
+    {
+      "uuid": "95217c08-a3cc-4e7c-a4d7-c3a2a760286f",
+      "type": "http",
+      "documentation": "",
+      "method": "get",
+      "endpoint": "health",
+      "responses": [
+        {
+          "uuid": "6f8f486e-d380-41f9-a0e9-2bc940e8e398",
+          "body": "{\"status\":\"ok\",\"synthetic\":true,\"indicator\":\"OPEN_INTEREST@1\"}",
+          "latency": 0,
+          "statusCode": 200,
+          "label": "Health",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "X-CandleLab-Synthetic",
+              "value": "true"
+            }
+          ],
+          "bodyType": "INLINE",
+          "filePath": "",
+          "databucketID": "",
+          "sendFileAsBody": false,
+          "rules": [],
+          "rulesOperator": "OR",
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "default": true,
+          "crudKey": "id",
+          "callbacks": []
+        }
+      ],
+      "responseMode": null,
+      "streamingMode": null,
+      "streamingInterval": 0
+    }
+  ],
+  "rootChildren": [
+    {
+      "type": "route",
+      "uuid": "43d615fc-51a7-434e-be06-e06a34d7bc72"
+    },
+    {
+      "type": "route",
+      "uuid": "95217c08-a3cc-4e7c-a4d7-c3a2a760286f"
+    }
+  ],
+  "proxyMode": false,
+  "proxyHost": "",
+  "proxyRemovePrefix": false,
+  "tlsOptions": {
+    "enabled": false,
+    "type": "CERT",
+    "pfxPath": "",
+    "certPath": "",
+    "keyPath": "",
+    "caPath": "",
+    "passphrase": ""
+  },
+  "cors": true,
+  "headers": [],
+  "proxyReqHeaders": [],
+  "proxyResHeaders": [],
+  "data": [],
+  "callbacks": []
+}

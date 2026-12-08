@@ -83,7 +83,22 @@ it("envia uma fonte de comparação carregada sem exigir JSON manual", async () 
   server.use(
     http.get(apiBase + "/datasets", () =>
       HttpResponse.json({
-        items: [{ ...dataset, id: "eth-source", symbol: "ETHUSDT" }],
+        items: [
+          { ...dataset, id: "eth-source", symbol: "ETHUSDT" },
+          { ...dataset, id: "wrong-symbol", symbol: "SOLUSDT" },
+          {
+            ...dataset,
+            id: "wrong-interval",
+            symbol: "ETHUSDT",
+            interval: "1h",
+          },
+          {
+            ...dataset,
+            id: "short-coverage",
+            symbol: "ETHUSDT",
+            first_open_time_ms: dataset.first_open_time_ms + 300_000,
+          },
+        ],
         next_cursor: null,
       }),
     ),
@@ -103,11 +118,34 @@ it("envia uma fonte de comparação carregada sem exigir JSON manual", async () 
   await userEvent.click(
     screen.getByRole("button", { name: "Adicionar indicador" }),
   );
-  await userEvent.click(
-    screen.getByText("Usar datasets carregados como fonte"),
+  expect(
+    screen.getByText("Fonte do ativo de comparação").closest("details"),
+  ).toHaveAttribute("open");
+  expect(
+    screen.getByRole("button", { name: "Iniciar processamento" }),
+  ).toBeDisabled();
+  const picker = await screen.findByLabelText("Fonte indicador_1 · ETHUSDT");
+  await waitFor(() =>
+    expect(picker.querySelectorAll("option")).toHaveLength(2),
   );
+  expect(screen.getByText("Fonte pendente")).toBeVisible();
+  expect(
+    screen
+      .getByText("Configurações avançadas e fechamentos manuais")
+      .closest("details"),
+  ).not.toHaveAttribute("open");
+  await userEvent.selectOptions(picker, "eth-source");
+  expect(screen.getByText("Fonte selecionada")).toBeVisible();
+  const symbolInput = screen.getByLabelText(
+    "indicador_1 · Ativo de comparação",
+  );
+  fireEvent.change(symbolInput, { target: { value: "BNBUSDT" } });
+  expect(screen.getByLabelText("Fonte indicador_1 · BNBUSDT")).toHaveValue("");
+  expect(screen.getByText("Fonte pendente")).toBeVisible();
+  fireEvent.change(symbolInput, { target: { value: "ETHUSDT" } });
+  expect(screen.getByLabelText("Fonte indicador_1 · ETHUSDT")).toHaveValue("");
   await userEvent.selectOptions(
-    await screen.findByLabelText("Fonte indicador_1 · ETHUSDT"),
+    screen.getByLabelText("Fonte indicador_1 · ETHUSDT"),
     "eth-source",
   );
   await userEvent.click(

@@ -26,6 +26,25 @@ export function breadthSourceIssue(
   return "Carregue uma fonte para cada ativo do universo ou forneça observações manuais completas nas configurações avançadas.";
 }
 
+export function correlationSourceIssue(
+  id: string,
+  parameters: Record<string, string | number>,
+  sources?: Record<string, string>,
+) {
+  if (!["RETURN_CORRELATION@1", "CORRELATION@2"].includes(id)) return undefined;
+  const symbol = String(parameters.comparison_symbol ?? "ETHUSDT");
+  if (sources?.[symbol]) return undefined;
+  try {
+    const rows: unknown = JSON.parse(
+      String(parameters.comparison_json ?? "[]"),
+    );
+    if (Array.isArray(rows) && rows.length) return undefined;
+  } catch {
+    /* Incomplete manual input remains editable. */
+  }
+  return "Carregue uma fonte para o ativo de comparação ou informe os fechamentos nas configurações avançadas.";
+}
+
 export const INTRABAR_IDS = [
   "UP_DOWN_INTRABAR@1",
   "VOLUME_DELTA_INTRABAR@1",

@@ -628,7 +628,9 @@ export function SessionDetail({
               <p className="muted" key={code}>
                 {code.startsWith("MOCK_PRICE_TARGET:")
                   ? "MOCK de Price Target: dados fictícios, sem consenso real de analistas."
-                  : `Sem valores válidos para ${code.replace("NO_VALID_VALUES:", "")}: verifique o aquecimento e as condições dos dados.`}
+                  : code.startsWith("MOCK_OPEN_INTEREST:")
+                    ? "MOCK de Open Interest: observações fictícias, sem dados reais de mercado."
+                    : `Sem valores válidos para ${code.replace("NO_VALID_VALUES:", "")}: verifique o aquecimento e as condições dos dados.`}
               </p>
             ))}
           {run?.error && (

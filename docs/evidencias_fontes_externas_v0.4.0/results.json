@@ -1,0 +1,20 @@
+{
+  "mockoon": "9.11.0",
+  "api_worker": "real",
+  "database": "isolated",
+  "source_count": 2,
+  "candle_count": 12,
+  "series_points": 12,
+  "completed": true,
+  "reload_reuse": true,
+  "viewports": [
+    1440,
+    390
+  ],
+  "browser_errors": [],
+  "api_regression_tests": 76,
+  "frontend_regression_tests": 42,
+  "mockoon_scenarios": 4,
+  "binance_live_observations": 12,
+  "test_database_removed": true
+}

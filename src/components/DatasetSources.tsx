@@ -12,6 +12,7 @@ import {
   isMinuteSource,
   intrabarIntervalIssue,
   breadthSourceIssue,
+  correlationSourceIssue,
 } from "../indicatorSources";
 
 export function DatasetSources({
@@ -47,6 +48,10 @@ export function DatasetSources({
   ];
   const minute = isMinuteSource(indicatorId);
   const breadth = indicatorId.startsWith("BREADTH_");
+  const correlation = ["RETURN_CORRELATION@1", "CORRELATION@2"].includes(
+    indicatorId,
+  );
+  const sourceCards = breadth || correlation || minute;
   const issue = intrabarIntervalIssue(
     indicatorId,
     interval,
@@ -56,7 +61,7 @@ export function DatasetSources({
     ? dataset
       ? [dataset.symbol]
       : []
-    : ["RETURN_CORRELATION@1", "CORRELATION@2"].includes(indicatorId)
+    : correlation
       ? [String(parameters.comparison_symbol ?? "ETHUSDT")]
       : parseStringList(parameters.universe_json);
   const requirement =
@@ -75,11 +80,13 @@ export function DatasetSources({
   const sources = Object.fromEntries(
     Object.entries(value ?? {}).filter(([symbol]) => symbols.includes(symbol)),
   );
-  const pending = breadthSourceIssue(indicatorId, parameters, sources);
+  const pending =
+    breadthSourceIssue(indicatorId, parameters, sources) ??
+    correlationSourceIssue(indicatorId, parameters, sources);
   return (
     <details
-      open={minute || breadth ? true : undefined}
-      className={breadth ? "breadth-sources" : undefined}
+      open={minute || sourceCards ? true : undefined}
+      className={sourceCards ? "breadth-sources" : undefined}
     >
       <summary>
         {minute
@@ -88,7 +95,9 @@ export function DatasetSources({
             : "Fonte auxiliar de 1m para o indicador intrabar"
           : breadth
             ? "Fontes dos ativos do universo"
-            : "Usar datasets carregados como fonte"}
+            : correlation
+              ? "Fonte do ativo de comparação"
+              : "Usar datasets carregados como fonte"}
       </summary>
       <div className="actions profile-source-actions">
         {minute && (
@@ -126,11 +135,12 @@ export function DatasetSources({
             </p>
           )}
         </div>
-      ) : breadth ? (
+      ) : sourceCards ? (
         <div className="breadth-source-description">
           <p>
-            Selecione uma fonte de candles para cada ativo abaixo, busque na
-            Binance ou envie um JSON. Todas devem usar o intervalo{" "}
+            {correlation
+              ? "Selecione uma fonte de candles para o ativo de comparação, busque na Binance ou envie um JSON. A fonte deve usar o intervalo"
+              : "Selecione uma fonte de candles para cada ativo abaixo, busque na Binance ou envie um JSON. Todas devem usar o intervalo"}{" "}
             <strong>{interval}</strong> e cobrir os mesmos horários da sessão.
           </p>
           {dataset && (
@@ -139,7 +149,7 @@ export function DatasetSources({
               {utc(dataset.last_open_time_ms)} (abertura do último candle, UTC).
             </p>
           )}
-          {indicatorId !== "BREADTH_CVI@1" && (
+          {breadth && indicatorId !== "BREADTH_CVI@1" && (
             <p className="muted">
               {indicatorId === "BREADTH_LINE@1"
                 ? "Exemplo 003: a Linha A/D acumula a quantidade de ativos em alta menos a quantidade em baixa e começa em zero."
@@ -155,6 +165,13 @@ export function DatasetSources({
               : `${Object.keys(sources).length} de ${symbols.length} fontes selecionadas.`}
           </p>
           {pending && <p className="muted">{pending}</p>}
+          {correlation && (
+            <p className="muted">
+              Ao selecionar uma fonte, os fechamentos de comparação são obtidos
+              dos candles vinculados. Para informar os fechamentos manualmente,
+              deixe a fonte sem vínculo e abra as configurações avançadas.
+            </p>
+          )}
         </div>
       ) : (
         <p>
@@ -197,11 +214,11 @@ export function DatasetSources({
       {datasets.error && !acquired.length ? (
         <p role="alert">Falha ao carregar fontes de dados.</p>
       ) : (
-        <div className={breadth ? "breadth-source-grid" : undefined}>
+        <div className={sourceCards ? "breadth-source-grid" : undefined}>
           {symbols.map((symbol) => (
             <div
               key={symbol}
-              className={breadth ? "breadth-source-card" : undefined}
+              className={sourceCards ? "breadth-source-card" : undefined}
             >
               <label>
                 Fonte de {symbol}
@@ -226,7 +243,7 @@ export function DatasetSources({
                       ? interval === "1m" && !requireSource
                         ? "Usar candles de 1m da própria sessão"
                         : "Selecione um dataset de 1m com a cobertura necessária"
-                      : breadth
+                      : sourceCards
                         ? "Selecione uma fonte de candles"
                         : "Usar JSON manual / sem vínculo"}
                   </option>
@@ -251,9 +268,20 @@ export function DatasetSources({
                     ))}
                 </select>
               </label>
-              {breadth && (
-                <small className={sources[symbol] ? "accent" : "muted"}>
-                  {sources[symbol] ? "Fonte selecionada" : "Fonte pendente"}
+              {sourceCards && (
+                <small
+                  className={
+                    sources[symbol] ||
+                    (minute && interval === "1m" && !requireSource)
+                      ? "accent"
+                      : "muted"
+                  }
+                >
+                  {sources[symbol]
+                    ? "Fonte selecionada"
+                    : minute && interval === "1m" && !requireSource
+                      ? "Candles da própria sessão"
+                      : "Fonte pendente"}
                 </small>
               )}
               {!minute && (
@@ -264,7 +292,9 @@ export function DatasetSources({
                   onClick={() => setSearchSymbol(symbol)}
                 >
                   <Icon name="download" />
-                  {breadth ? "Carregar fonte" : `Carregar candles de ${symbol}`}
+                  {sourceCards
+                    ? "Carregar fonte"
+                    : `Carregar candles de ${symbol}`}
                 </button>
               )}
             </div>
