@@ -5,6 +5,7 @@ import type { Dataset, IndicatorDefinition } from "../types";
 import { DatasetSources } from "./DatasetSources";
 import { useEffect, useId, useRef, useState } from "react";
 import { request } from "../api";
+import { indicatorDefinitions } from "../indicatorDefinitions";
 import { useQuery } from "../hooks";
 import type { IndicatorSelection as Selection } from "../analysis";
 import type { Strategy } from "../types";
@@ -18,6 +19,24 @@ import {
 } from "../indicatorSources";
 
 export type { IndicatorDefinition } from "../types";
+const indicatorReplacements: Record<string, string[]> = {
+  "RETURN_CORRELATION@1": ["CORRELATION@2"],
+  "MA_RIBBON@1": ["MA_RIBBON@2"],
+  "ANCHORED_VWAP@1": ["ANCHORED_VWAP@3", "ANCHORED_VWAP@2"],
+  "ANCHORED_VWAP@2": ["ANCHORED_VWAP@3"],
+  "VWAP@1": ["ANCHORED_VWAP@3"],
+  "VWAP_PERIODIC@1": ["ANCHORED_VWAP@3"],
+  "PIVOTS_STANDARD@1": ["PIVOTS_STANDARD@2"],
+  "DAILY_TWAP@1": ["TWAP@2"],
+  "EMA@1": ["EMA@3"],
+  "EMA@2": ["EMA@3"],
+  "MACD@1": ["MACD@3"],
+  "MACD@2": ["MACD@3"],
+  "DONCHIAN@1": ["DONCHIAN@3"],
+  "DONCHIAN@2": ["DONCHIAN@3"],
+  "TECHNICAL_RATINGS_MA@1": ["TECHNICAL_RATINGS@3"],
+  "TECHNICAL_RATINGS@2": ["TECHNICAL_RATINGS@3"],
+};
 const dmiDescription =
   "Reúne os itens 016 — Average directional index (ADX) e 127 — Índice de movimento direcional (DMI) do relatório. Para ADX, selecione apenas ADX; para DMI, selecione +DI, −DI e ADX. ATR é uma saída auxiliar de volatilidade.";
 const dmiOutputLabels: Record<string, string> = {
@@ -68,6 +87,30 @@ export function IndicatorSelection({
     [onImportingChange],
   );
   const items = query.data?.items ?? [];
+  const missingIds = JSON.stringify(
+    [...new Set(value.map((item) => item.indicator_id))]
+      .filter((id) => !items.some((item) => item.id === id))
+      .sort(),
+  );
+  const compatibility = useQuery(
+    (signal) =>
+      query.data
+        ? indicatorDefinitions(
+            query.data.items,
+            JSON.parse(missingIds) as string[],
+            signal,
+          )
+        : Promise.resolve([] as IndicatorDefinition[]),
+    [query.data, missingIds],
+  );
+  const definitions = compatibility.data ?? items;
+  // Keep legacy definitions for saved selections, but offer the superset for
+  // new analyses. Fall back to @1 when connected to an older API.
+  const availableIds = new Set(items.map((item) => item.id));
+  const selectableItems = items.filter((item) => {
+    const replacement = indicatorReplacements[item.id];
+    return !replacement?.some((id) => availableIds.has(id));
+  });
   const current = items.find((i) => i.id === selected);
   const incompatible =
     !isMinuteSource(current?.id ?? "") &&
@@ -106,6 +149,9 @@ export function IndicatorSelection({
         parâmetros. Os valores ficam disponíveis no fechamento de cada candle,
         sem gerar ordens.
       </p>
+      {compatibility.error && (
+        <ErrorNotice error={compatibility.error} retry={compatibility.retry} />
+      )}
       {query.loading ? (
         <Loading />
       ) : query.error ? (
@@ -113,7 +159,12 @@ export function IndicatorSelection({
       ) : (
         <fieldset
           className="indicator-builder-fields"
-          disabled={disabled || importing}
+          disabled={
+            disabled ||
+            importing ||
+            compatibility.loading ||
+            !!compatibility.error
+          }
         >
           <div className="indicator-add-panel">
             <div className="indicator-add-heading">
@@ -132,7 +183,7 @@ export function IndicatorSelection({
                   aria-describedby={indicatorLabel}
                   aria-haspopup="dialog"
                   aria-expanded={pickerOpen}
-                  disabled={!items.length}
+                  disabled={!selectableItems.length}
                   onClick={() => setPickerOpen(true)}
                 >
                   <span>
@@ -177,7 +228,7 @@ export function IndicatorSelection({
             <StrategyPicker
               mode="single"
               entity="indicator"
-              strategies={items.map((item) => ({
+              strategies={selectableItems.map((item) => ({
                 ...item,
                 rules: `${item.id === "DMI@1" ? `${dmiDescription} ` : ""}Saídas: ${item.outputs.join(", ")}.${isMinuteSource(item.id) ? " Cálculo com fonte de 1m; aceita dataset auxiliar do mesmo ativo." : item.required_interval ? ` Intervalo necessário: ${item.required_interval}.` : ""}`,
               }))}
@@ -222,7 +273,7 @@ export function IndicatorSelection({
             <p role="status">Importando fechamentos de comparação…</p>
           )}
           {value.map((s, index) => {
-            const definition = items.find((i) => i.id === s.indicator_id);
+            const definition = definitions.find((i) => i.id === s.indicator_id);
             const breadth = s.indicator_id.startsWith("BREADTH_");
             const ParametersContainer = breadth ? "details" : "div";
             return (

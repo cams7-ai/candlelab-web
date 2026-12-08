@@ -58,8 +58,25 @@ const assert = require("node:assert/strict");
       .getByRole("button", { name: "Novo processamento", exact: true })
       .click();
     await page.getByRole("radio", { name: /Análise de indicadores/ }).check();
-    const select = page.getByLabel("Indicador", { exact: true });
-    await select.selectOption("SMA@1");
+    const selectIndicator = async (id) => {
+      await page
+        .getByRole("button", { name: "Selecionar indicador", exact: true })
+        .click();
+      const dialog = page.getByRole("dialog", {
+        name: "Selecionar indicador",
+        exact: true,
+      });
+      await dialog
+        .getByRole("searchbox", { name: "Buscar indicadores", exact: true })
+        .fill(id);
+      await dialog
+        .getByRole("radio", { name: new RegExp(` · ${id}$`) })
+        .click();
+      await dialog
+        .getByRole("button", { name: "Usar indicador", exact: true })
+        .click();
+    };
+    await selectIndicator("SMA@1");
     await page
       .getByRole("button", { name: "Adicionar indicador", exact: true })
       .click();
@@ -69,10 +86,13 @@ const assert = require("node:assert/strict");
       ["BBTREND@1", []],
       ["SPECIAL_K@1", ["signal"]],
       ["WILLIAMS_ALLIGATOR@1", ["jaw", "teeth"]],
-      ["PIVOTS_STANDARD@1", ["r1", "s1"]],
+      [
+        "PIVOTS_STANDARD@2",
+        ["r1", "r2", "r3", "r4", "r5", "s1", "s2", "s3", "s4", "s5"],
+      ],
     ];
     for (const [index, [id, omitted]] of choices.entries()) {
-      await select.selectOption(id);
+      await selectIndicator(id);
       await page
         .getByRole("button", { name: "Adicionar indicador", exact: true })
         .click();

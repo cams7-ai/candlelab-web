@@ -364,7 +364,7 @@ it.each(["UP_DOWN_INTRABAR@1", "VOLUME_DELTA_INTRABAR@1", "CVD_INTRABAR@1"])(
   },
 );
 
-it.each(["RETURN_CORRELATION@1", "CORRELATION@2"])(
+it.each(["CORRELATION@2"])(
   "carrega o ativo de comparação no modal de %s",
   async (indicatorId) => {
     const source = {

@@ -28,67 +28,80 @@ async function form() {
   await userEvent.click(
     await screen.findByRole("radio", { name: /Análise de indicadores/ }),
   );
-  await selectIndicator("RETURN_CORRELATION@1");
+  await selectIndicator("CORRELATION@2");
   await userEvent.click(
     screen.getByRole("button", { name: "Adicionar indicador" }),
   );
 }
-it("importa comparação explícita e envia parâmetros tipados com a versão do cálculo", async () => {
-  let body: unknown;
-  server.use(
-    http.post(apiBase + "/sessions/:id/analyses", async ({ request }) => {
-      body = await request.json();
-      return HttpResponse.json(
-        {
-          ...runs[0],
-          id: "correlation",
-          kind: "analysis",
-          strategy_id: ANALYSIS_ID,
-          summary: null,
-        },
-        { status: 202 },
-      );
-    }),
-  );
-  await form();
-  expect(screen.getByLabelText(label, { exact: true }).tagName).toBe(
-    "TEXTAREA",
-  );
-  fireEvent.change(
-    screen.getByLabelText("indicador_1 · Período", { exact: true }),
-    { target: { value: "2" } },
-  );
-  fireEvent.change(
-    screen.getByLabelText("indicador_1 · Ativo de comparação", { exact: true }),
-    { target: { value: "BTCUSDT" } },
-  );
-  await userEvent.upload(
-    screen.getByLabelText("Importar " + label, { exact: true }),
-    new File([snapshot], "eth.json", { type: "application/json" }),
-  );
-  await waitFor(() =>
-    expect(screen.getByLabelText(label, { exact: true })).toHaveValue(snapshot),
-  );
-  await userEvent.click(
-    screen.getByRole("button", { name: "Iniciar processamento" }),
-  );
-  await waitFor(() =>
-    expect(body).toEqual({
-      indicators: [
-        {
-          key: "indicador_1",
-          indicator_id: "RETURN_CORRELATION@1",
-          parameters: {
-            period: 2,
-            returns_lag: 1,
-            comparison_symbol: "BTCUSDT",
-            comparison_json: snapshot,
+it.each(["returns", "prices"])(
+  "importa comparação explícita e envia o modo %s com a versão do cálculo",
+  async (mode) => {
+    let body: unknown;
+    server.use(
+      http.post(apiBase + "/sessions/:id/analyses", async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json(
+          {
+            ...runs[0],
+            id: "correlation",
+            kind: "analysis",
+            strategy_id: ANALYSIS_ID,
+            summary: null,
           },
-        },
-      ],
-    }),
-  );
-});
+          { status: 202 },
+        );
+      }),
+    );
+    await form();
+    const modeInput = screen.getByRole("combobox", {
+      name: "indicador_1 · Mode",
+    });
+    expect(modeInput).toHaveValue("returns");
+    if (mode === "prices") await userEvent.selectOptions(modeInput, mode);
+    expect(screen.getByLabelText(label, { exact: true }).tagName).toBe(
+      "TEXTAREA",
+    );
+    fireEvent.change(
+      screen.getByLabelText("indicador_1 · Período", { exact: true }),
+      { target: { value: "2" } },
+    );
+    fireEvent.change(
+      screen.getByLabelText("indicador_1 · Ativo de comparação", {
+        exact: true,
+      }),
+      { target: { value: "BTCUSDT" } },
+    );
+    await userEvent.upload(
+      screen.getByLabelText("Importar " + label, { exact: true }),
+      new File([snapshot], "eth.json", { type: "application/json" }),
+    );
+    await waitFor(() =>
+      expect(screen.getByLabelText(label, { exact: true })).toHaveValue(
+        snapshot,
+      ),
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Iniciar processamento" }),
+    );
+    await waitFor(() =>
+      expect(body).toEqual({
+        indicators: [
+          {
+            key: "indicador_1",
+            indicator_id: "CORRELATION@2",
+            parameters: {
+              period: 2,
+              mode,
+              returns_lag: 1,
+              comparison_symbol: "BTCUSDT",
+              comparison_json: snapshot,
+            },
+          },
+        ],
+      }),
+    );
+  },
+);
 it("preserva o snapshot anterior após importar JSON inválido", async () => {
   await form();
   fireEvent.change(screen.getByLabelText(label, { exact: true }), {

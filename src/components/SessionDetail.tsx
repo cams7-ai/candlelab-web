@@ -1,7 +1,12 @@
+import { indicatorDefinitions } from "../indicatorDefinitions";
 import { IconButton } from "./IconButton";
 import { useSessionViewState } from "../useSessionViewState";
 import type { AnalysisExportFormat } from "../analysisExport";
-import { analysisTimeWindow, isAnalysis } from "../analysis";
+import {
+  analysisTimeWindow,
+  analysisSelections,
+  isAnalysis,
+} from "../analysis";
 import { EventHistory } from "./EventHistory";
 import { Icon } from "./Icon";
 import { RowDragHandle, SortableHeader, useTableSort } from "./SortableHeader";
@@ -251,6 +256,11 @@ export function SessionDetail({
         ]);
         if (data.run.session_id !== session.id)
           throw new Error("A análise não pertence a esta sessão.");
+        const definitions = await indicatorDefinitions(
+          catalog.items,
+          analysisSelections(data.run).map((item) => item.indicator_id),
+          controller.signal,
+        );
         const window = analysisTimeWindow(data.run);
         const range = window
           ? `&from_ms=${window.first_open_time_ms}&to_ms=${window.last_open_time_ms + 1}`
@@ -266,7 +276,7 @@ export function SessionDetail({
             candles: sourceCandles,
             run: data.run,
             indicators: data.points,
-            indicatorCatalog: catalog.items,
+            indicatorCatalog: definitions,
             selectedTimeWindow,
             latestPitchforkOnly: exportLatestPitchforkOnly,
             events: [],

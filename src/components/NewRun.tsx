@@ -1,3 +1,4 @@
+import { indicatorDefinitions } from "../indicatorDefinitions";
 import { ExistingRunDialog } from "./ExistingRunDialog";
 import { configurationKey, matchesRunConfiguration } from "../runConfiguration";
 import type { RunRequest } from "../api";
@@ -198,8 +199,13 @@ export function NewRun({
           "/indicators",
           { signal: controller.signal },
         );
+        const definitions = await indicatorDefinitions(
+          catalog.items,
+          analysisIndicators.map((item) => item.indicator_id),
+          controller.signal,
+        );
         const normalized = analysisIndicators.map((item) => {
-          const definition = catalog.items.find(
+          const definition = definitions.find(
             (i) => i.id === item.indicator_id,
           );
           if (!definition)

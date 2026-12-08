@@ -58,22 +58,39 @@ const assert = require("node:assert/strict");
       .getByRole("button", { name: "Novo processamento", exact: true })
       .click();
     await page.getByRole("radio", { name: /Análise de indicadores/ }).check();
-    const select = page.getByLabel("Indicador", { exact: true });
-    await select.selectOption("SMA@1");
+    const selectIndicator = async (id) => {
+      await page
+        .getByRole("button", { name: "Selecionar indicador", exact: true })
+        .click();
+      const dialog = page.getByRole("dialog", {
+        name: "Selecionar indicador",
+        exact: true,
+      });
+      await dialog
+        .getByRole("searchbox", { name: "Buscar indicadores", exact: true })
+        .fill(id);
+      await dialog
+        .getByRole("radio", { name: new RegExp(` · ${id}$`) })
+        .click();
+      await dialog
+        .getByRole("button", { name: "Usar indicador", exact: true })
+        .click();
+    };
+    await selectIndicator("SMA@1");
     await page
       .getByRole("button", { name: "Adicionar indicador", exact: true })
       .click();
     await page.getByLabel(/indicador_1 ·/).fill("2");
     const choices = [
       ["MA_CROSS@1", ["fast", "slow"]],
-      ["MA_RIBBON@1", ["short", "medium", "long"]],
+      ["MA_RIBBON@2", ["short", "medium", "long"]],
       ["ROLLING_REGRESSION_CHANNEL@1", ["upper", "lower"]],
       ["WILLIAMS_FRACTAL@1", ["low"]],
       ["RELATIVE_VOLUME_TIME@1", []],
       ["UTC_SESSIONS@1", ["active_b"]],
     ];
     for (const [index, [id, omitted]] of choices.entries()) {
-      await select.selectOption(id);
+      await selectIndicator(id);
       await page
         .getByRole("button", { name: "Adicionar indicador", exact: true })
         .click();

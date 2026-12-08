@@ -1,3 +1,4 @@
+const selectIndicator = require("./select-indicator.cjs");
 // Requires dedicated API/worker at 18004 and connected frontend at 15175.
 if (process.env.CANDLELAB_VISUAL_TEST !== "1")
   throw new Error("Use CANDLELAB_VISUAL_TEST=1 com banco exclusivo de teste.");
@@ -58,23 +59,23 @@ const assert = require("node:assert/strict");
       .getByRole("button", { name: "Novo processamento", exact: true })
       .click();
     await page.getByRole("radio", { name: /Análise de indicadores/ }).check();
-    const select = page.getByLabel("Indicador", { exact: true });
-    await select.selectOption("SMA@1");
+    await selectIndicator(page, "SMA@1");
     await page
       .getByRole("button", { name: "Adicionar indicador", exact: true })
       .click();
     await page.getByLabel(/indicador_1 ·/).fill("2");
+    await selectIndicator(page, "SMA@1");
     await page
       .getByRole("button", { name: "Adicionar indicador", exact: true })
       .click();
     await page.getByLabel(/indicador_2 ·/).fill("10");
-    for (const id of ["RSI@1", "MACD@2", "DMI@1", "PIVOTS@1"]) {
-      await select.selectOption(id);
+    for (const id of ["RSI@1", "MACD@3", "DMI@1", "PIVOTS@1"]) {
+      await selectIndicator(page, id);
       await page
         .getByRole("button", { name: "Adicionar indicador", exact: true })
         .click();
       const omitted =
-        id === "MACD@2"
+        id === "MACD@3"
           ? ["macd", "signal"]
           : id === "DMI@1"
             ? ["plus_di", "minus_di", "atr"]
@@ -82,7 +83,7 @@ const assert = require("node:assert/strict");
               ? ["high", "low"]
               : [];
       const key =
-        id === "MACD@2"
+        id === "MACD@3"
           ? "indicador_4"
           : id === "DMI@1"
             ? "indicador_5"

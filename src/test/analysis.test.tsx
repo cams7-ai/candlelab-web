@@ -233,7 +233,7 @@ it("seleciona saídas e bloqueia envio quando a seleção fica vazia", async () 
     await screen.findByRole("radio", { name: /Análise de indicadores/ }),
   );
   await screen.findByRole("button", { name: "Adicionar indicador" });
-  await selectIndicator("MACD@2");
+  await selectIndicator("MACD@3");
   await userEvent.click(
     screen.getByRole("button", { name: "Adicionar indicador" }),
   );
@@ -255,7 +255,7 @@ it("seleciona saídas e bloqueia envio quando a seleção fica vazia", async () 
   );
   await waitFor(() => expect(navigate).toHaveBeenCalled());
   expect(body).toMatchObject({
-    indicators: [{ indicator_id: "MACD@2", outputs: ["histogram"] }],
+    indicators: [{ indicator_id: "MACD@3", outputs: ["histogram"] }],
   });
 });
 

@@ -1,3 +1,4 @@
+const selectIndicator = require("./select-indicator.cjs");
 if (process.env.CANDLELAB_VISUAL_TEST !== "1")
   throw Error("Use serviços e banco exclusivos de teste.");
 const { chromium } = require(
@@ -132,12 +133,10 @@ const fs = require("node:fs/promises"),
       "MOON_PHASES@1",
       "OPEN_INTEREST@1",
       "ANALYST_PRICE_TARGET@1",
-      "TECHNICAL_RATINGS@2",
+      "TECHNICAL_RATINGS@3",
     ];
     for (let i = 0; i < studies.length; i++) {
-      await page
-        .getByLabel("Indicador", { exact: true })
-        .selectOption(studies[i]);
+      await selectIndicator(page, studies[i]);
       await page
         .getByRole("button", { name: "Adicionar indicador", exact: true })
         .click();

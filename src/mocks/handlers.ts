@@ -1,5 +1,10 @@
 import { http, HttpResponse } from "msw";
-import { indicatorCatalog, reportSeries } from "./reportCatalog";
+import {
+  indicatorCatalog,
+  indicatorCompatibilityDefinitions,
+  indicatorAliases,
+  reportSeries,
+} from "./reportCatalog";
 import {
   candles,
   dataset,
@@ -309,10 +314,29 @@ export const handlers = [
   ),
   http.get(base + "/indicators", () =>
     HttpResponse.json({
-      contract_version: "INDICATORS@1",
+      contract_version: "INDICATORS@2",
       items: indicatorCatalog,
+      aliases: indicatorAliases,
     }),
   ),
+  http.get(base + "/indicators/:id", ({ params }) => {
+    const definition = [
+      ...indicatorCatalog,
+      ...indicatorCompatibilityDefinitions,
+    ].find((item) => item.id === params.id);
+    return definition
+      ? HttpResponse.json(definition)
+      : HttpResponse.json(
+          {
+            error: {
+              code: "VALIDATION",
+              message: "Indicador desconhecido.",
+              details: [],
+            },
+          },
+          { status: 422 },
+        );
+  }),
   http.get(base + "/strategies", () =>
     HttpResponse.json({
       items: strategies.map((strategy) => ({

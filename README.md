@@ -236,7 +236,11 @@ O gráfico oferece caixas retrospectivas H–L por dia UTC, com identificação 
 
 ### Correlação de retornos entre ativos — 0.4.0
 
-`RETURN_CORRELATION@1` calcula Pearson sobre retornos sincronizados, com snapshot explícito de comparação importável na análise independente. Consulte [formato, disponibilidade, limites e validação](docs/correlacao_retornos_v0.4.0.md).
+Novas análises oferecem somente `CORRELATION@2`, que calcula Pearson sobre retornos sincronizados (padrão) ou preços, com comparação por dataset carregado ou snapshot explícito. `RETURN_CORRELATION@1` permanece aceito para preservar os processamentos antigos, sem aparecer como opção duplicada quando a API oferece `CORRELATION@2`. Consulte [formato, disponibilidade, limites e validação](docs/correlacao_retornos_v0.4.0.md).
+
+A seleção também unifica Ribbon, VWAP ancorado, pivôs tradicionais e TWAP nas versões `MA_RIBBON@2`, `ANCHORED_VWAP@3`, `PIVOTS_STANDARD@2` e `TWAP@2`. Os nomes anteriores continuam aceitos por aliases para processamentos existentes e permanecem selecionáveis quando a API não oferece a substituta. Os parâmetros padrão de `@2` são preservados; para reproduzir VWAP desde o início do dataset, use `anchor="dataset"`, `source="hlc3"`; para TWAP diário de OHLC4, use `anchor="day"`, `source="ohlc4"`. Veja [compatibilidade e configurações equivalentes](docs/entrega_consolidada_v0.4.0.md#seleção-unificada-de-indicadores).
+
+O catálogo da API contém 126 registros canônicos e um mapa separado de 16 aliases, descritos sob demanda para seleções históricas. EMA, MACD, Donchian e Technical Ratings agora aparecem como uma opção configurável por família (`@3`). Escolha a inicialização, a janela ou a regra de Ichimoku nos parâmetros. O VWAP `@3` também oferece reinício por períodos contados desde o início do dataset. Os contratos anteriores continuam aceitos para processamentos salvos e APIs anteriores.
 
 As janelas de tempo também podem ser cadastradas por sessão: informe o **Nome da janela** e clique em **Salvar janela** para persistir o intervalo dos campos na API/MongoDB, mesmo sem ativar o recorte. Em **Janelas salvas**, selecione um cadastro e clique em **Utilizar janela salva** para aplicá-lo. **Excluir janela salva** pede confirmação e remove somente o cadastro; a visualização atual permanece até fechar ou atualizar a janela. Reabrir a sessão mantém o gráfico completo e a janela oculta. No modo demo, esses cadastros seguem a persistência local dos demais dados simulados.
 

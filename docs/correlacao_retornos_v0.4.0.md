@@ -2,6 +2,12 @@
 
 Atualizado em 26/11/2026.
 
+## Unificação da seleção — 08/12/2026
+
+Novas análises exibem apenas **Correlação de Pearson — preços ou retornos** (`CORRELATION@2`), com `mode="returns"` por padrão. Esse modo usa o mesmo cálculo de `RETURN_CORRELATION@1` com os mesmos dados e parâmetros. A opção `mode="prices"` permite correlacionar os fechamentos diretamente.
+
+O contrato `RETURN_CORRELATION@1` permanece disponível internamente para preservar identificadores, parâmetros, históricos e exportações existentes. Seleções antigas continuam editáveis sem conversão automática para `@2`. Se a API conectada ainda não oferecer `CORRELATION@2`, a interface mantém a opção antiga disponível. O restante deste documento registra a entrega original de `@1`.
+
 ## Entrega e contagem
 
 A ficha **033 — Correlation coefficient** passa a ter o cálculo versionado **`RETURN_CORRELATION@1`**, disponível na análise independente da web e da API. Calcula Pearson dos retornos percentuais de dois ativos sincronizados. Defaults: janela de **30 retornos**, defasagem **1 candle**, comparação declarada **ETHUSDT**. São os parâmetros do exemplo BTC/ETH do anexo 033.
@@ -14,8 +20,16 @@ Em **Novo processamento → Análise de indicadores**, adicione **Correlação d
 
 ```json
 [
-  {"open_time_ms": 1795478400000, "close_time_ms": 1795481999999, "close": "2900.12345678"},
-  {"open_time_ms": 1795482000000, "close_time_ms": 1795485599999, "close": "2901.00000000"}
+  {
+    "open_time_ms": 1795478400000,
+    "close_time_ms": 1795481999999,
+    "close": "2900.12345678"
+  },
+  {
+    "open_time_ms": 1795482000000,
+    "close_time_ms": 1795485599999,
+    "close": "2901.00000000"
+  }
 ]
 ```
 

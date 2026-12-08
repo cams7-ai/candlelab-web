@@ -99,7 +99,7 @@ it("envia uma fonte de comparação carregada sem exigir JSON manual", async () 
   await userEvent.click(
     await screen.findByRole("radio", { name: /Análise de indicadores/ }),
   );
-  await selectIndicator("RETURN_CORRELATION@1");
+  await selectIndicator("CORRELATION@2");
   await userEvent.click(
     screen.getByRole("button", { name: "Adicionar indicador" }),
   );

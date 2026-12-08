@@ -11,16 +11,9 @@ import { selectRunStrategy } from "./helpers/selectRunStrategy";
 
 it("publishes the expanded technical catalog without changing historical versions", async () => {
   const result = await request<{ items: { id: string }[] }>("/indicators");
-  expect(result.items).toHaveLength(137);
+  expect(result.items).toHaveLength(126);
   expect(result.items.map((i) => i.id)).toEqual(
-    expect.arrayContaining([
-      "EMA@1",
-      "EMA@2",
-      "MACD@1",
-      "MACD@2",
-      "SUPERTREND@1",
-      "STOCHASTIC@1",
-    ]),
+    expect.arrayContaining(["EMA@3", "MACD@3", "SUPERTREND@1", "STOCHASTIC@1"]),
   );
   expect(reportCatalog).toHaveLength(25);
   expect(reportSeries["TV_MACD@1"].macd_histogram).toMatchObject({

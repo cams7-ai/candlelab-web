@@ -65,13 +65,30 @@ const fs = require("node:fs/promises"),
       .getByRole("button", { name: "Novo processamento", exact: true })
       .click();
     await page.getByRole("radio", { name: /Análise de indicadores/ }).check();
-    const select = page.getByLabel("Indicador", { exact: true });
-    await select.selectOption("SMA@1");
+    const selectIndicator = async (id) => {
+      await page
+        .getByRole("button", { name: "Selecionar indicador", exact: true })
+        .click();
+      const dialog = page.getByRole("dialog", {
+        name: "Selecionar indicador",
+        exact: true,
+      });
+      await dialog
+        .getByRole("searchbox", { name: "Buscar indicadores", exact: true })
+        .fill(id);
+      await dialog
+        .getByRole("radio", { name: new RegExp(` · ${id}$`) })
+        .click();
+      await dialog
+        .getByRole("button", { name: "Usar indicador", exact: true })
+        .click();
+    };
+    await selectIndicator("SMA@1");
     await page
       .getByRole("button", { name: "Adicionar indicador", exact: true })
       .click();
     await page.getByLabel(/indicador_1 ·/).fill("2");
-    await select.selectOption("RETURN_CORRELATION@1");
+    await selectIndicator("CORRELATION@2");
     await page
       .getByRole("button", { name: "Adicionar indicador", exact: true })
       .click();
@@ -108,8 +125,9 @@ const fs = require("node:fs/promises"),
     const selections = JSON.parse(run.parameters.indicators_json).indicators;
     assert.deepEqual(
       selections.map((s) => s.indicator_id),
-      ["SMA@1", "RETURN_CORRELATION@1"],
+      ["SMA@1", "CORRELATION@2"],
     );
+    assert.equal(selections[1].parameters.mode, "returns");
     assert.equal(
       JSON.parse(selections[1].parameters.comparison_json).length,
       1230,
