@@ -13,13 +13,13 @@ import { server } from "./setup";
 vi.mock("../components/Chart", () => ({ Chart: () => <div /> }));
 
 it("publica componentes reutilizáveis e preserva as 18 estratégias do tutorial e quatro legadas", () => {
-  expect(strategies).toHaveLength(64);
-  expect(strategies.filter((s) => s.id.endsWith("@1"))).toHaveLength(58);
+  expect(strategies).toHaveLength(56);
+  expect(strategies.filter((s) => s.id.endsWith("@1"))).toHaveLength(50);
   expect(strategies.filter((s) => s.category === "individual")).toHaveLength(
-    51,
+    45,
   );
   expect(strategies.filter((s) => s.category === "combination")).toHaveLength(
-    9,
+    7,
   );
 });
 

@@ -5,6 +5,10 @@ import { apiBase } from "../api";
 import { SessionDetail } from "../components/SessionDetail";
 import { runParameterLabel, runParameters } from "../combinations";
 import { dataset, session, strategies } from "../mocks/fixtures";
+import {
+  strategyDefinitions,
+  strategyReferences,
+} from "../strategyDefinitions";
 import { buildRunPdf } from "../runPdf";
 import { server } from "./setup";
 import { auxiliaryMarker, auxiliaryRun } from "./fixtures/auxiliaryRun";
@@ -16,6 +20,11 @@ it.each(["individual", "direct", "nested"] as const)(
   async (mode) => {
     const run = auxiliaryRun(mode);
     const original = structuredClone(run);
+    const definitions = await strategyDefinitions(
+      strategies,
+      strategyReferences(run),
+      new AbortController().signal,
+    );
     server.use(
       http.get(apiBase + `/runs/${run.id}`, () => HttpResponse.json(run)),
       http.get(apiBase + `/sessions/${session.id}/runs`, () =>
@@ -27,7 +36,7 @@ it.each(["individual", "direct", "nested"] as const)(
       await screen.findByRole("heading", { name: "Parâmetros efetivos" })
     ).parentElement!;
     const key = runParameters(run).find(([key]) => key.endsWith("min_roc"))![0];
-    const label = runParameterLabel(run, key, strategies);
+    const label = runParameterLabel(run, key, definitions);
     await within(detail).findByText(label);
     const comparison = screen.getByRole("heading", {
       name: "Comparar processamentos",
@@ -51,7 +60,7 @@ it.each(["individual", "direct", "nested"] as const)(
       session,
       dataset,
       run,
-      strategies,
+      strategies: definitions,
       strategyName: "Momentum com ranking",
       candles: [],
       events: [],

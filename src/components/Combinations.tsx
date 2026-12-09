@@ -1,3 +1,9 @@
+import {
+  canonicalStrategies,
+  strategyDefinitions,
+  strategyReferences,
+  type StrategyCatalog,
+} from "../strategyDefinitions";
 import { IconButton } from "./IconButton";
 import { JsonParameterInput } from "./JsonParameterInput";
 import {
@@ -53,9 +59,19 @@ export function Combinations({
   const query = useQuery(async (signal) => {
     const [combinations, catalog] = await Promise.all([
       api.combinations(signal),
-      request<{ items: Strategy[] }>("/strategies", { signal }),
+      request<StrategyCatalog>("/strategies", { signal }),
     ]);
-    return { combinations, strategies: catalog.items };
+    const strategies = await strategyDefinitions(
+      catalog.items,
+      strategyReferences(combinations),
+      signal,
+      catalog.aliases,
+    );
+    return {
+      combinations,
+      strategies,
+      catalog: canonicalStrategies(catalog.items),
+    };
   }, []);
   useRefreshOnActivate(tabActive, query.retry);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -74,7 +90,12 @@ export function Combinations({
   useEffect(() => () => active.current?.abort(), []);
   const strategies = query.data?.strategies ?? [];
   const compatible = strategies.filter((s) => s.combinable);
-  const presets = strategies.filter((s) => s.category === "combination");
+  const presets = strategies.filter(
+    (s) =>
+      s.category === "combination" &&
+      (query.data?.catalog.some((item) => item.id === s.id) ||
+        (editing && draft.strategy_id === s.id)),
+  );
   const loadedEdit = useRef<string>();
   useEffect(() => {
     if (tabActive && !editId && loadedEdit.current) {
@@ -688,7 +709,7 @@ export function Combinations({
       )}
       {pickerOpen && (
         <StrategyPicker
-          strategies={strategies}
+          strategies={query.data?.catalog ?? []}
           combinations={query.data?.combinations ?? []}
           members={draft.members}
           editingId={editing}

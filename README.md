@@ -4,7 +4,7 @@
 
 Estado atual: [fechamento das pendências 0.4.0](docs/fechamento_pendencias_v0.4.0.md).
 
-Entrega atual: [cobertura consolidada 0.4.0](docs/entrega_consolidada_v0.4.0.md) — **137 cálculos, 64 estratégias/componentes**, suporte às 127 fichas e executores das 23 estratégias; consenso real de analistas depende de fonte externa.
+Entrega atual: [cobertura consolidada 0.4.0](docs/entrega_consolidada_v0.4.0.md) — **126 cálculos canônicos, 16 aliases de indicadores, 56 estratégias/componentes canônicos e oito aliases de estratégias**, suporte às 127 fichas e executores das 23 estratégias; consenso real de analistas depende de fonte externa.
 Versão atual: **0.4.0**. [análise independente e painéis PDF](docs/pdf_indicadores_v0.4.0.md).
 
 Interface em português para um laboratório local de backtest histórico Binance Spot, feita com React, TypeScript, Vite e **lightweight-charts 5.2.0** (versão fixada no manifesto e em `yarn.lock`). Consome o contrato HTTP v1 descrito em [docs/prompt_261114.md](docs/prompt_261114.md).
@@ -41,7 +41,7 @@ yarn demo
 
 O modo `demo` ativa explicitamente o MSW, que intercepta as chamadas HTTP do mesmo cliente usado em produção. Exige navegador com Service Worker (localhost ou HTTPS). O banner identifica os dados sintéticos. Nenhuma chamada Binance real é realizada. Os mocks só são carregados com `VITE_DEMO_MODE=true`, definido em `.env.demo`.
 
-Há uma sessão com 180 candles sintéticos e dois resultados ilustrativos (SMA + RSI e EMA). O catálogo HTTP simulado contém 64 estratégias/componentes, incluindo componentes, estratégias dos relatórios e versões corrigidas `@2`. A análise independente exige API e worker conectados; o modo demo não calcula os indicadores selecionados. A demonstração permite buscar dados sintéticos, importar JSON, criar sessões e acompanhar um novo processamento de `queued`/`running` até `completed`. Novos processamentos retornam um resumo neutro e séries ilustrativas; o mock **não implementa um motor financeiro** nem avalia a rentabilidade dos parâmetros escolhidos. As duas execuções de exemplo contêm sinais e fills ilustrativos para conferir a apresentação.
+Há uma sessão com 180 candles sintéticos e dois resultados ilustrativos (SMA + RSI e EMA). O catálogo HTTP simulado contém 56 estratégias/componentes canônicos e oito aliases, incluindo componentes, estratégias dos relatórios e versões corrigidas `@2`. A análise independente exige API e worker conectados; o modo demo não calcula os indicadores selecionados. A demonstração permite buscar dados sintéticos, importar JSON, criar sessões e acompanhar um novo processamento de `queued`/`running` até `completed`. Novos processamentos retornam um resumo neutro e séries ilustrativas; o mock **não implementa um motor financeiro** nem avalia a rentabilidade dos parâmetros escolhidos. As duas execuções de exemplo contêm sinais e fills ilustrativos para conferir a apresentação.
 
 Os dados criados no modo demo persistem no `localStorage`, sob a chave `candlelab-demo-v1`. Para reiniciar a amostra, apague essa chave nas ferramentas do navegador e recarregue. Para testar o envio de JSON, selecione [public/candles-sinteticos.json](public/candles-sinteticos.json), com 40 candles e os 12 campos Binance originais.
 
@@ -251,3 +251,13 @@ Janelas com o mesmo início e fim na mesma sessão não podem ser cadastradas no
 O `ANALYST_PRICE_TARGET@1` inclui um [exemplo importável no Mockoon, com configuração e contrato documentados](docs/analyst_price_target_v0.4.0.md).
 
 O `OPEN_INTEREST@1` também oferece um [exemplo Mockoon de histórico fictício, com configuração e cenários de teste](docs/open_interest_v0.4.0.md).
+
+## Estratégias canônicas e compatibilidade — 09/12/2026
+
+O catálogo contém **56 estratégias/componentes canônicos** e **oito aliases de compatibilidade**, que preservam os 64 contratos anteriores. `TV_BOLLINGER_DIRECTED_STOP@1` aponta para `TV_BOLLINGER_STOP@1`; o schema antigo continua exigindo `direction=1`. `TV_PRICE_CHANNEL@1` aponta para `TV_CHANNEL_BREAKOUT@1`, preservando os defaults antigos de janela 20 e tick zero. Os defaults canônicos de Channel Breakout continuam sendo 5 e 0,01. As cinco famílias de regras corrigidas e Technical Ratings agora publicam somente @2. Os seis IDs @1 adicionais são aliases que fixam suas regras históricas; não são substituições automáticas das regras antigas pelas corrigidas.
+
+`GET /api/v1/strategies` publica `STRATEGIES@2`, com `items` canônicos e `aliases` separados. `GET /api/v1/strategies/{strategy_id}` descreve cada contrato, inclusive antigo. Novos seletores mostram somente os canônicos; configurações, processamentos, detalhes e exportações resolvem descrições antigas sob demanda. A compatibilidade com APIs anteriores permanece disponível.
+
+Os aliases compartilham os cálculos e planejadores canônicos, mantendo seus schemas e os rótulos históricos dos eventos. Os IDs de processamentos e configurações salvos não são reescritos; a idempotência das solicitações antigas permanece preservada. As cinco famílias de regras corrigidas e Technical Ratings têm somente o registro @2; os contratos @1 são aliases com políticas históricas fixas. Estratégias legadas e do relatório com diferenças de aquecimento e validação mantêm suas identidades.
+
+Predicados de cruzamento e leitura de features passaram a ser compartilhados em `strategy_rules.py`; o ramo repetido de `grid_orders` foi removido. A referência anterior à unificação congela 64 descrições e 146 execuções completas, incluindo sinais, ordens, preços, custos, patrimônio, ledger, motivos, políticas e metadados. `scripts/audit_strategy_reuse.py` da API verifica os registros canônicos e os aliases. O modo demo continua ilustrativo, sem motor financeiro no navegador.

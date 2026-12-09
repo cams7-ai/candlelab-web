@@ -1,4 +1,4 @@
-import { reportCatalog } from "./reportCatalog";
+import { reportCatalog, strategyAliases } from "./reportCatalog";
 import { ruleUpdates, historicalLimitations } from "./ruleUpdates";
 import { componentCatalog, recipeComponents } from "./componentCatalog";
 import { tutorialCatalog } from "./tutorialCatalog";
@@ -118,11 +118,13 @@ const strategyCatalog: Strategy[] = [
   ...ruleUpdates,
   ...reportCatalog,
 ];
-export const strategies: Strategy[] = strategyCatalog.map((strategy) => ({
-  ...strategy,
-  components: recipeComponents[strategy.id] ?? strategy.components ?? [],
-  limitations: historicalLimitations[strategy.id] ?? strategy.limitations,
-}));
+export const strategies: Strategy[] = strategyCatalog
+  .filter((strategy) => !(strategy.id in strategyAliases))
+  .map((strategy) => ({
+    ...strategy,
+    components: recipeComponents[strategy.id] ?? strategy.components ?? [],
+    limitations: historicalLimitations[strategy.id] ?? strategy.limitations,
+  }));
 export const summary: Summary = {
   initial_cash: "1000.00",
   final_cash: "1024.80",

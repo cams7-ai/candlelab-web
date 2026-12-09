@@ -15,7 +15,7 @@ it("publishes the expanded technical catalog without changing historical version
   expect(result.items.map((i) => i.id)).toEqual(
     expect.arrayContaining(["EMA@3", "MACD@3", "SUPERTREND@1", "STOCHASTIC@1"]),
   );
-  expect(reportCatalog).toHaveLength(25);
+  expect(reportCatalog).toHaveLength(22);
   expect(reportSeries["TV_MACD@1"].macd_histogram).toMatchObject({
     pane: "macd",
     style: "histogram",

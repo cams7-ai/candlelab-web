@@ -4,7 +4,7 @@ import type { Strategy, SeriesDescriptor } from "../types";
 export const reportCatalog: Strategy[] = [
   {
     id: "TV_CONSECUTIVE_UP_DOWN@1",
-    name: "Consecutive up/down · relatório 05",
+    name: "Consecutive up/down",
     parameters_schema: {
       additionalProperties: false,
       properties: {
@@ -42,7 +42,7 @@ export const reportCatalog: Strategy[] = [
   },
   {
     id: "TV_INSIDE_BAR@1",
-    name: "Inside bar · relatório 07",
+    name: "Inside bar",
     parameters_schema: {
       additionalProperties: false,
       properties: {
@@ -72,7 +72,7 @@ export const reportCatalog: Strategy[] = [
   },
   {
     id: "TV_OUTSIDE_BAR@1",
-    name: "Outside bar · relatório 12",
+    name: "Outside bar",
     parameters_schema: {
       additionalProperties: false,
       properties: {
@@ -102,7 +102,7 @@ export const reportCatalog: Strategy[] = [
   },
   {
     id: "TV_MA_CONFIRMATION@1",
-    name: "Moving average crossover — confirmação · relatório 11",
+    name: "Moving average crossover — confirmação",
     parameters_schema: {
       additionalProperties: false,
       properties: {
@@ -148,7 +148,7 @@ export const reportCatalog: Strategy[] = [
   },
   {
     id: "TV_KELTNER@1",
-    name: "Keltner channels · relatório 08",
+    name: "Keltner channels",
     parameters_schema: {
       additionalProperties: false,
       properties: {
@@ -202,7 +202,7 @@ export const reportCatalog: Strategy[] = [
   },
   {
     id: "TV_MACD@1",
-    name: "MACD — histograma · relatório 09",
+    name: "MACD — histograma",
     parameters_schema: {
       additionalProperties: false,
       properties: {
@@ -256,7 +256,7 @@ export const reportCatalog: Strategy[] = [
   },
   {
     id: "TV_PARABOLIC_SAR@1",
-    name: "Parabolic SAR — confirmação no fechamento · relatório 13",
+    name: "Parabolic SAR — confirmação no fechamento",
     parameters_schema: {
       additionalProperties: false,
       properties: {
@@ -310,7 +310,7 @@ export const reportCatalog: Strategy[] = [
   },
   {
     id: "TV_PIVOT_EXTENSION@1",
-    name: "Pivot extension — confirmação causal · relatório 14",
+    name: "Pivot extension — confirmação causal",
     parameters_schema: {
       additionalProperties: false,
       properties: {
@@ -356,7 +356,7 @@ export const reportCatalog: Strategy[] = [
   },
   {
     id: "TV_RSI@1",
-    name: "RSI — regras do relatório · relatório 18",
+    name: "RSI — regras do relatório",
     parameters_schema: {
       additionalProperties: false,
       properties: {
@@ -410,7 +410,7 @@ export const reportCatalog: Strategy[] = [
   },
   {
     id: "TV_STOCHASTIC_SLOW@1",
-    name: "Stochastic slow · relatório 19",
+    name: "Stochastic slow",
     parameters_schema: {
       additionalProperties: false,
       properties: {
@@ -480,7 +480,7 @@ export const reportCatalog: Strategy[] = [
   },
   {
     id: "TV_SUPERTREND@1",
-    name: "Supertrend — mudança de estado · relatório 20",
+    name: "Supertrend — mudança de estado",
     parameters_schema: {
       additionalProperties: false,
       properties: {
@@ -526,7 +526,7 @@ export const reportCatalog: Strategy[] = [
   },
   {
     id: "TV_TWO_MA_CROSS@1",
-    name: "Two moving averages crossover · relatório 22",
+    name: "Two moving averages crossover",
     parameters_schema: {
       additionalProperties: false,
       properties: {
@@ -572,7 +572,7 @@ export const reportCatalog: Strategy[] = [
   },
   {
     id: "TV_BOLLINGER_STOP@1",
-    name: "Bollinger Bands — ordens stop · relatório 02",
+    name: "Bollinger Bands — ordens stop",
     parameters_schema: {
       additionalProperties: false,
       properties: {
@@ -617,62 +617,8 @@ export const reportCatalog: Strategy[] = [
     components: [],
   },
   {
-    id: "TV_BOLLINGER_DIRECTED_STOP@1",
-    name: "Bollinger Bands Directed — Spot comprado · relatório 03",
-    parameters_schema: {
-      additionalProperties: false,
-      properties: {
-        warmup_bars: {
-          default: 240,
-          maximum: 10000,
-          minimum: 0,
-          title: "Aquecimento (candles)",
-          type: "integer",
-        },
-        period: {
-          default: 20,
-          maximum: 10000,
-          minimum: 1,
-          title: "Period",
-          type: "integer",
-        },
-        deviations: {
-          default: "2",
-          maxLength: 40,
-          pattern: "^[0-9]+(?:\\.[0-9]+)?$",
-          title: "Deviations",
-          type: "string",
-        },
-        direction: {
-          default: 1,
-          maximum: 1,
-          minimum: 1,
-          title: "Direção comprada (Spot)",
-          type: "integer",
-        },
-      },
-      title: "DirectedBandParameters",
-      type: "object",
-    },
-    defaults: {
-      warmup_bars: 240,
-      period: 20,
-      deviations: "2",
-      direction: 1,
-    },
-    category: "individual",
-    rules:
-      "Mesmo cálculo e ordens da Bollinger 02 com direction=1. Outras direções são rejeitadas; não se simula short em Spot.",
-    limitations:
-      "Long-only, uma execução por barra, ordem válida somente na próxima abertura temporal prevista. Gap usa abertura; toque posterior usa gatilho, com horário intrabar desconhecido. Se ambos os gatilhos tocam, em caixa ignora a compra; comprado só vende. Mantém posição final, sem slippage ou sessões trimestrais. Não disponível em combinação livre, que ainda não suporta ordens stop.",
-    required_data: [],
-    combinable: false,
-    composition_role: "signal",
-    components: [],
-  },
-  {
     id: "TV_CHANNEL_BREAKOUT@1",
-    name: "Channel breakout — ordens stop · relatório 04",
+    name: "Channel breakout — ordens stop",
     parameters_schema: {
       additionalProperties: false,
       properties: {
@@ -718,7 +664,7 @@ export const reportCatalog: Strategy[] = [
   },
   {
     id: "TV_MOMENTUM_STOP@1",
-    name: "Momentum — ordens stop · relatório 10",
+    name: "Momentum — ordens stop",
     parameters_schema: {
       additionalProperties: false,
       properties: {
@@ -764,7 +710,7 @@ export const reportCatalog: Strategy[] = [
   },
   {
     id: "TV_PIVOT_REVERSAL@1",
-    name: "Pivot reversal — ordens stop · relatório 15",
+    name: "Pivot reversal — ordens stop",
     parameters_schema: {
       additionalProperties: false,
       properties: {
@@ -817,54 +763,8 @@ export const reportCatalog: Strategy[] = [
     components: [],
   },
   {
-    id: "TV_PRICE_CHANNEL@1",
-    name: "Price channel — ordens stop · relatório 16",
-    parameters_schema: {
-      additionalProperties: false,
-      properties: {
-        warmup_bars: {
-          default: 240,
-          maximum: 10000,
-          minimum: 0,
-          title: "Aquecimento (candles)",
-          type: "integer",
-        },
-        tick: {
-          default: "0",
-          maxLength: 40,
-          pattern: "^[0-9]+(?:\\.[0-9]+)?$",
-          title: "Tick",
-          type: "string",
-        },
-        lookback: {
-          default: 20,
-          maximum: 10000,
-          minimum: 1,
-          title: "Lookback",
-          type: "integer",
-        },
-      },
-      title: "PriceChannelParameters",
-      type: "object",
-    },
-    defaults: {
-      warmup_bars: 240,
-      tick: "0",
-      lookback: 20,
-    },
-    category: "individual",
-    rules:
-      "Compra stop na máxima e saída stop na mínima da janela 20; tick adicional zero por padrão. Níveis calculados no fechamento anterior à execução.",
-    limitations:
-      "Long-only, uma execução por barra, ordem válida somente na próxima abertura temporal prevista. Gap usa abertura; toque posterior usa gatilho, com horário intrabar desconhecido. Se ambos os gatilhos tocam, em caixa ignora a compra; comprado só vende. Mantém posição final, sem slippage ou sessões trimestrais. Não disponível em combinação livre, que ainda não suporta ordens stop.",
-    required_data: [],
-    combinable: false,
-    composition_role: "signal",
-    components: [],
-  },
-  {
     id: "TV_VOLATILITY_EXPANSION@1",
-    name: "Volatility expansion-close — ordens stop · relatório 23",
+    name: "Volatility expansion-close — ordens stop",
     parameters_schema: {
       additionalProperties: false,
       properties: {
@@ -910,7 +810,7 @@ export const reportCatalog: Strategy[] = [
   },
   {
     id: "TV_BAR_UP_DOWN@1",
-    name: "Bar up/down — limite diário UTC · relatório 01",
+    name: "Bar up/down — limite diário UTC",
     parameters_schema: {
       additionalProperties: false,
       properties: {
@@ -989,7 +889,7 @@ export const reportCatalog: Strategy[] = [
   },
   {
     id: "TV_GREEDY@1",
-    name: "Greedy — adições e proteção em ticks · relatório 06",
+    name: "Greedy — adições e proteção em ticks",
     parameters_schema: {
       additionalProperties: false,
       properties: {
@@ -1098,7 +998,7 @@ export const reportCatalog: Strategy[] = [
   },
   {
     id: "TV_ADX_BREAKOUT@1",
-    name: "ADX breakout — caixa de consolidação · relatório 17",
+    name: "ADX breakout — caixa de consolidação",
     parameters_schema: {
       additionalProperties: false,
       properties: {
@@ -1159,127 +1059,8 @@ export const reportCatalog: Strategy[] = [
     components: [],
   },
   {
-    id: "TV_TECHNICAL_RATINGS@1",
-    name: "Technical Ratings — grupo MAs 15 · relatório 21",
-    parameters_schema: {
-      additionalProperties: false,
-      properties: {
-        warmup_bars: {
-          default: 240,
-          maximum: 10000,
-          minimum: 0,
-          title: "Aquecimento (candles)",
-          type: "integer",
-        },
-        slippage_bps: {
-          default: "5",
-          maxLength: 40,
-          pattern: "^[0-9]+(?:\\.[0-9]+)?$",
-          title: "Slippage adverso (bps)",
-          type: "string",
-          "x-decimal-maximum": "1000",
-          "x-decimal-minimum": "0",
-        },
-        min_notional: {
-          default: "5",
-          maxLength: 40,
-          pattern: "^[0-9]+(?:\\.[0-9]+)?$",
-          title: "Nocional mínimo de compra",
-          type: "string",
-          "x-decimal-maximum": "1000000000000",
-          "x-decimal-minimum": "0",
-        },
-        end_policy: {
-          default: "keep_open",
-          enum: ["keep_open", "liquidate"],
-          title: "Posição no fim da amostra",
-          type: "string",
-          "x-enum-labels": {
-            keep_open: "Manter posição",
-            liquidate: "Liquidar no fechamento final",
-          },
-        },
-        allocation_pct: {
-          default: "95",
-          maxLength: 40,
-          pattern: "^[0-9]+(?:\\.[0-9]+)?$",
-          title: "Caixa disponível por entrada (%)",
-          type: "string",
-          "x-decimal-exclusiveMinimum": "0",
-          "x-decimal-maximum": "100",
-        },
-        buy_threshold: {
-          default: "0.5",
-          maxLength: 40,
-          pattern: "^-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$",
-          title: "Rating mínimo para compra",
-          type: "string",
-        },
-        sell_threshold: {
-          default: "-0.5",
-          maxLength: 40,
-          pattern: "^-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$",
-          title: "Rating máximo para saída",
-          type: "string",
-        },
-        atr_period: {
-          default: 14,
-          maximum: 10000,
-          minimum: 1,
-          title: "Atr Period",
-          type: "integer",
-        },
-        stop_atr: {
-          default: "3",
-          maxLength: 40,
-          pattern: "^[0-9]+(?:\\.[0-9]+)?$",
-          title: "Stop inicial (ATR da entrada)",
-          type: "string",
-        },
-        trail_activation_atr: {
-          default: "5",
-          maxLength: 40,
-          pattern: "^[0-9]+(?:\\.[0-9]+)?$",
-          title: "Ativação do trailing (ATR da entrada)",
-          type: "string",
-        },
-        trail_distance_atr: {
-          default: "2",
-          maxLength: 40,
-          pattern: "^[0-9]+(?:\\.[0-9]+)?$",
-          title: "Distância do trailing (ATR da entrada)",
-          type: "string",
-        },
-      },
-      title: "RatingParameters",
-      type: "object",
-    },
-    defaults: {
-      warmup_bars: 240,
-      slippage_bps: "5",
-      min_notional: "5",
-      end_policy: "keep_open",
-      allocation_pct: "95",
-      buy_threshold: "0.5",
-      sell_threshold: "-0.5",
-      atr_period: 14,
-      stop_atr: "3",
-      trail_activation_atr: "5",
-      trail_distance_atr: "2",
-    },
-    category: "individual",
-    rules:
-      "Média dos 15 votos de médias da edição local. Compra acima do limite positivo e vende abaixo do negativo, com stop e trailing baseados no ATR congelado na entrada. Não é o grupo completo de osciladores do TradingView.",
-    limitations:
-      "Política de risco versionada: slippage, orçamento e nocional são explícitos. Proteções podem vender na barra de entrada; alvo favorável novo só vale na próxima. Stop tem prioridade sobre alvo em ambiguidade; não recompra após saída na mesma barra. Não disponível em grupos por votos. Não certifica igualdade com TradingView ou rentabilidade.",
-    required_data: [],
-    combinable: false,
-    composition_role: "signal",
-    components: [],
-  },
-  {
     id: "TV_TECHNICAL_RATINGS@2",
-    name: "Technical Ratings — grupo completo de 26 componentes · relatório 21",
+    name: "Technical Ratings — grupo completo de 26 componentes",
     parameters_schema: {
       additionalProperties: false,
       properties: {
@@ -1691,32 +1472,6 @@ export const reportSeries: Record<string, Record<string, SeriesDescriptor>> = {
       threshold_parameters: [],
     },
   },
-  "TV_BOLLINGER_DIRECTED_STOP@1": {
-    sma: {
-      label: "sma",
-      unit: "price",
-      pane: "price",
-      style: "line",
-      bounds: null,
-      threshold_parameters: [],
-    },
-    bollinger_lower: {
-      label: "bollinger_lower",
-      unit: "price",
-      pane: "price",
-      style: "line",
-      bounds: null,
-      threshold_parameters: [],
-    },
-    bollinger_upper: {
-      label: "bollinger_upper",
-      unit: "price",
-      pane: "price",
-      style: "line",
-      bounds: null,
-      threshold_parameters: [],
-    },
-  },
   "TV_CHANNEL_BREAKOUT@1": {
     channel_upper: {
       label: "channel_upper",
@@ -1780,24 +1535,6 @@ export const reportSeries: Record<string, Record<string, SeriesDescriptor>> = {
     },
     pivot_sell_stop: {
       label: "pivot_sell_stop",
-      unit: "price",
-      pane: "price",
-      style: "line",
-      bounds: null,
-      threshold_parameters: [],
-    },
-  },
-  "TV_PRICE_CHANNEL@1": {
-    channel_upper: {
-      label: "channel_upper",
-      unit: "price",
-      pane: "price",
-      style: "line",
-      bounds: null,
-      threshold_parameters: [],
-    },
-    channel_lower: {
-      label: "channel_lower",
       unit: "price",
       pane: "price",
       style: "line",
@@ -1949,48 +1686,6 @@ export const reportSeries: Record<string, Record<string, SeriesDescriptor>> = {
       threshold_parameters: [],
     },
   },
-  "TV_TECHNICAL_RATINGS@1": {
-    rating: {
-      label: "Rating de médias",
-      unit: "rating",
-      pane: "rating",
-      style: "line",
-      bounds: [-1.0, 1.0],
-      threshold_parameters: ["buy_threshold", "sell_threshold"],
-    },
-    atr: {
-      label: "ATR",
-      unit: "price",
-      pane: "atr",
-      style: "line",
-      bounds: null,
-      threshold_parameters: [],
-    },
-    entry_atr: {
-      label: "ATR da entrada",
-      unit: "price",
-      pane: "atr",
-      style: "line",
-      bounds: null,
-      threshold_parameters: [],
-    },
-    protective_stop: {
-      label: "Stop de proteção",
-      unit: "price",
-      pane: "price",
-      style: "line",
-      bounds: null,
-      threshold_parameters: [],
-    },
-    trailing_stop: {
-      label: "Stop móvel",
-      unit: "price",
-      pane: "price",
-      style: "line",
-      bounds: null,
-      threshold_parameters: [],
-    },
-  },
   "TV_TECHNICAL_RATINGS@2": {
     rating: {
       label: "Rating de médias",
@@ -2066,6 +1761,823 @@ export const reportSeries: Record<string, Record<string, SeriesDescriptor>> = {
       ],
     },
   },
+  "TV_BOLLINGER_DIRECTED_STOP@1": {
+    sma: {
+      label: "sma",
+      unit: "price",
+      pane: "price",
+      style: "line",
+      bounds: null,
+      threshold_parameters: [],
+    },
+    bollinger_lower: {
+      label: "bollinger_lower",
+      unit: "price",
+      pane: "price",
+      style: "line",
+      bounds: null,
+      threshold_parameters: [],
+    },
+    bollinger_upper: {
+      label: "bollinger_upper",
+      unit: "price",
+      pane: "price",
+      style: "line",
+      bounds: null,
+      threshold_parameters: [],
+    },
+  },
+  "TV_PRICE_CHANNEL@1": {
+    channel_upper: {
+      label: "channel_upper",
+      unit: "price",
+      pane: "price",
+      style: "line",
+      bounds: null,
+      threshold_parameters: [],
+    },
+    channel_lower: {
+      label: "channel_lower",
+      unit: "price",
+      pane: "price",
+      style: "line",
+      bounds: null,
+      threshold_parameters: [],
+    },
+  },
+  "BOLLINGER_RECOVERY@1": {
+    sma: {
+      label: "sma",
+      unit: "price",
+      pane: "price",
+      style: "line",
+      bounds: null,
+      threshold_parameters: [],
+    },
+    bollinger_lower: {
+      label: "bollinger_lower",
+      unit: "price",
+      pane: "price",
+      style: "line",
+      bounds: null,
+      threshold_parameters: [],
+    },
+    bollinger_upper: {
+      label: "bollinger_upper",
+      unit: "price",
+      pane: "price",
+      style: "line",
+      bounds: null,
+      threshold_parameters: [],
+    },
+  },
+  "MEAN_REVERSION@1": {
+    sma: {
+      label: "sma",
+      unit: "price",
+      pane: "price",
+      style: "line",
+      bounds: null,
+      threshold_parameters: [],
+    },
+    bollinger_lower: {
+      label: "bollinger_lower",
+      unit: "price",
+      pane: "price",
+      style: "line",
+      bounds: null,
+      threshold_parameters: [],
+    },
+    bollinger_upper: {
+      label: "bollinger_upper",
+      unit: "price",
+      pane: "price",
+      style: "line",
+      bounds: null,
+      threshold_parameters: [],
+    },
+    adx: {
+      label: "adx",
+      unit: "index",
+      pane: "adx",
+      style: "line",
+      bounds: null,
+      threshold_parameters: [],
+    },
+  },
+  "RSI_BOLLINGER@1": {
+    sma: {
+      label: "sma",
+      unit: "price",
+      pane: "price",
+      style: "line",
+      bounds: null,
+      threshold_parameters: [],
+    },
+    bollinger_lower: {
+      label: "bollinger_lower",
+      unit: "price",
+      pane: "price",
+      style: "line",
+      bounds: null,
+      threshold_parameters: [],
+    },
+    bollinger_upper: {
+      label: "bollinger_upper",
+      unit: "price",
+      pane: "price",
+      style: "line",
+      bounds: null,
+      threshold_parameters: [],
+    },
+    rsi: {
+      label: "rsi",
+      unit: "index",
+      pane: "rsi",
+      style: "line",
+      bounds: [0.0, 100.0],
+      threshold_parameters: [
+        "oversold",
+        "overbought",
+        "rsi_confirmation_min",
+        "recovery",
+        "rsi_min",
+        "rsi_max",
+      ],
+    },
+  },
+  "RANKING_CONFIRMATION@1": {
+    rank: {
+      label: "rank",
+      unit: "rank",
+      pane: "rank",
+      style: "line",
+      bounds: null,
+      threshold_parameters: [],
+    },
+  },
+  "MOMENTUM_RANKING@1": {
+    roc: {
+      label: "roc",
+      unit: "percent",
+      pane: "roc",
+      style: "line",
+      bounds: null,
+      threshold_parameters: [],
+    },
+    ema: {
+      label: "ema",
+      unit: "price",
+      pane: "price",
+      style: "line",
+      bounds: null,
+      threshold_parameters: [],
+    },
+    volume_mean: {
+      label: "volume_mean",
+      unit: "volume",
+      pane: "volume_mean",
+      style: "histogram",
+      bounds: null,
+      threshold_parameters: [],
+    },
+    rank: {
+      label: "rank",
+      unit: "rank",
+      pane: "rank",
+      style: "line",
+      bounds: null,
+      threshold_parameters: [],
+    },
+  },
+  "TV_TECHNICAL_RATINGS@1": {
+    rating: {
+      label: "Rating de médias",
+      unit: "rating",
+      pane: "rating",
+      style: "line",
+      bounds: [-1.0, 1.0],
+      threshold_parameters: ["buy_threshold", "sell_threshold"],
+    },
+    atr: {
+      label: "ATR",
+      unit: "price",
+      pane: "atr",
+      style: "line",
+      bounds: null,
+      threshold_parameters: [],
+    },
+    entry_atr: {
+      label: "ATR da entrada",
+      unit: "price",
+      pane: "atr",
+      style: "line",
+      bounds: null,
+      threshold_parameters: [],
+    },
+    protective_stop: {
+      label: "Stop de proteção",
+      unit: "price",
+      pane: "price",
+      style: "line",
+      bounds: null,
+      threshold_parameters: [],
+    },
+    trailing_stop: {
+      label: "Stop móvel",
+      unit: "price",
+      pane: "price",
+      style: "line",
+      bounds: null,
+      threshold_parameters: [],
+    },
+  },
+};
+
+export const strategyCompatibilityDefinitions: Strategy[] = [
+  {
+    id: "TV_BOLLINGER_DIRECTED_STOP@1",
+    name: "Bollinger Bands Directed — Spot comprado",
+    parameters_schema: {
+      additionalProperties: false,
+      properties: {
+        warmup_bars: {
+          default: 240,
+          maximum: 10000,
+          minimum: 0,
+          title: "Aquecimento (candles)",
+          type: "integer",
+        },
+        period: {
+          default: 20,
+          maximum: 10000,
+          minimum: 1,
+          title: "Period",
+          type: "integer",
+        },
+        deviations: {
+          default: "2",
+          maxLength: 40,
+          pattern: "^[0-9]+(?:\\.[0-9]+)?$",
+          title: "Deviations",
+          type: "string",
+        },
+        direction: {
+          default: 1,
+          maximum: 1,
+          minimum: 1,
+          title: "Direção comprada (Spot)",
+          type: "integer",
+        },
+      },
+      title: "DirectedBandParameters",
+      type: "object",
+    },
+    defaults: {
+      warmup_bars: 240,
+      period: 20,
+      deviations: "2",
+      direction: 1,
+    },
+    category: "individual",
+    rules:
+      "Mesmo cálculo e ordens da Bollinger 02 com direction=1. Outras direções são rejeitadas; não se simula short em Spot.",
+    limitations:
+      "Long-only, uma execução por barra, ordem válida somente na próxima abertura temporal prevista. Gap usa abertura; toque posterior usa gatilho, com horário intrabar desconhecido. Se ambos os gatilhos tocam, em caixa ignora a compra; comprado só vende. Mantém posição final, sem slippage ou sessões trimestrais. Não disponível em combinação livre, que ainda não suporta ordens stop.",
+    required_data: [],
+    combinable: false,
+    composition_role: "signal",
+    components: [],
+  },
+  {
+    id: "TV_PRICE_CHANNEL@1",
+    name: "Price channel — ordens stop",
+    parameters_schema: {
+      additionalProperties: false,
+      properties: {
+        warmup_bars: {
+          default: 240,
+          maximum: 10000,
+          minimum: 0,
+          title: "Aquecimento (candles)",
+          type: "integer",
+        },
+        tick: {
+          default: "0",
+          maxLength: 40,
+          pattern: "^[0-9]+(?:\\.[0-9]+)?$",
+          title: "Tick",
+          type: "string",
+        },
+        lookback: {
+          default: 20,
+          maximum: 10000,
+          minimum: 1,
+          title: "Lookback",
+          type: "integer",
+        },
+      },
+      title: "PriceChannelParameters",
+      type: "object",
+    },
+    defaults: {
+      warmup_bars: 240,
+      tick: "0",
+      lookback: 20,
+    },
+    category: "individual",
+    rules:
+      "Compra stop na máxima e saída stop na mínima da janela 20; tick adicional zero por padrão. Níveis calculados no fechamento anterior à execução.",
+    limitations:
+      "Long-only, uma execução por barra, ordem válida somente na próxima abertura temporal prevista. Gap usa abertura; toque posterior usa gatilho, com horário intrabar desconhecido. Se ambos os gatilhos tocam, em caixa ignora a compra; comprado só vende. Mantém posição final, sem slippage ou sessões trimestrais. Não disponível em combinação livre, que ainda não suporta ordens stop.",
+    required_data: [],
+    combinable: false,
+    composition_role: "signal",
+    components: [],
+  },
+  {
+    id: "BOLLINGER_RECOVERY@1",
+    name: "Recuperação Bollinger",
+    parameters_schema: {
+      additionalProperties: false,
+      properties: {
+        stop_pct: {
+          default: "3",
+          maxLength: 40,
+          pattern: "^-?\\d+(?:\\.\\d+)?$",
+          title: "Stop no fechamento (%)",
+          type: "string",
+          "x-max": "100",
+          "x-min": "0.01",
+        },
+        period: {
+          default: 20,
+          maximum: 10000,
+          minimum: 1,
+          title: "Period",
+          type: "integer",
+        },
+        deviations: {
+          default: "2",
+          maxLength: 40,
+          pattern: "^-?\\d+(?:\\.\\d+)?$",
+          title: "Desvios Bollinger",
+          type: "string",
+          "x-max": "10",
+          "x-min": "0.1",
+        },
+      },
+      title: "BOLLINGER_RECOVERYParameters",
+      type: "object",
+    },
+    defaults: {
+      stop_pct: "3",
+      period: 20,
+      deviations: "2",
+    },
+    category: "individual",
+    rules:
+      "Retorno à banda inferior após fechamento abaixo dela; saída na média.",
+    limitations:
+      " Versão histórica @1; para novas análises use BOLLINGER_RECOVERY@2, que corrige a regra de entrada/seleção. Configurações antigas não são migradas automaticamente.",
+    required_data: [],
+    combinable: true,
+    composition_role: "signal",
+    components: [],
+  },
+  {
+    id: "MEAN_REVERSION@1",
+    name: "Mean Reversion",
+    parameters_schema: {
+      additionalProperties: false,
+      properties: {
+        stop_pct: {
+          default: "3",
+          maxLength: 40,
+          pattern: "^-?\\d+(?:\\.\\d+)?$",
+          title: "Stop no fechamento (%)",
+          type: "string",
+          "x-max": "100",
+          "x-min": "0.01",
+        },
+        period: {
+          default: 20,
+          maximum: 10000,
+          minimum: 1,
+          title: "Period",
+          type: "integer",
+        },
+        deviations: {
+          default: "2",
+          maxLength: 40,
+          pattern: "^-?\\d+(?:\\.\\d+)?$",
+          title: "Desvios Bollinger",
+          type: "string",
+          "x-max": "10",
+          "x-min": "0.1",
+        },
+        adx_period: {
+          default: 14,
+          maximum: 10000,
+          minimum: 1,
+          title: "Adx Period",
+          type: "integer",
+        },
+        adx_limit: {
+          default: "25",
+          maxLength: 40,
+          pattern: "^-?\\d+(?:\\.\\d+)?$",
+          title: "ADX máximo",
+          type: "string",
+          "x-max": "100",
+          "x-min": "0",
+        },
+      },
+      title: "MEAN_REVERSIONParameters",
+      type: "object",
+    },
+    defaults: {
+      stop_pct: "3",
+      period: 20,
+      deviations: "2",
+      adx_period: 14,
+      adx_limit: "25",
+    },
+    category: "individual",
+    rules: "Retorno à banda inferior com ADX baixo; saída na média.",
+    limitations:
+      "Tendência de baixa pode persistir. Versão histórica @1; para novas análises use MEAN_REVERSION@2, que corrige a regra de entrada/seleção. Configurações antigas não são migradas automaticamente.",
+    required_data: [],
+    combinable: true,
+    composition_role: "signal",
+    components: [],
+  },
+  {
+    id: "RSI_BOLLINGER@1",
+    name: "RSI + Bollinger Bands",
+    parameters_schema: {
+      additionalProperties: false,
+      properties: {
+        stop_pct: {
+          default: "3",
+          maxLength: 40,
+          pattern: "^-?\\d+(?:\\.\\d+)?$",
+          title: "Stop no fechamento (%)",
+          type: "string",
+          "x-max": "100",
+          "x-min": "0.01",
+        },
+        period: {
+          default: 20,
+          maximum: 10000,
+          minimum: 1,
+          title: "Period",
+          type: "integer",
+        },
+        deviations: {
+          default: "2",
+          maxLength: 40,
+          pattern: "^-?\\d+(?:\\.\\d+)?$",
+          title: "Desvios Bollinger",
+          type: "string",
+          "x-max": "10",
+          "x-min": "0.1",
+        },
+        rsi_period: {
+          default: 14,
+          maximum: 10000,
+          minimum: 1,
+          title: "Rsi Period",
+          type: "integer",
+        },
+        recovery: {
+          default: "30",
+          maxLength: 40,
+          pattern: "^-?\\d+(?:\\.\\d+)?$",
+          title: "Recuperação RSI",
+          type: "string",
+          "x-max": "99",
+          "x-min": "1",
+        },
+      },
+      title: "RSI_BOLLINGERParameters",
+      type: "object",
+    },
+    defaults: {
+      stop_pct: "3",
+      period: 20,
+      deviations: "2",
+      rsi_period: 14,
+      recovery: "30",
+    },
+    category: "combination",
+    rules:
+      "RSI cruza recuperação e preço retorna à banda inferior no mesmo candle; saída na média.",
+    limitations:
+      "Sobrevenda não garante reversão. Versão histórica @1; para novas análises use RSI_BOLLINGER@2, que corrige a regra de entrada/seleção. Configurações antigas não são migradas automaticamente.",
+    required_data: [],
+    combinable: true,
+    composition_role: "signal",
+    components: [
+      {
+        strategy_id: "BOLLINGER_RECOVERY@1",
+        role: "signal",
+      },
+      {
+        strategy_id: "RSI_RECOVERY@1",
+        role: "filter",
+      },
+    ],
+  },
+  {
+    id: "RANKING_CONFIRMATION@1",
+    name: "Seleção por ranking",
+    parameters_schema: {
+      additionalProperties: false,
+      properties: {
+        auxiliary_json: {
+          contentMediaType: "application/json",
+          default: "[]",
+          maxLength: 8388608,
+          title: "Dados auxiliares JSON",
+          type: "string",
+        },
+        top_n: {
+          default: 3,
+          maximum: 10000,
+          minimum: 1,
+          title: "Top N",
+          type: "integer",
+        },
+        min_liquidity: {
+          default: "1000000",
+          maxLength: 40,
+          pattern: "^-?\\d+(?:\\.\\d+)?$",
+          title: "Liquidez mínima USDT",
+          type: "string",
+          "x-max": "1000000000000",
+          "x-min": "0",
+        },
+        min_roc: {
+          default: "0",
+          maxLength: 40,
+          pattern: "^-?\\d+(?:\\.\\d+)?$",
+          title: "ROC mínimo (%)",
+          type: "string",
+          "x-max": "1000000",
+          "x-min": "-100",
+        },
+      },
+      title: "RANKING_CONFIRMATIONParameters",
+      type: "object",
+    },
+    defaults: {
+      auxiliary_json: "[]",
+      top_n: 3,
+      min_liquidity: "1000000",
+      min_roc: "0",
+    },
+    category: "individual",
+    rules:
+      "Permite compras quando BTC está no ranking líquido; requer universo externo.",
+    limitations:
+      " Versão histórica @1; para novas análises use RANKING_CONFIRMATION@2, que corrige a regra de entrada/seleção. Configurações antigas não são migradas automaticamente.",
+    required_data: ["universe"],
+    combinable: true,
+    composition_role: "filter",
+    components: [],
+  },
+  {
+    id: "MOMENTUM_RANKING@1",
+    name: "Momentum + Ranking de moedas",
+    parameters_schema: {
+      additionalProperties: false,
+      properties: {
+        auxiliary_json: {
+          contentMediaType: "application/json",
+          default: "[]",
+          maxLength: 8388608,
+          title: "Dados auxiliares JSON",
+          type: "string",
+        },
+        stop_pct: {
+          default: "3",
+          maxLength: 40,
+          pattern: "^-?\\d+(?:\\.\\d+)?$",
+          title: "Stop no fechamento (%)",
+          type: "string",
+          "x-max": "100",
+          "x-min": "0.01",
+        },
+        roc_period: {
+          default: 5,
+          maximum: 10000,
+          minimum: 1,
+          title: "Roc Period",
+          type: "integer",
+        },
+        ema_period: {
+          default: 10,
+          maximum: 10000,
+          minimum: 1,
+          title: "Ema Period",
+          type: "integer",
+        },
+        volume_period: {
+          default: 20,
+          maximum: 10000,
+          minimum: 1,
+          title: "Volume Period",
+          type: "integer",
+        },
+        top_n: {
+          default: 3,
+          maximum: 10000,
+          minimum: 1,
+          title: "Top N",
+          type: "integer",
+        },
+        min_liquidity: {
+          default: "1000000",
+          maxLength: 40,
+          pattern: "^-?\\d+(?:\\.\\d+)?$",
+          title: "Liquidez mínima USDT",
+          type: "string",
+          "x-max": "1000000000000",
+          "x-min": "0",
+        },
+        min_roc: {
+          default: "0",
+          maxLength: 40,
+          pattern: "^-?\\d+(?:\\.\\d+)?$",
+          title: "ROC mínimo (%)",
+          type: "string",
+          "x-max": "1000000",
+          "x-min": "-100",
+        },
+      },
+      title: "MOMENTUM_RANKINGParameters",
+      type: "object",
+    },
+    defaults: {
+      auxiliary_json: "[]",
+      stop_pct: "3",
+      roc_period: 5,
+      ema_period: 10,
+      volume_period: 20,
+      top_n: 3,
+      min_liquidity: "1000000",
+      min_roc: "0",
+    },
+    category: "combination",
+    rules:
+      "Momentum confirmado e BTC elegível no ranking de ROC de universo líquido; sai quando perde seleção.",
+    limitations:
+      "Universo e retornos comparáveis são importados; viés de sobrevivência deve ser controlado. Versão histórica @1; para novas análises use MOMENTUM_RANKING@2, que corrige a regra de entrada/seleção. Configurações antigas não são migradas automaticamente.",
+    required_data: ["universe"],
+    combinable: false,
+    composition_role: "signal",
+    components: [
+      {
+        strategy_id: "MOMENTUM@1",
+        role: "signal",
+      },
+      {
+        strategy_id: "RANKING_CONFIRMATION@1",
+        role: "filter",
+      },
+    ],
+  },
+  {
+    id: "TV_TECHNICAL_RATINGS@1",
+    name: "Technical Ratings — grupo MAs 15",
+    parameters_schema: {
+      additionalProperties: false,
+      properties: {
+        warmup_bars: {
+          default: 240,
+          maximum: 10000,
+          minimum: 0,
+          title: "Aquecimento (candles)",
+          type: "integer",
+        },
+        slippage_bps: {
+          default: "5",
+          maxLength: 40,
+          pattern: "^[0-9]+(?:\\.[0-9]+)?$",
+          title: "Slippage adverso (bps)",
+          type: "string",
+          "x-decimal-maximum": "1000",
+          "x-decimal-minimum": "0",
+        },
+        min_notional: {
+          default: "5",
+          maxLength: 40,
+          pattern: "^[0-9]+(?:\\.[0-9]+)?$",
+          title: "Nocional mínimo de compra",
+          type: "string",
+          "x-decimal-maximum": "1000000000000",
+          "x-decimal-minimum": "0",
+        },
+        end_policy: {
+          default: "keep_open",
+          enum: ["keep_open", "liquidate"],
+          title: "Posição no fim da amostra",
+          type: "string",
+          "x-enum-labels": {
+            keep_open: "Manter posição",
+            liquidate: "Liquidar no fechamento final",
+          },
+        },
+        allocation_pct: {
+          default: "95",
+          maxLength: 40,
+          pattern: "^[0-9]+(?:\\.[0-9]+)?$",
+          title: "Caixa disponível por entrada (%)",
+          type: "string",
+          "x-decimal-exclusiveMinimum": "0",
+          "x-decimal-maximum": "100",
+        },
+        buy_threshold: {
+          default: "0.5",
+          maxLength: 40,
+          pattern: "^-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$",
+          title: "Rating mínimo para compra",
+          type: "string",
+        },
+        sell_threshold: {
+          default: "-0.5",
+          maxLength: 40,
+          pattern: "^-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$",
+          title: "Rating máximo para saída",
+          type: "string",
+        },
+        atr_period: {
+          default: 14,
+          maximum: 10000,
+          minimum: 1,
+          title: "Atr Period",
+          type: "integer",
+        },
+        stop_atr: {
+          default: "3",
+          maxLength: 40,
+          pattern: "^[0-9]+(?:\\.[0-9]+)?$",
+          title: "Stop inicial (ATR da entrada)",
+          type: "string",
+        },
+        trail_activation_atr: {
+          default: "5",
+          maxLength: 40,
+          pattern: "^[0-9]+(?:\\.[0-9]+)?$",
+          title: "Ativação do trailing (ATR da entrada)",
+          type: "string",
+        },
+        trail_distance_atr: {
+          default: "2",
+          maxLength: 40,
+          pattern: "^[0-9]+(?:\\.[0-9]+)?$",
+          title: "Distância do trailing (ATR da entrada)",
+          type: "string",
+        },
+      },
+      title: "RatingParameters",
+      type: "object",
+    },
+    defaults: {
+      warmup_bars: 240,
+      slippage_bps: "5",
+      min_notional: "5",
+      end_policy: "keep_open",
+      allocation_pct: "95",
+      buy_threshold: "0.5",
+      sell_threshold: "-0.5",
+      atr_period: 14,
+      stop_atr: "3",
+      trail_activation_atr: "5",
+      trail_distance_atr: "2",
+    },
+    category: "individual",
+    rules:
+      "Média dos 15 votos de médias da edição local. Compra acima do limite positivo e vende abaixo do negativo, com stop e trailing baseados no ATR congelado na entrada. Não é o grupo completo de osciladores do TradingView.",
+    limitations:
+      "Política de risco versionada: slippage, orçamento e nocional são explícitos. Proteções podem vender na barra de entrada; alvo favorável novo só vale na próxima. Stop tem prioridade sobre alvo em ambiguidade; não recompra após saída na mesma barra. Não disponível em grupos por votos. Não certifica igualdade com TradingView ou rentabilidade.",
+    required_data: [],
+    combinable: false,
+    composition_role: "signal",
+    components: [],
+  },
+];
+
+export const strategyAliases: Record<string, string> = {
+  "TV_BOLLINGER_DIRECTED_STOP@1": "TV_BOLLINGER_STOP@1",
+  "TV_PRICE_CHANNEL@1": "TV_CHANNEL_BREAKOUT@1",
+  "BOLLINGER_RECOVERY@1": "BOLLINGER_RECOVERY@2",
+  "MEAN_REVERSION@1": "MEAN_REVERSION@2",
+  "RSI_BOLLINGER@1": "RSI_BOLLINGER@2",
+  "RANKING_CONFIRMATION@1": "RANKING_CONFIRMATION@2",
+  "MOMENTUM_RANKING@1": "MOMENTUM_RANKING@2",
+  "TV_TECHNICAL_RATINGS@1": "TV_TECHNICAL_RATINGS@2",
 };
 
 export const indicatorCatalog = [

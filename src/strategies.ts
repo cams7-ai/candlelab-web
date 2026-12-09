@@ -1,4 +1,10 @@
 import { api, request } from "./api";
+import {
+  canonicalStrategies,
+  strategyDefinitions,
+  strategyReferences,
+  type StrategyCatalog,
+} from "./strategyDefinitions";
 import { useQuery } from "./hooks";
 import type { Strategy } from "./types";
 
@@ -15,14 +21,31 @@ export function strategyRole(strategy: Strategy | undefined) {
       ? "Saída"
       : "Sinal";
 }
-export function useStrategyCatalog() {
-  return useQuery(async (signal) => {
-    const [catalog, combinations] = await Promise.all([
-      request<{ items: Strategy[] }>("/strategies", { signal }),
-      api.combinations(signal),
-    ]);
-    return { strategies: catalog.items, combinations };
-  }, []);
+export function useStrategyCatalog(extraIds: string[] = []) {
+  const requested = JSON.stringify([...new Set(extraIds)].sort());
+  return useQuery(
+    async (signal) => {
+      const [catalog, combinations] = await Promise.all([
+        request<StrategyCatalog>("/strategies", { signal }),
+        api.combinations(signal),
+      ]);
+      const definitions = await strategyDefinitions(
+        catalog.items,
+        [
+          ...strategyReferences(combinations),
+          ...(JSON.parse(requested) as string[]),
+        ],
+        signal,
+        catalog.aliases,
+      );
+      return {
+        strategies: canonicalStrategies(catalog.items),
+        definitions,
+        combinations,
+      };
+    },
+    [requested],
+  );
 }
 
 export type StrategyFilters = {

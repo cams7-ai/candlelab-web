@@ -724,16 +724,6 @@ it("o demo rejeita duas grades em grupos internos mesmo em chamadas diretas", as
 it.each(["@1", "@2"])(
   "importa JSON, salva e reabre uma combinação com Seleção por ranking %s",
   async (version) => {
-    const view = render(<Combinations navigate={vi.fn()} />);
-    await screen.findByLabelText("Nome da combinação");
-    await userEvent.type(
-      screen.getByLabelText("Nome da combinação"),
-      "SMA com ranking",
-    );
-    await addOptions("SMA_CROSS@1", `RANKING_CONFIRMATION${version}`);
-    expect(
-      screen.getByText(/Seleção por ranking exige um dataset BTCUSDT/),
-    ).toBeVisible();
     const raw = JSON.stringify([
       {
         open_time_ms: 60000,
@@ -743,6 +733,47 @@ it.each(["@1", "@2"])(
         },
       },
     ]);
+    const historical =
+      version === "@1"
+        ? await api.saveCombination({
+            name: "SMA com ranking",
+            kind: "custom",
+            strategy_id: null,
+            parameters: {},
+            buy_rule: "all",
+            sell_rule: "any",
+            members: [
+              {
+                strategy_id: "SMA_CROSS@1",
+                parameters: { short_window: 9, long_window: 21 },
+              },
+              {
+                strategy_id: "RANKING_CONFIRMATION@1",
+                parameters: { auxiliary_json: raw },
+              },
+            ],
+          })
+        : undefined;
+    const view = render(
+      <Combinations navigate={vi.fn()} editId={historical?.id} />,
+    );
+    await screen.findByLabelText("Nome da combinação");
+    if (historical) {
+      await waitFor(() =>
+        expect(screen.getByLabelText("Nome da combinação")).toHaveValue(
+          "SMA com ranking",
+        ),
+      );
+    } else {
+      await userEvent.type(
+        screen.getByLabelText("Nome da combinação"),
+        "SMA com ranking",
+      );
+      await addOptions("SMA_CROSS@1", `RANKING_CONFIRMATION${version}`);
+    }
+    expect(
+      screen.getByText(/Seleção por ranking exige um dataset BTCUSDT/),
+    ).toBeVisible();
     const file = new File([raw], "ranking.json", { type: "application/json" });
     Object.defineProperty(file, "text", { value: async () => raw });
     await userEvent.upload(
@@ -770,7 +801,8 @@ it.each(["@1", "@2"])(
         (member) => member.strategy_id === `RANKING_CONFIRMATION${version}`,
       )?.auxiliary_filename,
     ).toBe("ranking.json");
-    view.rerender(<Combinations navigate={vi.fn()} editId={saved.id} />);
+    view.unmount();
+    render(<Combinations navigate={vi.fn()} editId={saved.id} />);
     await waitFor(() =>
       expect(screen.getByLabelText("Dados auxiliares JSON")).toHaveValue(raw),
     );

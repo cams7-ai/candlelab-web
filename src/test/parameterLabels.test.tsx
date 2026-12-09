@@ -78,7 +78,7 @@ it("mantém os nomes em português entre a configuração salva, o detalhe da se
 
 it("traduz o período sem atribuir um indicador incorreto e preserva títulos específicos em português", () => {
   const bollinger = strategies.find(
-    (strategy) => strategy.id === "BOLLINGER_RECOVERY@1",
+    (strategy) => strategy.id === "BOLLINGER_RECOVERY@2",
   )!;
   const momentum = strategies.find((strategy) => strategy.id === "MOMENTUM@1")!;
   expect(parameterLabel("period", bollinger)).toBe("Período");

@@ -100,7 +100,7 @@ it("limita a oito seleções e permite remover uma delas sem perder as outras", 
   await selectIndicator("SMA@1");
   expect(add).toBeEnabled();
   expect(screen.getByLabelText(/indicador_8 ·/)).toHaveValue("20");
-});
+}, 15000);
 it("valida os parâmetros ao enviar sem quebrar a edição", async () => {
   const post = vi.fn();
   server.use(

@@ -1,3 +1,9 @@
+import {
+  canonicalStrategies,
+  strategyDefinitions,
+  strategyReferences,
+  type StrategyCatalog,
+} from "../strategyDefinitions";
 import { externalObservationIssue } from "../externalObservationSources";
 import { indicatorDefinitions } from "../indicatorDefinitions";
 import { ExistingRunDialog } from "./ExistingRunDialog";
@@ -55,7 +61,7 @@ export function NewRun({
     async (signal) => {
       const [session, catalog] = await Promise.all([
         request<Session>(`/sessions/${resource(id)}`, { signal }),
-        request<{ items: Strategy[] }>("/strategies", { signal }),
+        request<StrategyCatalog>("/strategies", { signal }),
       ]);
       const dataset = await request<Dataset>(
         `/datasets/${resource(session.dataset_id)}`,
@@ -63,9 +69,10 @@ export function NewRun({
       );
       return {
         catalog: catalog.items,
+        aliases: catalog.aliases,
         session,
         dataset,
-        strategies: catalog.items.filter(
+        strategies: canonicalStrategies(catalog.items).filter(
           (s) => !s.composition_role || s.composition_role === "signal",
         ),
       };
@@ -74,6 +81,25 @@ export function NewRun({
   );
   const returnTo = `/sessions/${encodeURIComponent(id)}/runs/new`;
   const combinations = useQuery((signal) => api.combinations(signal), []);
+  const compatibility = useQuery(
+    (signal) =>
+      query.data
+        ? strategyDefinitions(
+            query.data.catalog,
+            strategyReferences(combinations.data ?? []),
+            signal,
+            query.data.aliases,
+          )
+        : Promise.resolve([] as Strategy[]),
+    [query.data, combinations.data],
+  );
+  const published = query.data?.catalog ?? [];
+  const definitions = [
+    ...published,
+    ...(compatibility.data ?? []).filter(
+      (item) => !published.some((current) => current.id === item.id),
+    ),
+  ];
   const [mode, setMode] = useState<"strategy" | "combination" | "analysis">(
     combinationId ? "combination" : "strategy",
   );
@@ -84,9 +110,7 @@ export function NewRun({
     combinations.data?.filter(
       (item) =>
         item.kind !== "strategy" ||
-        query.data?.strategies.some(
-          (strategy) => strategy.id === item.strategy_id,
-        ),
+        definitions.some((strategy) => strategy.id === item.strategy_id),
     ) ?? [];
   const combination = runnable.find((item) => item.id === selectedCombination);
   const [combinationDraft, setCombinationDraft] =
@@ -168,8 +192,7 @@ export function NewRun({
   const importRevision = useRef(0);
   useEffect(() => () => active.current?.abort(), []);
   const strategy =
-    query.data?.strategies.find((s) => s.id === strategyId) ??
-    query.data?.strategies[0];
+    definitions.find((s) => s.id === strategyId) ?? query.data?.strategies[0];
   useEffect(
     () => () => {
       importRevision.current += 1;
@@ -302,14 +325,8 @@ export function NewRun({
             auxiliary_filename?: string | null;
           } = { combination_id: combination?.id ?? "" };
       if (mode === "combination" && combinationDraft) {
-        const definition = normalizeCombination(
-          combinationDraft,
-          query.data!.catalog,
-        );
-        const original = normalizeCombination(
-          combination!,
-          query.data!.catalog,
-        );
+        const definition = normalizeCombination(combinationDraft, definitions);
+        const original = normalizeCombination(combination!, definitions);
         if (JSON.stringify(definition) !== JSON.stringify(original)) {
           savedRun =
             definition.kind === "custom"
@@ -369,7 +386,7 @@ export function NewRun({
           body,
           query.data!.session,
           query.data!.dataset,
-          query.data!.catalog,
+          definitions,
           combinations.data ?? [],
         ),
       );
@@ -676,7 +693,7 @@ export function NewRun({
                             >
                               <RunCombinationParameters
                                 definition={combinationDraft}
-                                strategies={query.data.catalog}
+                                strategies={definitions}
                                 onChange={setCombinationDraft}
                               />
                               <button
@@ -692,7 +709,7 @@ export function NewRun({
                                 <summary>Ver resumo da execução</summary>
                                 <CombinationSummary
                                   combination={combinationDraft}
-                                  strategies={query.data.catalog}
+                                  strategies={definitions}
                                 />
                               </details>
                             </fieldset>
@@ -713,7 +730,7 @@ export function NewRun({
                               <CombinationSummary
                                 key={combination.id}
                                 combination={combination}
-                                strategies={query.data.catalog}
+                                strategies={definitions}
                               />
                             </>
                           )}
@@ -949,6 +966,12 @@ export function NewRun({
                   </div>
                 </>
               )}
+              {compatibility.error && (
+                <ErrorNotice
+                  error={compatibility.error}
+                  retry={compatibility.retry}
+                />
+              )}
               {error != null && <ErrorNotice error={error} />}
               {mode !== "analysis" && (
                 <ExecutionSettings
@@ -976,6 +999,8 @@ export function NewRun({
                   disabled={
                     busy ||
                     importing ||
+                    (mode === "combination" &&
+                      (compatibility.loading || !!compatibility.error)) ||
                     (mode === "analysis"
                       ? missingAnalysisSources ||
                         !analysisIndicators.length ||
@@ -1021,7 +1046,7 @@ export function NewRun({
       {savedPickerOpen && query.data && (
         <StrategyPicker
           mode="saved"
-          strategies={query.data.catalog}
+          strategies={definitions}
           combinations={runnable}
           selectedId={combination?.id}
           onClose={() => setSavedPickerOpen(false)}
@@ -1035,7 +1060,7 @@ export function NewRun({
       {pickerOpen && query.data && (
         <StrategyPicker
           mode="single"
-          strategies={query.data.catalog}
+          strategies={query.data.strategies}
           selectedId={strategy?.id}
           onClose={() => setPickerOpen(false)}
           onSelect={(selected) => {

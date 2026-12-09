@@ -169,11 +169,16 @@ export function StrategyDetail({
   trail?: string | null;
   navigate: (path: string) => void;
 }) {
-  const query = useStrategyCatalog();
+  const query = useStrategyCatalog([
+    ...(source === "catalog" ? [id] : []),
+    ...readStrategyTrail(trail)
+      .filter((entry) => entry.source === "catalog")
+      .map((entry) => entry.id),
+  ]);
   const [configuring, setConfiguring] = useState(false);
   const strategy =
     source === "catalog"
-      ? query.data?.strategies.find((item) => item.id === id)
+      ? query.data?.definitions.find((item) => item.id === id)
       : undefined;
   const combination =
     source === "saved"
@@ -182,14 +187,14 @@ export function StrategyDetail({
   const configurableStrategy =
     strategy ??
     (combination?.kind !== "custom"
-      ? query.data?.strategies.find(
+      ? query.data?.definitions.find(
           (item) => item.id === combination?.strategy_id,
         )
       : undefined);
   const backPath = strategyListReturn(returnTo);
   function originName(origin: StrategyOrigin) {
     return origin.source === "catalog"
-      ? query.data?.strategies.find((item) => item.id === origin.id)?.name
+      ? query.data?.definitions.find((item) => item.id === origin.id)?.name
       : query.data?.combinations.find((item) => item.id === origin.id)?.name;
   }
   const origins = readStrategyTrail(trail).filter(
@@ -359,7 +364,7 @@ export function StrategyDetail({
                     {strategy.components.map((component) => (
                       <li key={component.strategy_id}>
                         <a href={`#${detailPath(component.strategy_id)}`}>
-                          {query.data?.strategies.find(
+                          {query.data?.definitions.find(
                             (item) => item.id === component.strategy_id,
                           )?.name ?? component.strategy_id}
                         </a>
@@ -375,7 +380,7 @@ export function StrategyDetail({
                             Configuração da receita:{" "}
                             {Object.entries(component.parameter_overrides)
                               .map(([key, value]) => {
-                                const base = query.data?.strategies.find(
+                                const base = query.data?.definitions.find(
                                   (item) => item.id === component.strategy_id,
                                 );
                                 return `${parameterLabel(key, base)}: ${parameterDisplayValue(value, base?.parameters_schema.properties[key])}`;
@@ -511,7 +516,7 @@ export function StrategyDetail({
                 </p>
                 <Composition
                   definition={combination}
-                  strategies={query.data?.strategies ?? []}
+                  strategies={query.data?.definitions ?? []}
                   detailPath={detailPath}
                 />
               </section>

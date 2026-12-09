@@ -1,3 +1,8 @@
+import {
+  strategyDefinitions,
+  strategyReferences,
+  type StrategyCatalog,
+} from "../strategyDefinitions";
 import { indicatorDefinitions } from "../indicatorDefinitions";
 import { IconButton } from "./IconButton";
 import { useSessionViewState } from "../useSessionViewState";
@@ -137,7 +142,7 @@ export function SessionDetail({
         request<Dataset>(`/datasets/${resource(session.dataset_id)}`, {
           signal,
         }),
-        request<{ items: Strategy[] }>("/strategies", { signal }),
+        request<StrategyCatalog>("/strategies", { signal }),
         allPages<Run>(`/sessions/${resource(id)}/runs`, signal, (r) => r.id),
         allPages<Candle>(
           `/datasets/${resource(session.dataset_id)}/candles?limit=1000`,
@@ -145,10 +150,16 @@ export function SessionDetail({
           (c) => String(c.open_time_ms),
         ),
       ]);
+      const definitions = await strategyDefinitions(
+        catalog.items,
+        strategyReferences(runs),
+        signal,
+        catalog.aliases,
+      );
       return {
         session,
         dataset,
-        strategies: catalog.items,
+        strategies: definitions,
         runs,
         candles: candles.sort((a, b) => a.open_time_ms - b.open_time_ms),
       };

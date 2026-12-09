@@ -54,10 +54,12 @@ it("lista o catálogo completo e cadastros, com busca sem acentos e filtros", as
     "recuperacao bollinger",
   );
   expect(
-    screen.getByRole("link", { name: "Recuperação Bollinger" }),
+    screen.getByRole("link", {
+      name: "Recuperação Bollinger — corrigida (v2)",
+    }),
   ).toBeInTheDocument();
   expect(
-    screen.getByText(`1–4 de 4 estratégias · ${catalog.length + 1} no total`),
+    screen.getByText(`1–2 de 2 estratégias · ${catalog.length + 1} no total`),
   ).toBeInTheDocument();
   expect(
     screen.queryByRole("columnheader", { name: "Ações" }),

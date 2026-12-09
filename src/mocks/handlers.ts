@@ -3,6 +3,8 @@ import { validateExternalObservations } from "../externalObservationSources";
 import { priceTargetMock } from "../priceTargetMock";
 import { http, HttpResponse } from "msw";
 import {
+  strategyCompatibilityDefinitions,
+  strategyAliases,
   indicatorCatalog,
   indicatorCompatibilityDefinitions,
   indicatorAliases,
@@ -122,7 +124,9 @@ function normalizeCombination(
   if (!["preset", "custom", "strategy"].includes(body.kind))
     throw new Error("Tipo de combinação inválido.");
   const normalize = (id: string, values: Record<string, string | number>) => {
-    const strategy = strategies.find((s) => s.id === id);
+    const strategy = [...strategies, ...strategyCompatibilityDefinitions].find(
+      (s) => s.id === id,
+    );
     if (!strategy) throw new Error("Estratégia inexistente.");
     const parsed = strategyParameters(strategy, values);
     return parsed;
@@ -149,7 +153,7 @@ function normalizeCombination(
       definition.members.length ||
       definition.buy_rule !== "all" ||
       definition.sell_rule !== "any" ||
-      !strategies.some(
+      ![...strategies, ...strategyCompatibilityDefinitions].some(
         (s) =>
           s.id === definition.strategy_id &&
           (definition.kind === "preset"
@@ -158,7 +162,9 @@ function normalizeCombination(
       )
     )
       throw new Error("Selecione uma combinação publicada.");
-    const strategy = strategies.find((s) => s.id === definition.strategy_id)!;
+    const strategy = [...strategies, ...strategyCompatibilityDefinitions].find(
+      (s) => s.id === definition.strategy_id,
+    )!;
     if (depth > 1 && !combinable(strategy))
       throw new Error(
         "Combinação publicada incompatível com composição Spot OHLCV.",
@@ -193,7 +199,10 @@ function normalizeCombination(
         };
       }
       counter.leaves += 1;
-      const strategy = strategies.find((s) => s.id === member.strategy_id);
+      const strategy = [
+        ...strategies,
+        ...strategyCompatibilityDefinitions,
+      ].find((s) => s.id === member.strategy_id);
       if (!strategy || !combinable(strategy))
         throw new Error("Estratégia incompatível com composição Spot OHLCV.");
       return {
@@ -209,7 +218,7 @@ function normalizeCombination(
     !definition.members.some(
       (m) =>
         m.combination?.kind === "custom" ||
-        (strategies.find(
+        ([...strategies, ...strategyCompatibilityDefinitions].find(
           (s) => s.id === (m.combination?.strategy_id ?? m.strategy_id),
         )?.composition_role ?? "signal") === "signal",
     )
@@ -475,12 +484,23 @@ export const handlers = [
   }),
   http.get(base + "/strategies", () =>
     HttpResponse.json({
+      contract_version: "STRATEGIES@2",
+      aliases: strategyAliases,
       items: strategies.map((strategy) => ({
         ...strategy,
         combinable: combinable(strategy),
       })),
     }),
   ),
+  http.get(base + "/strategies/:id", ({ params }) => {
+    const definition = [
+      ...strategies,
+      ...strategyCompatibilityDefinitions,
+    ].find((item) => item.id === params.id);
+    return definition
+      ? HttpResponse.json({ ...definition, combinable: combinable(definition) })
+      : error(422, "Estratégia desconhecida.");
+  }),
   http.get(base + "/datasets", ({ request }) => page(store.datasets, request)),
   http.post(base + "/datasets/binance", async ({ request }) => {
     const body = (await request.json()) as BinanceInput;
@@ -885,7 +905,9 @@ export const handlers = [
         >);
     if (
       body.strategy_id !== "CUSTOM_COMBINATION@1" &&
-      !strategies.some((s) => s.id === body.strategy_id)
+      ![...strategies, ...strategyCompatibilityDefinitions].some(
+        (s) => s.id === body.strategy_id,
+      )
     )
       return error(422, "Estratégia inexistente.", { field: "strategy_id" });
     try {
@@ -896,7 +918,10 @@ export const handlers = [
             )
           : [{ strategy_id: body.strategy_id, parameters: body.parameters }];
       for (const source of sources) {
-        const strategy = strategies.find((s) => s.id === source.strategy_id);
+        const strategy = [
+          ...strategies,
+          ...strategyCompatibilityDefinitions,
+        ].find((s) => s.id === source.strategy_id);
         if (!strategy?.required_data?.length) continue;
         const rows = JSON.parse(String(source.parameters.auxiliary_json));
         const sess = store.sessions.find((s) => s.id === params.id)!;
