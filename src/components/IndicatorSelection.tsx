@@ -396,12 +396,12 @@ export function IndicatorSelection({
                         )
                       }
                     >
-                      Usar mock fictício de Price Target · {s.key}
+                      Usar dados de demonstração · {s.key}
                     </button>
                     {String(s.parameters.source ?? "").startsWith("MOCK") && (
                       <p role="status">
-                        MOCK ativo: valores e analistas fictícios, sem previsão
-                        real.
+                        Demonstração ativa: dados simulados para teste. Não
+                        representam consenso real de mercado.
                       </p>
                     )}
                   </div>

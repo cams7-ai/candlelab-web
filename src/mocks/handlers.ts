@@ -387,7 +387,7 @@ export const handlers = [
         indicator_id: "ANALYST_PRICE_TARGET@1",
         symbol: main.symbol,
         currency: body.currency ?? "USDT",
-        name: "MOCK — consenso de demonstração",
+        name: "Demonstração — consenso de analistas",
         source: "MOCK_PRICE_TARGET@1 — demonstração, sem consenso real",
         snapshot_json: JSON.stringify(rows),
       }),
@@ -402,7 +402,7 @@ export const handlers = [
       if (main.candle_count > 100000)
         return error(
           422,
-          "O exemplo Mockoon aceita sessões com até 100000 candles.",
+          "A fonte de demonstração aceita sessões com até 100000 candles.",
         );
       const duration =
         { "1m": 60000, "5m": 300000, "1h": 3600000 }[main.interval] ?? 300000;
@@ -415,7 +415,7 @@ export const handlers = [
         publishExternalDemo({
           indicator_id: "OPEN_INTEREST@1",
           symbol: main.symbol,
-          name: "MOCK — Open Interest de demonstração",
+          name: "Demonstração — Open Interest",
           source: "MOCK_OPEN_INTEREST@1 — demonstração, observações fictícias",
           snapshot_json: JSON.stringify(rows),
         }),

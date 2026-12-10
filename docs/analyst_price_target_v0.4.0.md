@@ -1,8 +1,14 @@
-# ANALYST_PRICE_TARGET@1 — fontes e exemplo Mockoon
+# ANALYST_PRICE_TARGET@1 — fontes e demonstração
 
 O indicador usa observações publicadas de consenso de analistas. Cada observação informa ativo, moeda, preços mínimo/médio/máximo, quantidade de analistas, fornecedor, URL da fonte, publicação e horizonte. Os resultados só ficam disponíveis após a publicação, até o fim do horizonte. Uma lista vazia registra indisponibilidade; os preços não são estimados dos candles.
 
-## Exemplo importável no Mockoon
+## Nomes na aplicação
+
+A interface usa o nome genérico **Demonstração**, com o botão **Carregar dados de demonstração**. Após a seleção, mostra **Demonstração ativa** e informa que os dados são simulados para teste e não representam consenso real de mercado. O botão **Usar dados de demonstração** oferece o exemplo local sem consultar o serviço externo.
+
+**Mockoon** é a ferramenta usada para servir o exemplo externo e aparece somente nas instruções técnicas. Rotas, variáveis de ambiente e marcadores `MOCK_PRICE_TARGET@1`/`MOCK_PRICE_TARGET` permanecem para compatibilidade; fontes e processamentos já salvos preservam seus metadados originais. Na biblioteca, os nomes antigos são apresentados com o rótulo Demonstração.
+
+## Configuração técnica do exemplo no Mockoon
 
 Arquivo: [mockoon/analyst-price-target.json](mockoon/analyst-price-target.json).
 
@@ -79,13 +85,13 @@ Reinicie a API para carregar a configuração. A URL é configuração do servid
 Em **Novo processamento → Análise de indicadores → ANALYST_PRICE_TARGET@1**:
 
 1. Clique em **Carregar fonte**.
-2. Escolha **Buscar no Mockoon** e clique em **Buscar consenso fictício**.
+2. Escolha **Demonstração** e clique em **Carregar dados de demonstração**.
 3. A API consulta o Mockoon com o ativo, a moeda e datas compatíveis com a sessão, valida e cadastra a fonte. A fonte é selecionada sem iniciar o processamento.
-4. Confira a indicação **MOCK ativo** antes de processar.
+4. Confira a indicação **Demonstração ativa** antes de processar.
 
 O endpoint da integração é `POST /api/v1/external-sources/analyst-mock`, com `dataset_id` e `currency`. Toda fonte obtida por ele recebe origem `MOCK_PRICE_TARGET@1`, mesmo se a resposta do Mockoon omitir o marcador. A biblioteca persiste no MongoDB e permite reutilização entre sessões; cada processamento salva seu próprio snapshot dos parâmetros.
 
-O botão **Usar mock fictício de Price Target** continua disponível como exemplo local independente do Mockoon. Ele preenche os parâmetros da análise e não cadastra uma fonte na biblioteca.
+O botão **Usar dados de demonstração** continua disponível como exemplo local independente do Mockoon. Ele preenche os parâmetros da análise e não cadastra uma fonte na biblioteca.
 
 Também é possível salvar a resposta do Mockoon em um arquivo e usar **Enviar JSON**, declarando a origem como `MOCK_PRICE_TARGET@1 — Mockoon, sem consenso real`.
 

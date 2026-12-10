@@ -42,7 +42,9 @@ async function open(study = "indicador_1") {
   await userEvent.click(
     screen.getByRole("button", { name: `Carregar observações de ${study}` }),
   );
-  return within(screen.getByRole("dialog"));
+  const dialog = within(screen.getByRole("dialog"));
+  await userEvent.click(dialog.getByRole("button", { name: "Enviar JSON" }));
+  return dialog;
 }
 
 it.each([
@@ -265,20 +267,18 @@ it("rejeita diferenças decimais menores que a precisão de Number", () => {
   ).toBe(1);
 });
 
-it("busca consenso fictício na API e reaproveita a biblioteca ao reabrir o formulário", async () => {
+it("carrega demonstração de consenso na API e reaproveita a biblioteca ao reabrir o formulário", async () => {
   await form("ANALYST_PRICE_TARGET@1");
   const dialog = await open();
+  await userEvent.click(dialog.getByRole("button", { name: "Demonstração" }));
+  expect(dialog.getByText(/Não representam consenso real/)).toBeVisible();
   await userEvent.click(
-    dialog.getByRole("button", { name: "Buscar no Mockoon" }),
-  );
-  expect(dialog.getByText(/não representam consenso real/)).toBeVisible();
-  await userEvent.click(
-    dialog.getByRole("button", { name: "Buscar consenso fictício" }),
+    dialog.getByRole("button", { name: "Carregar dados de demonstração" }),
   );
   await waitFor(() =>
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
   );
-  expect(screen.getByText(/MOCK ativo/)).toBeVisible();
+  expect(screen.getByText(/Demonstração ativa/)).toBeVisible();
   const selected = (
     screen.getByLabelText("Fonte externa indicador_1") as HTMLSelectElement
   ).value;
@@ -305,59 +305,183 @@ it("busca consenso fictício na API e reaproveita a biblioteca ao reabrir o form
       selected,
     ),
   );
-  expect(screen.getByText(/MOCK ativo/)).toBeVisible();
+  expect(screen.getByText(/Demonstração ativa/)).toBeVisible();
 });
 
-it("carrega Open Interest pelo Mockoon com identificação explícita e preserva a seleção em falhas", async () => {
+it("busca Open Interest oficial com intervalo e datas UTC e preserva a fonte em falhas", async () => {
+  let acquired: Record<string, unknown> | undefined;
+  server.use(
+    http.post(
+      apiBase + "/external-sources/open-interest/binance",
+      async ({ request }) => {
+        acquired = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({
+          id: "official-oi",
+          indicator_id: "OPEN_INTEREST@1",
+          symbol: dataset.symbol,
+          name: "Open Interest Binance",
+          source: "Binance USD-M Futures — Open Interest Statistics",
+          snapshot_json: oi,
+          observation_count: 1,
+          synthetic: false,
+        });
+      },
+    ),
+  );
   await form("OPEN_INTEREST@1");
-  let dialog = await open();
+  await userEvent.click(
+    screen.getByRole("button", { name: "Carregar observações de indicador_1" }),
+  );
+  let dialog = within(screen.getByRole("dialog"));
   expect(
     dialog.getByRole("button", { name: "Buscar na Binance Futures" }),
-  ).toBeVisible();
-  await userEvent.click(
-    dialog.getByRole("button", { name: "Buscar no Mockoon" }),
-  );
+  ).toHaveAttribute("aria-pressed", "true");
   expect(
-    dialog.getByText(/Não representa dados reais da Binance/),
-  ).toBeVisible();
-  expect(
-    dialog.queryByLabelText("Período das observações"),
+    dialog.queryByRole("button", { name: "Demonstração" }),
   ).not.toBeInTheDocument();
+  expect(dialog.getByLabelText("Símbolo do contrato")).toHaveValue(
+    dataset.symbol,
+  );
+  expect(dialog.getByLabelText("Símbolo do contrato")).toBeDisabled();
+  await userEvent.selectOptions(
+    dialog.getByLabelText("Período das observações"),
+    "15m",
+  );
+  const start = dataset.first_open_time_ms + 60000;
+  fireEvent.change(dialog.getByLabelText("Início das observações (UTC)"), {
+    target: { value: new Date(start).toISOString().slice(0, 23) },
+  });
   await userEvent.click(
-    dialog.getByRole("button", { name: "Buscar Open Interest fictício" }),
+    dialog.getByRole("button", { name: "Buscar Open Interest" }),
   );
   await waitFor(() =>
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
   );
-  expect(screen.getByText(/MOCK de Open Interest ativo/)).toBeVisible();
-  const selected = (
-    screen.getByLabelText("Fonte externa indicador_1") as HTMLSelectElement
-  ).value;
-  expect(selected).not.toBe("");
+  expect(acquired).toEqual({
+    symbol: dataset.symbol,
+    period: "15m",
+    start_time_ms: start,
+    end_time_ms: dataset.last_open_time_ms,
+  });
+  expect(
+    screen.queryByText(/Fonte de demonstração de Open Interest ativa/),
+  ).not.toBeInTheDocument();
   expect(
     screen.getByRole("button", { name: "Iniciar processamento" }),
   ).toBeEnabled();
+  const selected = (
+    screen.getByLabelText("Fonte externa indicador_1") as HTMLSelectElement
+  ).value;
   server.use(
-    http.post(apiBase + "/external-sources/open-interest/mockoon", () =>
+    http.post(apiBase + "/external-sources/open-interest/binance", () =>
       HttpResponse.json(
-        { error: { message: "Mockoon indisponível" } },
+        { error: { message: "Binance Futures indisponível" } },
         { status: 503 },
       ),
     ),
   );
   dialog = await open();
   await userEvent.click(
-    dialog.getByRole("button", { name: "Buscar no Mockoon" }),
+    dialog.getByRole("button", { name: "Buscar na Binance Futures" }),
   );
   await userEvent.click(
-    dialog.getByRole("button", { name: "Buscar Open Interest fictício" }),
+    dialog.getByRole("button", { name: "Buscar Open Interest" }),
   );
   expect(await dialog.findByRole("alert")).toHaveTextContent(
-    "Mockoon indisponível",
+    "Binance Futures indisponível",
   );
   await userEvent.click(dialog.getByRole("button", { name: "Cancelar" }));
   expect(screen.getByLabelText("Fonte externa indicador_1")).toHaveValue(
     selected,
   );
-  expect(screen.getByText(/MOCK de Open Interest ativo/)).toBeVisible();
+});
+
+it("impede consultas oficiais com datas invertidas, ausentes ou fora da sessão", async () => {
+  await form("OPEN_INTEREST@1");
+  const dialog = await open();
+  await userEvent.click(
+    dialog.getByRole("button", { name: "Buscar na Binance Futures" }),
+  );
+  const start = dialog.getByLabelText("Início das observações (UTC)");
+  const end = dialog.getByLabelText("Fim das observações (UTC)");
+  fireEvent.change(start, { target: { value: "" } });
+  expect(dialog.getByRole("alert")).toHaveTextContent("Informe início e fim");
+  expect(
+    dialog.getByRole("button", { name: "Buscar Open Interest" }),
+  ).toBeDisabled();
+  fireEvent.change(start, {
+    target: {
+      value: new Date(dataset.last_open_time_ms).toISOString().slice(0, 23),
+    },
+  });
+  fireEvent.change(end, {
+    target: {
+      value: new Date(dataset.first_open_time_ms).toISOString().slice(0, 23),
+    },
+  });
+  expect(dialog.getByRole("alert")).toHaveTextContent("anterior ou igual");
+  fireEvent.change(start, {
+    target: {
+      value: new Date(dataset.first_open_time_ms - 60000)
+        .toISOString()
+        .slice(0, 23),
+    },
+  });
+  expect(dialog.getByRole("alert")).toHaveTextContent(
+    "dentro do período da sessão",
+  );
+});
+
+it("carrega a reprodução histórica 074 pelo fluxo Binance com identificação de demonstração", async () => {
+  let acquired: Record<string, unknown> | undefined;
+  server.use(
+    http.post(
+      apiBase + "/external-sources/open-interest/binance",
+      async ({ request }) => {
+        acquired = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({
+          id: "replay-074",
+          indicator_id: "OPEN_INTEREST@1",
+          symbol: dataset.symbol,
+          name: "Demonstração — reprodução histórica 074",
+          source: "MOCK_OPEN_INTEREST@1 — reprodução histórica ficha 074",
+          snapshot_json: oi,
+          observation_count: 1,
+          synthetic: true,
+        });
+      },
+    ),
+  );
+  await form("OPEN_INTEREST@1");
+  const dialog = await open();
+  await userEvent.click(
+    dialog.getByRole("button", { name: "Buscar na Binance Futures" }),
+  );
+  const provider = dialog.getByLabelText("Fonte da consulta de Open Interest");
+  expect(provider).toHaveValue("official");
+  await userEvent.selectOptions(provider, "replay");
+  expect(dialog.getByText(/sem a retenção de 30 dias/)).toBeVisible();
+  expect(dialog.getByLabelText("Período das observações")).toHaveValue("1h");
+  expect(
+    within(dialog.getByLabelText("Período das observações")).getAllByRole(
+      "option",
+    ),
+  ).toHaveLength(1);
+  await userEvent.click(
+    dialog.getByRole("button", { name: "Carregar reprodução histórica" }),
+  );
+  await waitFor(() =>
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+  );
+  expect(acquired).toEqual({
+    symbol: dataset.symbol,
+    mode: "replay",
+    period: "1h",
+    start_time_ms: dataset.first_open_time_ms,
+    end_time_ms: dataset.last_open_time_ms,
+  });
+  expect(screen.getByText(/reprodução histórica 074 ativa/)).toBeVisible();
+  expect(
+    screen.getByRole("button", { name: "Iniciar processamento" }),
+  ).toBeEnabled();
 });

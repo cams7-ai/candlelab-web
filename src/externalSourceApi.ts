@@ -51,7 +51,7 @@ export const saveExternalSource = async (
     }),
   );
 export const acquireExternalSource = async (
-  kind: "open-interest/binance" | "open-interest/mockoon" | "analyst-mock",
+  kind: "open-interest/binance" | "analyst-mock",
   body: Record<string, string | number>,
   signal: AbortSignal,
 ) =>

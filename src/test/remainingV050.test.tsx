@@ -32,9 +32,9 @@ it("envia mock explicitamente fictício e preserva publicação, moeda e horizon
     screen.getByRole("button", { name: "Adicionar indicador" }),
   );
   await userEvent.click(
-    screen.getByRole("button", { name: /Usar mock fictício de Price Target/ }),
+    screen.getByRole("button", { name: /Usar dados de demonstração/ }),
   );
-  expect(screen.getByRole("status")).toHaveTextContent("MOCK ativo");
+  expect(screen.getByRole("status")).toHaveTextContent("Demonstração ativa");
   await userEvent.click(
     screen.getByRole("button", { name: "Iniciar processamento" }),
   );

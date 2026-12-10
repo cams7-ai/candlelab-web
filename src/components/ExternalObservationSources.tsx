@@ -12,7 +12,11 @@ import {
   acquireExternalSource,
 } from "../externalSourceApi";
 import { parameterValue } from "../utils";
+import { utcInputMillis } from "../acquisitionLimits";
+
 import { Icon } from "./Icon";
+
+const oiPeriods = ["5m", "15m", "30m", "1h", "2h", "4h", "6h", "12h", "1d"];
 
 export function ExternalObservationSources({
   study,
@@ -156,7 +160,10 @@ export function ExternalObservationSources({
               </option>
               {compatible.map((s) => (
                 <option key={s.id} value={s.id}>
-                  {s.name} · {s.count} observações
+                  {s.name
+                    .replace(/^MOCK\s*—\s*/, "Demonstração — ")
+                    .replaceAll("Mockoon", "demonstração")}{" "}
+                  · {s.count} observações
                 </option>
               ))}
             </select>
@@ -184,8 +191,9 @@ export function ExternalObservationSources({
       {oi &&
         String(parameters.source ?? "").startsWith("MOCK_OPEN_INTEREST@1") && (
           <p role="status">
-            MOCK de Open Interest ativo: observações fictícias para teste, sem
-            dados reais de mercado.
+            {String(parameters.source).includes("reprodução histórica")
+              ? "Demonstração — reprodução histórica 074 ativa. Não consulta o provedor em tempo real."
+              : "Fonte de demonstração de Open Interest ativa. Consulte a origem para distinguir dados simulados de reproduções históricas. Não consulta o provedor em tempo real."}
           </p>
         )}
       {issue && <p className="muted">{issue}</p>}
@@ -240,8 +248,41 @@ function ObservationImportDialog({
     count: number;
   }>();
   const [error, setError] = useState("");
-  const [mode, setMode] = useState<"json" | "provider" | "mock">("json");
-  const [period, setPeriod] = useState("5m");
+  const oi = indicatorId === "OPEN_INTEREST@1";
+  const [mode, setMode] = useState<"json" | "provider">(
+    oi ? "provider" : "json",
+  );
+  const [providerMode, setProviderMode] = useState<"official" | "replay">(
+    "official",
+  );
+  const [period, setPeriod] = useState(
+    dataset && oiPeriods.includes(dataset.interval) ? dataset.interval : "5m",
+  );
+  const [start, setStart] = useState(
+    dataset
+      ? new Date(dataset.first_open_time_ms).toISOString().slice(0, 23)
+      : "",
+  );
+  const [end, setEnd] = useState(
+    dataset
+      ? new Date(dataset.last_open_time_ms).toISOString().slice(0, 23)
+      : "",
+  );
+  const rangeIssue =
+    oi &&
+    mode === "provider" &&
+    (!start ||
+    !end ||
+    !Number.isFinite(utcInputMillis(start)) ||
+    !Number.isFinite(utcInputMillis(end))
+      ? "Informe início e fim em UTC."
+      : utcInputMillis(start) > utcInputMillis(end)
+        ? "O início deve ser anterior ou igual ao fim."
+        : dataset &&
+            (utcInputMillis(start) < dataset.first_open_time_ms ||
+              utcInputMillis(end) > dataset.last_open_time_ms)
+          ? "Selecione datas dentro do período da sessão."
+          : "");
   const controller = useRef<AbortController>();
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
@@ -340,17 +381,6 @@ function ObservationImportDialog({
           <button
             type="button"
             disabled={busy}
-            aria-pressed={mode === "json"}
-            onClick={() => {
-              setMode("json");
-              setError("");
-            }}
-          >
-            Enviar JSON
-          </button>
-          <button
-            type="button"
-            disabled={busy}
             aria-pressed={mode === "provider"}
             onClick={() => {
               setMode("provider");
@@ -359,57 +389,110 @@ function ObservationImportDialog({
           >
             {indicatorId === "OPEN_INTEREST@1"
               ? "Buscar na Binance Futures"
-              : "Buscar no Mockoon"}
+              : "Demonstração"}
           </button>
-          {indicatorId === "OPEN_INTEREST@1" && (
-            <button
-              type="button"
-              disabled={busy}
-              aria-pressed={mode === "mock"}
-              onClick={() => {
-                setMode("mock");
-                setError("");
-              }}
-            >
-              Buscar no Mockoon
-            </button>
-          )}
+          <button
+            type="button"
+            disabled={busy}
+            aria-pressed={mode === "json"}
+            onClick={() => {
+              setMode("json");
+              setError("");
+            }}
+          >
+            Enviar JSON
+          </button>
         </div>
-        {(mode === "provider" || mode === "mock") && (
-          <div className="panel">
+        {mode === "provider" && (
+          <fieldset className="panel form" disabled={busy}>
             <p>
-              {indicatorId === "OPEN_INTEREST@1" && mode === "mock"
-                ? "API de exemplo Mockoon: gera observações fictícias de Open Interest para o período da sessão, inclusive períodos históricos. Não representa dados reais da Binance."
-                : indicatorId === "OPEN_INTEREST@1"
-                  ? "Busca observações USD-M para o período da sessão. A Binance disponibiliza somente os últimos 30 dias. Para períodos anteriores, envie um JSON histórico."
-                  : "API de exemplo Mockoon: os preços e analistas são fictícios e não representam consenso real."}
+              {oi && providerMode === "replay"
+                ? "Demonstração — reprodução histórica 074. Reproduz dados preservados da Binance, sem consultar o provedor em tempo real e sem a retenção de 30 dias. Cobertura: 14/11/2026 a 24/11/2026 UTC; fora dela, os candles permanecem sem observação."
+                : oi
+                  ? "Consulte Open Interest real de contratos perpétuos USD-M na Binance Futures (fapi.binance.com). A busca está disponível somente para os últimos 30 dias; para datas anteriores, envie um JSON histórico."
+                  : "Fonte de demonstração: os preços e analistas são simulados para teste. Não representam consenso real de mercado."}
             </p>
-            {indicatorId === "OPEN_INTEREST@1" && mode === "provider" && (
-              <label>
-                Período das observações
-                <select
-                  aria-label="Período das observações"
-                  disabled={busy}
-                  value={period}
-                  onChange={(e) => setPeriod(e.target.value)}
-                >
-                  {[
-                    "5m",
-                    "15m",
-                    "30m",
-                    "1h",
-                    "2h",
-                    "4h",
-                    "6h",
-                    "12h",
-                    "1d",
-                  ].map((p) => (
-                    <option key={p}>{p}</option>
-                  ))}
-                </select>
-              </label>
+            {oi && (
+              <>
+                <label>
+                  Fonte da consulta
+                  <select
+                    aria-label="Fonte da consulta de Open Interest"
+                    value={providerMode}
+                    onChange={(e) => {
+                      const value = e.target.value as "official" | "replay";
+                      setProviderMode(value);
+                      if (value === "replay") setPeriod("1h");
+                      setError("");
+                    }}
+                  >
+                    <option value="official">Binance Futures oficial</option>
+                    <option value="replay">
+                      Demonstração — reprodução histórica 074
+                    </option>
+                  </select>
+                </label>
+                <label>
+                  Símbolo
+                  <select
+                    aria-label="Símbolo do contrato"
+                    value={String(parameters.contract_symbol)}
+                    disabled
+                  >
+                    <option value={String(parameters.contract_symbol)}>
+                      {String(parameters.contract_symbol)} · USD-M Futures
+                    </option>
+                  </select>
+                </label>
+                <small className="muted">
+                  O contrato deve corresponder ao ativo da sessão.
+                </small>
+                <label>
+                  Intervalo das observações
+                  <select
+                    aria-label="Período das observações"
+                    value={period}
+                    onChange={(e) => setPeriod(e.target.value)}
+                  >
+                    {(providerMode === "replay" ? ["1h"] : oiPeriods).map(
+                      (p) => (
+                        <option key={p}>{p}</option>
+                      ),
+                    )}
+                  </select>
+                </label>
+                <div className="field-grid">
+                  <label>
+                    Início (UTC)
+                    <input
+                      type="datetime-local"
+                      step="0.001"
+                      aria-label="Início das observações (UTC)"
+                      value={start}
+                      onChange={(e) => setStart(e.target.value)}
+                    />
+                  </label>
+                  <label>
+                    Fim (UTC)
+                    <input
+                      type="datetime-local"
+                      step="0.001"
+                      aria-label="Fim das observações (UTC)"
+                      value={end}
+                      onChange={(e) => setEnd(e.target.value)}
+                    />
+                  </label>
+                </div>
+                <p className="muted">
+                  Datas em UTC, dentro do período da sessão. A busca carrega
+                  todas as páginas disponíveis, com até 500 observações por
+                  requisição. Candles sem observações permanecem sem Open
+                  Interest.
+                </p>
+                {rangeIssue && <p role="alert">{rangeIssue}</p>}
+              </>
             )}
-          </div>
+          </fieldset>
         )}
         {mode === "json" && (
           <fieldset className="panel" disabled={busy}>
@@ -485,10 +568,15 @@ function ObservationImportDialog({
             disabled={
               busy ||
               (mode === "json" && (!pending || !origin.trim())) ||
-              !dataset
+              !dataset ||
+              Boolean(rangeIssue)
             }
             onClick={async () => {
-              if (!dataset || (mode === "json" && (!pending || !origin.trim())))
+              if (
+                !dataset ||
+                rangeIssue ||
+                (mode === "json" && (!pending || !origin.trim()))
+              )
                 return;
               const current = ++revision.current;
               controller.current = new AbortController();
@@ -517,33 +605,30 @@ function ObservationImportDialog({
                         },
                         controller.current.signal,
                       )
-                    : mode === "mock"
+                    : indicatorId === "OPEN_INTEREST@1"
                       ? await acquireExternalSource(
-                          "open-interest/mockoon",
-                          { dataset_id: dataset.id },
+                          "open-interest/binance",
+                          {
+                            symbol: String(parameters.contract_symbol),
+                            ...(providerMode === "replay"
+                              ? { mode: "replay" }
+                              : {}),
+                            period,
+                            start_time_ms: utcInputMillis(start),
+                            end_time_ms: utcInputMillis(end),
+                          },
                           controller.current.signal,
                         )
-                      : indicatorId === "OPEN_INTEREST@1"
-                        ? await acquireExternalSource(
-                            "open-interest/binance",
-                            {
-                              symbol: String(parameters.contract_symbol),
-                              period,
-                              start_time_ms: dataset.first_open_time_ms,
-                              end_time_ms: dataset.last_open_time_ms,
-                            },
-                            controller.current.signal,
-                          )
-                        : await acquireExternalSource(
-                            "analyst-mock",
-                            {
-                              dataset_id: dataset.id,
-                              currency: String(
-                                parameters.quote_currency ?? "USDT",
-                              ),
-                            },
-                            controller.current.signal,
-                          );
+                      : await acquireExternalSource(
+                          "analyst-mock",
+                          {
+                            dataset_id: dataset.id,
+                            currency: String(
+                              parameters.quote_currency ?? "USDT",
+                            ),
+                          },
+                          controller.current.signal,
+                        );
                 if (current !== revision.current) return;
                 validateExternalObservations(
                   indicatorId,
@@ -569,11 +654,11 @@ function ObservationImportDialog({
           >
             {mode === "json"
               ? "Selecionar fonte"
-              : mode === "mock"
-                ? "Buscar Open Interest fictício"
-                : indicatorId === "OPEN_INTEREST@1"
-                  ? "Buscar observações"
-                  : "Buscar consenso fictício"}
+              : oi
+                ? providerMode === "replay"
+                  ? "Carregar reprodução histórica"
+                  : "Buscar Open Interest"
+                : "Carregar dados de demonstração"}
           </button>
         </footer>
       </div>

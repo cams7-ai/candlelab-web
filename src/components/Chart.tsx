@@ -1046,16 +1046,17 @@ export function Chart({
         code.startsWith("MOCK_PRICE_TARGET:"),
       ) && (
         <p role="note">
-          MOCK de Price Target: valores e analistas fictícios para teste, sem
-          consenso real.
+          Demonstração de Price Target: dados simulados para teste. Não
+          representam consenso real de mercado.
         </p>
       )}
       {run?.diagnostics?.some((code) =>
         code.startsWith("MOCK_OPEN_INTEREST:"),
       ) && (
         <p role="note">
-          MOCK de Open Interest: observações fictícias para teste, sem dados
-          reais de mercado.
+          Fonte de demonstração de Open Interest. Consulte a origem para
+          distinguir dados simulados de reproduções históricas. Não consulta o
+          provedor em tempo real.
         </p>
       )}
       {run?.strategy_id === "TV_BAR_UP_DOWN@1" &&

@@ -258,9 +258,11 @@ Contrato da API: `GET` e `POST /api/v1/sessions/{session_id}/time-windows`, e `D
 
 Janelas com o mesmo início e fim na mesma sessão não podem ser cadastradas novamente, mesmo com nomes diferentes. A interface seleciona o cadastro existente e informa o conflito; a API também rejeita duplicações com HTTP 409 (`TIME_WINDOW_EXISTS`), incluindo requisições simultâneas. Intervalos sobrepostos com limites diferentes e intervalos iguais em sessões distintas são permitidos. Cadastros duplicados antigos são preservados e impedem novas repetições.
 
+Na interface, o exemplo de consenso usa a aba **Demonstração**, o botão **Carregar dados de demonstração** e avisos de dados simulados. Mockoon permanece apenas como nome técnico da ferramenta; os códigos `MOCK_*` continuam compatíveis.
+
 O `ANALYST_PRICE_TARGET@1` inclui um [exemplo importável no Mockoon, com configuração e contrato documentados](docs/analyst_price_target_v0.4.0.md).
 
-O `OPEN_INTEREST@1` também oferece um [exemplo Mockoon de histórico fictício, com configuração e cenários de teste](docs/open_interest_v0.4.0.md).
+O `OPEN_INTEREST@1` usa a busca oficial na Binance Futures. O [guia de Open Interest](docs/open_interest_v0.4.0.md) também documenta o ambiente legado de teste, com reprodução histórica e cenários simulados, servido tecnicamente pelo Mockoon.
 
 ## Estratégias canônicas e compatibilidade — 09/12/2026
 
@@ -271,3 +273,7 @@ O catálogo contém **56 estratégias/componentes canônicos** e **oito aliases 
 Os aliases compartilham os cálculos e planejadores canônicos, mantendo seus schemas e os rótulos históricos dos eventos. Os IDs de processamentos e configurações salvos não são reescritos; a idempotência das solicitações antigas permanece preservada. As cinco famílias de regras corrigidas e Technical Ratings têm somente o registro @2; os contratos @1 são aliases com políticas históricas fixas. Estratégias legadas e do relatório com diferenças de aquecimento e validação mantêm suas identidades.
 
 Predicados de cruzamento e leitura de features passaram a ser compartilhados em `strategy_rules.py`; o ramo repetido de `grid_orders` foi removido. A referência anterior à unificação congela 64 descrições e 146 execuções completas, incluindo sinais, ordens, preços, custos, patrimônio, ledger, motivos, políticas e metadados. `scripts/audit_strategy_reuse.py` da API verifica os registros canônicos e os aliases. O modo demo continua ilustrativo, sem motor financeiro no navegador.
+
+## Reprodução histórica de Open Interest (ficha 074)
+
+O fluxo **Buscar na Binance Futures** permite escolher a fonte oficial ou **Demonstração — reprodução histórica 074**. O [guia do replay](docs/binance_futures_replay_074.md) inclui o exemplo Mockoon com endpoint compatível, a configuração da API, o curl e a comparação das 240 barras com o relatório. A escolha é explícita e os dados ficam identificados como reprodução histórica.
