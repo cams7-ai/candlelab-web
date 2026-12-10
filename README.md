@@ -105,9 +105,13 @@ A composição segue a navegação lateral, o tema escuro e turquesa, os formul�
 
 - `src/types.ts`: contrato HTTP tipado.
 - `src/api.ts`: cliente central, multipart, paginação e erros.
+- `src/runSeries.ts`: leitura paginada e tipada de indicadores, patrimônio e eventos, compartilhada pelos gráficos e exportações.
+- `src/pdfTable.ts`: normalização, quebra de texto, medição e paginação das tabelas dos relatórios.
 - `src/components/`: telas, resumo e gráfico.
 - `src/mocks/`: fixtures, handlers HTTP e persistência exclusiva do demo.
 - `src/test/`: testes de integração com MSW e testes do adaptador de gráficos.
+
+A consolidação de tabelas e séries de 10/12/2026 passou em 605 testes (dois testes de API real ignorados). Três PDFs de amostra preservaram texto e layout em 39 páginas, com diferença somente no horário de emissão.
 
 ```bash
 yarn test

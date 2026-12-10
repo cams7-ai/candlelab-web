@@ -1,3 +1,4 @@
+import { loadChartSeries, loadRunSeries } from "../runSeries";
 import {
   strategyDefinitions,
   strategyReferences,
@@ -107,22 +108,6 @@ export function FinancialSummary({ summary }: { summary: Summary }) {
       ))}
     </dl>
   );
-}
-async function loadChartSeries(id: string, signal: AbortSignal) {
-  const path = `/runs/${resource(id)}/series`;
-  const [indicators, equity] = await Promise.all([
-    allPages<Indicator>(path + "?kind=indicators&limit=1000", signal, (i) =>
-      String(i.open_time_ms),
-    ),
-    allPages<Equity>(path + "?kind=equity&limit=1000", signal, (e) =>
-      String(e.open_time_ms),
-    ),
-  ]);
-  return {
-    runId: id,
-    indicators: indicators.sort((a, b) => a.open_time_ms - b.open_time_ms),
-    equity: equity.sort((a, b) => a.open_time_ms - b.open_time_ms),
-  };
 }
 export function SessionDetail({
   id,
@@ -297,24 +282,14 @@ export function SessionDetail({
           });
         return;
       }
-      const path = `/runs/${resource(result.id)}/series`;
       const [execution, events, equity, indicators, { downloadRunPdf }] =
         await Promise.all([
           request<Run>(`/runs/${resource(result.id)}`, {
             signal: controller.signal,
           }),
-          allPages<TradeEvent>(
-            path + "?kind=events",
-            controller.signal,
-            (event) => event.id,
-          ),
-          allPages<Equity>(path + "?kind=equity", controller.signal, (point) =>
-            String(point.open_time_ms),
-          ),
-          allPages<Indicator>(
-            path + "?kind=indicators&limit=1000",
-            controller.signal,
-          ),
+          loadRunSeries(result.id, "events", controller.signal),
+          loadRunSeries(result.id, "equity", controller.signal),
+          loadRunSeries(result.id, "indicators", controller.signal),
           import("../runPdf"),
         ]);
       if (
@@ -401,11 +376,7 @@ export function SessionDetail({
         seriesCacheKey,
         signal,
         async () => {
-          const events = await allPages<TradeEvent>(
-            `/runs/${resource(run.id)}/series?kind=events&limit=1000`,
-            signal,
-            (event) => event.id,
-          );
+          const events = await loadRunSeries(run.id, "events", signal);
           return events.sort(
             (a, b) => a.open_time_ms - b.open_time_ms || a.seq - b.seq,
           );

@@ -1,3 +1,4 @@
+import { drawPdfTableRows, preparePdfTableRows } from "./pdfTable";
 import type { jsPDF } from "jspdf";
 import type {
   Candle,
@@ -635,73 +636,47 @@ export function drawAnalysisPdf(
     initialY: number,
     colors?: string[],
   ) => {
-    rows = rows.map((row) =>
-      row.map((cell) => (cell === "Indisponível" ? "" : cell)),
-    );
-    let y = initialY;
-    const head = () => {
-      text(heading, margin, y, 10);
-      y += 6;
-      doc
-        .setFillColor("#e9f0f3")
-        .rect(margin, y - 4, width - margin * 2, 7, "F");
-      let x = margin;
-      headers.forEach((h, i) => {
-        text(h, x + 2, y, 8);
-        x += widths[i];
-      });
-      y += 6;
-    };
-    // Keep short tables together; long tables repeat their headings after a page break.
-    const rowHeight = (row: string[]) => {
-      doc.setFont("helvetica", "normal").setFontSize(7.5);
-      return (
-        Math.max(
-          ...row.map(
-            (value, i) =>
-              doc.splitTextToSize(plain(value), widths[i] - 5).length,
-          ),
-        ) *
-          3.5 +
-        3
-      );
-    };
-    const tableHeight =
-      12 + rows.reduce((total, row) => total + rowHeight(row), 0);
-    const requiredHeight =
-      tableHeight <= bottom - 31
-        ? tableHeight
-        : 12 + (rows.length ? rowHeight(rows[0]) : 0);
-    if (y + requiredHeight > bottom) {
-      newPage();
-      y = 31;
-    }
-    head();
-    rows.forEach((row, index) => {
-      doc.setFontSize(7.5);
-      const lines: string[][] = row.map((v, i) =>
-        doc.splitTextToSize(plain(v), widths[i] - 5),
-      );
-      const height = Math.max(...lines.map((v) => v.length)) * 3.5 + 3;
-      if (y + height > bottom) {
-        newPage();
-        y = 31;
-        head();
-      }
-      if (colors)
-        doc.setFillColor(colors[index]).rect(margin, y - 2, 1.2, 2, "F");
-      let x = margin;
-      lines.forEach((cell, i) => {
-        cell.forEach((line, j) => text(line, x + 2, y + j * 3.5, 7.5));
-        x += widths[i];
-      });
-      y += height;
-      doc
-        .setDrawColor("#d7e1e6")
-        .setLineWidth(0.15)
-        .line(margin, y - 2, width - margin, y - 2);
+    const prepared = preparePdfTableRows(doc, rows, widths, {
+      fontSize: 7.5,
+      cellPadding: 5,
+      lineHeight: 3.5,
+      rowPadding: 3,
+      plain,
     });
-    return y;
+    return drawPdfTableRows(prepared, {
+      y: initialY,
+      bottom,
+      pageTop: 31,
+      headerHeight: 12,
+      keepFirstRow: true,
+      newPage,
+      header: (y) => {
+        text(heading, margin, y, 10);
+        y += 6;
+        doc
+          .setFillColor("#e9f0f3")
+          .rect(margin, y - 4, width - margin * 2, 7, "F");
+        let x = margin;
+        headers.forEach((h, i) => {
+          text(h, x + 2, y, 8);
+          x += widths[i];
+        });
+        return y + 6;
+      },
+      row: (cells, index, y, height) => {
+        if (colors)
+          doc.setFillColor(colors[index]).rect(margin, y - 2, 1.2, 2, "F");
+        let x = margin;
+        cells.forEach((cell, i) => {
+          cell.forEach((line, j) => text(line, x + 2, y + j * 3.5, 7.5));
+          x += widths[i];
+        });
+        doc
+          .setDrawColor("#d7e1e6")
+          .setLineWidth(0.15)
+          .line(margin, y + height - 2, width - margin, y + height - 2);
+      },
+    });
   };
   const units: Record<string, string> = {
     unclassified: "Unidade não classificada",

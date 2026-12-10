@@ -1,3 +1,4 @@
+import { drawPdfTableRows, preparePdfTableRows } from "./pdfTable";
 import { isAnalysis, analysisSelections, analysisTimeWindow } from "./analysis";
 import {
   analysisOutputs,
@@ -201,90 +202,57 @@ export function buildRunPdf(report: RunReport) {
     widths: number[],
     indent = 0,
   ) => {
-    rows = rows.map((row) =>
-      row.map((cell) => (cell === "Indisponível" ? "" : cell)),
-    );
-    // Keep short tables intact; very long rows still paginate with repeated headers.
-    doc.setFont("helvetica", "normal").setFontSize(9);
-    const rowsHeight = rows.reduce(
-      (total, row) =>
-        total +
-        Math.max(
-          ...row.map((cell, index) =>
-            Math.max(1, doc.splitTextToSize(cell, widths[index] - 4).length),
-          ),
-        ) *
-          4 +
-        2,
-      0,
-    );
+    const prepared = preparePdfTableRows(doc, rows, widths, {
+      fontSize: 9,
+      cellPadding: 4,
+      lineHeight: 4,
+      rowPadding: 2,
+    });
     doc.setFont("helvetica", "bold").setFontSize(12);
-    const tableHeight =
-      doc.splitTextToSize(heading, contentWidth - indent).length * 5 +
-      16 +
-      rowsHeight;
-    if (tableHeight <= bottom - 30 && y + tableHeight > bottom) newPage();
-    title(heading, indent);
-    const tableHead = () => {
-      doc
-        .setFillColor("#e9f0f3")
-        .rect(margin + indent, y - 4, contentWidth - indent, 8, "F");
-      let x = margin + indent;
-      doc.setFont("helvetica", "bold");
-      headings.forEach((label, i) => {
-        text(label, x + 2, y + 1);
-        x += widths[i];
-      });
-      doc.setFont("helvetica", "normal");
-      y += 9;
-    };
-    tableHead();
-    rows.forEach((row, rowIndex) => {
-      doc.setFontSize(9);
-      const cells: string[][] = row.map((cell, i) =>
-        doc.splitTextToSize(cell, widths[i] - 4),
-      );
-      const length = Math.max(...cells.map((cell) => cell.length));
-      for (let offset = 0; offset < length; ) {
-        // Start a row on the next page if it fits there in full.
-        if (
-          y + 6 > bottom ||
-          (offset === 0 &&
-            length * 4 + 2 <= bottom - 55 &&
-            y + length * 4 + 2 > bottom)
-        ) {
-          newPage();
-          title(`${heading} (continuação)`, indent);
-          tableHead();
-        }
-        const count = Math.min(
-          length - offset,
-          Math.max(1, Math.floor((bottom - y - 2) / 4)),
-        );
-        if (rowIndex % 2 === 0)
-          doc
-            .setFillColor("#f4f7f9")
-            .rect(
-              margin + indent,
-              y - 3,
-              contentWidth - indent,
-              count * 4 + 2,
-              "F",
-            );
+    const headerHeight =
+      doc.splitTextToSize(heading, contentWidth - indent).length * 5 + 16;
+    y = drawPdfTableRows(prepared, {
+      y,
+      bottom,
+      pageTop: 30,
+      headerHeight,
+      splitRows: { lineHeight: 4, rowPadding: 2, pageCapacity: bottom - 55 },
+      newPage,
+      header: (top, continuation) => {
+        y = top;
+        title(continuation ? `${heading} (continuação)` : heading, indent);
+        doc
+          .setFillColor("#e9f0f3")
+          .rect(margin + indent, y - 4, contentWidth - indent, 8, "F");
         let x = margin + indent;
-        cells.forEach((cell, i) => {
-          cell
-            .slice(offset, offset + count)
-            .forEach((line, j) => text(line, x + 2, y + j * 4));
+        doc.setFont("helvetica", "bold");
+        headings.forEach((label, i) => {
+          text(label, x + 2, y + 1);
           x += widths[i];
         });
-        y += count * 4 + 2;
+        doc.setFont("helvetica", "normal");
+        return y + 9;
+      },
+      row: (cells, index, top, height) => {
+        if (index % 2 === 0)
+          doc
+            .setFillColor("#f4f7f9")
+            .rect(margin + indent, top - 3, contentWidth - indent, height, "F");
+        let x = margin + indent;
+        cells.forEach((cell, i) => {
+          cell.forEach((line, j) => text(line, x + 2, top + j * 4));
+          x += widths[i];
+        });
         doc
           .setDrawColor("#d7e1e6")
           .setLineWidth(0.2)
-          .line(margin + indent, y - 3, width - margin, y - 3);
-        offset += count;
-      }
+          .line(
+            margin + indent,
+            top + height - 3,
+            width - margin,
+            top + height - 3,
+          );
+      },
     });
     y += 3;
   };

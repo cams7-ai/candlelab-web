@@ -1,4 +1,5 @@
-import { allPages, request, resource } from "./api";
+import { loadRunSeries } from "./runSeries";
+import { request, resource } from "./api";
 import { analysisTimeWindow, isAnalysis } from "./analysis";
 import type { Dataset, Indicator, Run } from "./types";
 export type AnalysisExportFormat = "csv" | "json";
@@ -118,10 +119,7 @@ export async function loadAnalysisData(id: string, signal?: AbortSignal) {
     request<Dataset>(`/datasets/${resource(run.dataset_snapshot.id)}`, {
       signal,
     }),
-    allPages<Indicator>(
-      `/runs/${resource(id)}/series?kind=indicators&limit=1000`,
-      signal,
-    ),
+    loadRunSeries(id, "indicators", signal),
   ]);
   validateAnalysisSeries(run, dataset, points);
   return { run, dataset, points };
