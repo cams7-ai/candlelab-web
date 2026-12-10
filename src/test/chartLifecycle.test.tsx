@@ -95,6 +95,9 @@ it("reuses the real chart and candles while removing and restoring indicator pan
     const creations = vi.mocked(createChart).mock.calls.length;
     const price = chart.panes()[0].getSeries()[0];
     expect(chart.panes()).toHaveLength(3);
+    expect(
+      view.container.querySelector<HTMLElement>(".chart")!.style.height,
+    ).toBe("868px");
     const candleWrites = vi.spyOn(price, "setData");
     const remove = vi.spyOn(chart, "remove");
     flush();
@@ -103,6 +106,9 @@ it("reuses the real chart and candles while removing and restoring indicator pan
     for (const index of [1, 0, 1, 0]) {
       view.rerender(element(index));
       expect(chart.panes()).toHaveLength(index === 0 ? 3 : 2);
+      expect(
+        view.container.querySelector<HTMLElement>(".chart")!.style.height,
+      ).toBe(index === 0 ? "868px" : "648px");
       expect(chart.panes()[0].getSeries()[0]).toBe(price);
       flush();
       expect(chart.timeScale().getVisibleLogicalRange()).toEqual({

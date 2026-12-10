@@ -305,6 +305,19 @@ export function Chart({
       ),
     [seriesKeys, run, candles, hasCandleVolume],
   );
+  const [ratingVotes, setRatingVotes] = useSessionViewState<
+    Record<string, string>
+  >(sessionId, "ratingVotes", {});
+  const ratingVoteGroups = useMemo(() => {
+    const groups = new Map<string, { key: string; label: string }[]>();
+    for (const key of seriesKeys) {
+      const { ratingVote, presentation } = seriesLayouts.get(key)!;
+      if (!ratingVote) continue;
+      if (!groups.has(ratingVote)) groups.set(ratingVote, []);
+      groups.get(ratingVote)!.push({ key, label: presentation.label });
+    }
+    return [...groups];
+  }, [seriesKeys, seriesLayouts]);
   const volumeLegend = useMemo(
     () =>
       seriesKeys.flatMap((key, index) => {
@@ -680,8 +693,10 @@ export function Chart({
         hidden,
         separatePane,
         referenceLevel,
+        ratingVote,
       } = seriesLayouts.get(key)!;
       if (hidden) return;
+      if (ratingVote && ratingVotes[ratingVote] !== key) return;
       const isVolume = presentation.unit === "volume" || isQuoteVolume;
       const priceScaleId = isQuoteVolume ? "left" : "right";
       let paneIndex = 0;
@@ -778,10 +793,6 @@ export function Chart({
         referenceSeries = series;
         sourceSeries.set(key, series);
         series.setData(indicatorData(indicators, key));
-        if (presentation.bounds)
-          chart
-            .priceScale("right", paneIndex)
-            .applyOptions({ scaleMargins: { top: 0, bottom: 0 } });
         if (presentation.threshold_parameters?.length && run) {
           presentation.threshold_parameters.forEach((k) => {
             const threshold = JSON.stringify([paneIndex, k, parameters[k]]);
@@ -849,8 +860,20 @@ export function Chart({
       );
       s.setData(equityData(equity));
     }
-    const executionLines = chart.panes().map((p, index) => {
-      p.setStretchFactor(index === 0 ? 350 : 120);
+    // Give each study room instead of squeezing every pane into 580px.
+    const panes = chart.panes();
+    const height = Math.max(580, 400 + (panes.length - 1) * 220 + 28);
+    host.current.style.height = `${height}px`;
+    if (!chart.autoSizeActive()) chart.applyOptions({ height });
+    const executionLines = panes.map((p, index) => {
+      p.setStretchFactor(index === 0 ? 400 : 220);
+      if (index > 0) {
+        // Leave breathing room on both sides of each pane separator.
+        const scaleMargins = { top: 0.16, bottom: 0.16 };
+        chart.priceScale("right", index).applyOptions({ scaleMargins });
+        if (hasQuoteVolume)
+          chart.priceScale("left", index).applyOptions({ scaleMargins });
+      }
       const primitive = new ExecutionLinesPrimitive(candles);
       p.attachPrimitive(primitive);
       return { pane: p, primitive };
@@ -941,6 +964,7 @@ export function Chart({
     equityEnabled,
     seriesKeys,
     seriesLayouts,
+    ratingVotes,
     hasQuoteVolume,
     preparedVolumeGroups,
     volumeData,
@@ -1695,6 +1719,44 @@ export function Chart({
                   : "ativo base · eixo direito"}
               </span>
             ))}
+        </div>
+      )}
+      {technicalEnabled && ratingVoteGroups.length > 0 && (
+        <div className="chart-rating-details">
+          <p>
+            Technical Ratings: o resumo mostra as notas geral, de médias e de
+            osciladores. Selecione um voto para examiná-lo em um painel
+            separado.
+          </p>
+          {ratingVoteGroups.map(([group, votes]) => (
+            <label key={group}>
+              Detalhar voto · {group}
+              <select
+                value={
+                  votes.some((vote) => vote.key === ratingVotes[group])
+                    ? ratingVotes[group]
+                    : ""
+                }
+                onChange={(event) =>
+                  setRatingVotes({
+                    ...ratingVotes,
+                    [group]: event.target.value,
+                  })
+                }
+              >
+                <option value="">Somente resumo</option>
+                {votes.map((vote) => (
+                  <option key={vote.key} value={vote.key}>
+                    {vote.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ))}
+          <small>
+            Votos: −1 venda · 0 neutro · +1 compra. Zoom e rolagem
+            sincronizados.
+          </small>
         </div>
       )}
       <div

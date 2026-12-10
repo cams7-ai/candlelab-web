@@ -27,6 +27,7 @@ const mocks = vi.hoisted(() => {
     setVisibleLogicalRange: vi.fn(),
   };
   const chart = {
+    autoSizeActive: () => true,
     applyOptions: vi.fn(),
     removeSeries: vi.fn(),
     addCustomSeries: vi.fn(() => series()),
@@ -86,6 +87,86 @@ vi.mock("../tradeMarkersPrimitive", async (importOriginal) => {
 import type { Run } from "../types";
 import { Chart, chartTime, markersFor } from "../components/Chart";
 import { tradeColors } from "../tradeOutcomes";
+it("mostra o resumo dos ratings e apenas o voto selecionado em painel próprio", () => {
+  const run: Run = {
+    ...runs[0],
+    kind: "analysis",
+    parameters: {
+      indicators_json: JSON.stringify({
+        indicators: [
+          {
+            key: "ratings",
+            indicator_id: "TECHNICAL_RATINGS@3",
+            parameters: {},
+          },
+        ],
+      }),
+    },
+    series_metadata: Object.fromEntries(
+      ["rating", "ma_rating", "oscillator_rating", "rsi_vote", "macd_vote"].map(
+        (key) => [
+          `ratings__${key}`,
+          {
+            label: key,
+            unit: key.endsWith("_vote") ? "vote" : "rating",
+            pane: "ratings",
+            style: key.endsWith("_vote") ? "histogram" : "line",
+            bounds: [-1, 1],
+          },
+        ],
+      ),
+    ),
+  };
+  const indicators = candles.map((candle) => ({
+    open_time_ms: candle.open_time_ms,
+    values: {
+      ratings__rating: "0.5",
+      ratings__ma_rating: "0.6",
+      ratings__oscillator_rating: "0.4",
+      ratings__rsi_vote: "1",
+      ratings__macd_vote: "-1",
+    },
+  }));
+  const start = mocks.chart.addSeries.mock.calls.length;
+  const view = render(
+    <Chart
+      candles={candles}
+      indicators={indicators}
+      events={[]}
+      equity={[]}
+      run={run}
+      signals
+      fills
+    />,
+  );
+  const calls = () =>
+    mocks.chart.addSeries.mock.calls.slice(start) as unknown[][];
+  expect(calls().filter((call) => call[0] === "line")).toHaveLength(3);
+  expect(calls().filter((call) => call[0] === "histogram")).toHaveLength(0);
+  const select = screen.getByRole("combobox", {
+    name: "Detalhar voto · ratings",
+  });
+  fireEvent.change(select, { target: { value: "ratings__rsi_vote" } });
+  expect(calls().at(-1)).toEqual([
+    "histogram",
+    expect.objectContaining({ title: "rsi_vote" }),
+    2,
+  ]);
+  const previous = mocks.chart.addSeries.mock.results.at(-1)!.value;
+  fireEvent.change(select, { target: { value: "ratings__macd_vote" } });
+  expect(mocks.chart.removeSeries).toHaveBeenCalledWith(previous);
+  expect(calls().at(-1)).toEqual([
+    "histogram",
+    expect.objectContaining({ title: "macd_vote" }),
+    2,
+  ]);
+  const selected = mocks.chart.addSeries.mock.results.at(-1)!.value;
+  fireEvent.change(select, { target: { value: "" } });
+  expect(mocks.chart.removeSeries).toHaveBeenCalledWith(selected);
+  expect(calls().at(-1)?.[0]).toBe("line");
+  view.unmount();
+});
+
 it("reutiliza gráfico, candles e pontos preparados ao alternar processamentos", () => {
   const first = makeSeries(runs[0], candles);
   const second = makeSeries(runs[1], candles);

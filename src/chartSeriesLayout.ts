@@ -66,6 +66,10 @@ export function chartSeriesLayout(
   );
   const id = selection?.indicator_id;
   const output = selection ? key.slice(selection.key.length + 2) : indicatorKey;
+  const ratingVote =
+    id?.startsWith("TECHNICAL_RATINGS@") && output.endsWith("_vote")
+      ? selection!.key
+      : undefined;
   const referenceLevel =
     id && zeroCenteredIndicators.has(id) && zeroCenteredOutputs.has(output)
       ? 0
@@ -95,8 +99,9 @@ export function chartSeriesLayout(
     (!selection && indicatorKey === "volume_mean")
   )
     presentation.style = "line";
-  const separatePane =
-    id && (separateIndicators.has(id) || id === "UP_DOWN_INTRABAR@1")
+  const separatePane = ratingVote
+    ? `${ratingVote}__votes`
+    : id && (separateIndicators.has(id) || id === "UP_DOWN_INTRABAR@1")
       ? selection!.key
       : undefined;
   return {
@@ -106,5 +111,6 @@ export function chartSeriesLayout(
     hidden,
     separatePane,
     referenceLevel,
+    ratingVote,
   };
 }
