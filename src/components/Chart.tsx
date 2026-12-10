@@ -118,6 +118,7 @@ export function Chart({
   onFillsChange,
   onTimeWindowChange,
   onLatestPitchforkOnlyChange,
+  onRetrospectiveOverlaysChange,
   sessionId,
 }: {
   sessionId?: string;
@@ -133,6 +134,7 @@ export function Chart({
   onFillsChange?: (enabled: boolean) => void;
   onTimeWindowChange?: (range: TimeWindowRange | undefined) => void;
   onLatestPitchforkOnlyChange?: (enabled: boolean) => void;
+  onRetrospectiveOverlaysChange?: (enabled: boolean) => void;
 }) {
   const [windowOpen, setWindowOpen] = useSessionViewState(
     sessionId,
@@ -418,6 +420,9 @@ export function Chart({
     "sceneEnabled",
     false,
   );
+  useEffect(() => {
+    onRetrospectiveOverlaysChange?.(sceneEnabled && technicalEnabled);
+  }, [sceneEnabled, technicalEnabled, onRetrospectiveOverlaysChange]);
   const sceneEnabledRef = useRef(sceneEnabled);
   const updateSceneRef = useRef<(() => void) | null>(null);
   const [sceneNotes, setSceneNotes] = useState<string[]>([]);

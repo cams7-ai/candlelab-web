@@ -1,3 +1,6 @@
+import { indicatorContext } from "./combinations";
+import { analysisSelections } from "./analysis";
+import { calendarSeriesKeys } from "./seasonality";
 import { drawPdfTableRows, preparePdfTableRows } from "./pdfTable";
 import type { jsPDF } from "jspdf";
 import type {
@@ -11,6 +14,7 @@ import type {
 } from "./types";
 import { saleOutcomes, tradeColors } from "./tradeOutcomes";
 import { validateAnalysisSeries } from "./analysisExport";
+import { volumeCandleGroups } from "./volumeCandles";
 import { chartSeriesLayout } from "./chartSeriesLayout";
 import { drawPdfTimeWindow, pdfTimeWindowBounds } from "./pdfTimeWindow";
 
@@ -48,6 +52,10 @@ export interface PlotBucket {
   max: number | null;
 }
 export interface PdfSeries {
+  candleGroup?: ReturnType<typeof volumeCandleGroups>[number];
+  candlePart?: boolean;
+  stepped?: boolean;
+  thresholds?: { label: string; value: number }[];
   referenceLevel?: number;
   barColors?: string[];
   key: string;
@@ -336,10 +344,30 @@ export function prepareIndicatorPanels(
       });
     groups.get(id)!.series.push(series);
   }
+  const candleGroups = volumeCandleGroups(points, metadata);
   const panels: PdfPanel[] = [];
-  for (const group of groups.values())
-    for (let start = 0; start < group.series.length; start += 4) {
-      const series = group.series.slice(start, start + 4);
+  for (const group of groups.values()) {
+    // Keep each OHLC quartet together, even with shuffled metadata or other outputs.
+    const chunks: PdfSeries[][] = [];
+    const handled = new Set<string>();
+    for (const item of group.series) {
+      if (handled.has(item.key)) continue;
+      const candleGroup = candleGroups.find((g) => g.keys.includes(item.key));
+      const block = candleGroup
+        ? candleGroup.keys.map(
+            (key) => group.series.find((s) => s.key === key)!,
+          )
+        : [item];
+      if (candleGroup) {
+        block.forEach((s) => (s.candlePart = true));
+        block[0].candleGroup = candleGroup;
+      }
+      block.forEach((s) => handled.add(s.key));
+      if (!chunks.length || chunks.at(-1)!.length + block.length > 4)
+        chunks.push([]);
+      chunks.at(-1)!.push(...block);
+    }
+    for (const series of chunks) {
       let lo = Infinity,
         hi = -Infinity;
       for (const s of series) {
@@ -380,6 +408,7 @@ export function prepareIndicatorPanels(
       }
       panels.push({ pane: group.pane, unit: group.unit, series, range });
     }
+  }
   return {
     panels,
     origins,
@@ -402,6 +431,7 @@ export function prepareReportPanels(
 ): AnalysisPdfModel {
   const metadata: Record<string, SeriesDescriptor> = {};
   const references = new Map<string, number>();
+  const calendarKeys = calendarSeriesKeys(run);
   const hasVolume = candles.some(
     (c) =>
       c.base_volume != null &&
@@ -430,6 +460,7 @@ export function prepareReportPanels(
           .sharedVolume,
     );
   for (const series of source) {
+    if (calendarKeys.has(series.key)) continue;
     const layout = chartSeriesLayout(series.key, snapshot, candles, hasVolume);
     if (layout.hidden && series.descriptor.unit !== "timestamp_ms") continue;
     if (layout.referenceLevel !== undefined)
@@ -492,6 +523,65 @@ export function prepareReportPanels(
   return model;
 }
 
+/** Resolve visual references from the same run/selection parameters used by the chart. */
+export function configurePdfSeries(model: AnalysisPdfModel, run: Run) {
+  const selections = analysisSelections(run);
+  for (const panel of model.panels) {
+    for (const s of [...panel.series, ...(panel.secondary?.series ?? [])]) {
+      const context = indicatorContext(run, s.key);
+      const selection = selections.find((item) =>
+        s.key.startsWith(item.key + "__"),
+      );
+      const parameters = selection?.parameters ?? context.parameters;
+      s.stepped = ["daily_peak", "daily_blocked"].includes(
+        context.indicatorKey,
+      );
+      s.thresholds = (s.descriptor.threshold_parameters ?? []).flatMap(
+        (label) => {
+          const raw = parameters[label];
+          if (raw == null || raw === "") return [];
+          const value = Number(raw);
+          return Number.isFinite(value) ? [{ label, value }] : [];
+        },
+      );
+    }
+  }
+}
+
+export function drawPdfThresholds(
+  doc: jsPDF,
+  series: PdfSeries[],
+  py: (value: number) => number,
+  left: number,
+  width: number,
+  range: [number, number],
+) {
+  const seen = new Set<string>();
+  for (const s of series)
+    for (const threshold of s.thresholds ?? []) {
+      const key = JSON.stringify(threshold);
+      if (
+        seen.has(key) ||
+        threshold.value < range[0] ||
+        threshold.value > range[1]
+      )
+        continue;
+      seen.add(key);
+      doc.saveGraphicsState();
+      const y = py(threshold.value);
+      doc
+        .setDrawColor("#648d28")
+        .setLineWidth(0.2)
+        .setLineDashPattern([1, 1], 0)
+        .line(left, y, left + width, y);
+      doc
+        .setTextColor("#46651c")
+        .setFontSize(6)
+        .text(`${threshold.label}: ${threshold.value}`, left + 1, y - 1);
+      doc.restoreGraphicsState();
+    }
+}
+
 const plain = (value: string) =>
   value
     .replace(/[−–—]/g, "-")
@@ -532,6 +622,31 @@ export function drawPdfSeries(
   },
 ) {
   series.forEach((series, index) => {
+    if (series.candlePart) {
+      const group = series.candleGroup;
+      if (!group) return;
+      const count = group.candles.length;
+      const spacing = count > 1 ? Math.abs(px(1) - px(0)) : width;
+      const bodyWidth = Math.min(3, spacing * 0.65);
+      doc.setLineWidth(Math.min(0.2, bodyWidth / 2));
+      for (const candle of group.candles) {
+        if (candle.open === undefined) continue;
+        const color = candle.close! >= candle.open ? "#13dfbe" : "#ff626e";
+        const x = px(candle.index);
+        // Keep the first/last bodies within the frame without shifting their wicks.
+        const bodyX = Math.max(
+          px(0),
+          Math.min(x - bodyWidth / 2, px(count - 1) - bodyWidth),
+        );
+        doc.setDrawColor(color).setFillColor(color);
+        doc.line(x, py(candle.high!), x, py(candle.low!));
+        const top = Math.min(py(candle.open), py(candle.close!));
+        const height = Math.abs(py(candle.open) - py(candle.close!));
+        if (height === 0) doc.line(bodyX, top, bodyX + bodyWidth, top);
+        else doc.rect(bodyX, top, bodyWidth, height, "F");
+      }
+      return;
+    }
     const original =
       PDF_SERIES_COLORS[
         (index + (style?.colorOffset ?? 0)) % PDF_SERIES_COLORS.length
@@ -581,12 +696,26 @@ export function drawPdfSeries(
           previous &&
           (previous.run === point.run || style?.connectWhitespace)
         )
-          doc.line(
-            px(previous.index),
-            py(previous.value),
-            px(point.index),
-            py(point.value),
-          );
+          if (series.stepped) {
+            doc.line(
+              px(previous.index),
+              py(previous.value),
+              px(point.index),
+              py(previous.value),
+            );
+            doc.line(
+              px(point.index),
+              py(previous.value),
+              px(point.index),
+              py(point.value),
+            );
+          } else
+            doc.line(
+              px(previous.index),
+              py(previous.value),
+              px(point.index),
+              py(point.value),
+            );
         else
           doc.circle(
             px(point.index),
@@ -754,7 +883,7 @@ export function drawAnalysisPdf(
     );
     if (!inline)
       text(
-        `${model.points} pontos | ${layout?.timeWindowClipped ? "Janela selecionada em UTC" : "Período completo em UTC"} | Até ${PDF_TIME_BUCKETS} faixas temporais${pdfTimeWindowBounds(model.times, layout?.selectedTimeWindow, 0, 1) ? " | Contorno pontilhado: janela selecionada" : ""}`,
+        `${model.points} pontos | ${layout?.timeWindowClipped ? "Janela selecionada em UTC" : "Período completo em UTC"} | ${panel.series.some((s) => s.candlePart) ? "Candles OHLC individuais" : `Até ${PDF_TIME_BUCKETS} faixas temporais`}${pdfTimeWindowBounds(model.times, layout?.selectedTimeWindow, 0, 1) ? " | Contorno pontilhado: janela selecionada" : ""}`,
         margin,
         headingY + 15,
         8,
@@ -806,6 +935,7 @@ export function drawAnalysisPdf(
           7,
         );
       }
+      drawPdfThresholds(doc, panel.series, py, left, w, panel.range);
       drawPdfSeries(doc, panel.series, px, py, w);
     } else
       text(
@@ -821,6 +951,14 @@ export function drawAnalysisPdf(
         const value = min + ((max - min) * i) / 4;
         text(axis(value), margin, py(value) + 1, 7);
       }
+      drawPdfThresholds(
+        doc,
+        panel.secondary.series,
+        py,
+        left,
+        w,
+        panel.secondary.range,
+      );
       drawPdfSeries(doc, panel.secondary.series, px, py, w, {
         subtle: false,
         colorOffset: panel.series.length,
@@ -890,7 +1028,9 @@ export function drawAnalysisPdf(
     }
     if (!inline) {
       text(
-        "Linhas: primeiro/mínimo/máximo/último por faixa; lacunas não são ligadas. Histogramas: extremos por faixa.",
+        panel.series.some((s) => s.candlePart)
+          ? "Candles OHLC: alta em verde; baixa em vermelho. Valores individuais e lacunas preservados."
+          : "Linhas: primeiro/mínimo/máximo/último por faixa; lacunas não são ligadas. Histogramas: extremos por faixa.",
         margin,
         top + h + 13,
         7,

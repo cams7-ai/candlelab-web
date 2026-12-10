@@ -14,13 +14,21 @@ vi.mock("../components/Chart", () => ({
     indicators,
     onTimeWindowChange,
     onLatestPitchforkOnlyChange,
+    onRetrospectiveOverlaysChange,
   }: {
     indicators: unknown[];
     onTimeWindowChange?: (range: TimeWindowRange | undefined) => void;
     onLatestPitchforkOnlyChange?: (enabled: boolean) => void;
+    onRetrospectiveOverlaysChange?: (enabled: boolean) => void;
   }) => (
     <div>
       Dados completos: {indicators.length}
+      <button onClick={() => onRetrospectiveOverlaysChange?.(true)}>
+        Ativar desenhos de teste
+      </button>
+      <button onClick={() => onRetrospectiveOverlaysChange?.(false)}>
+        Desativar desenhos de teste
+      </button>
       <button onClick={() => onLatestPitchforkOnlyChange?.(true)}>
         Último garfo de teste
       </button>
@@ -266,6 +274,9 @@ it.each([false, true])(
     await userEvent.click(
       screen.getByRole("button", { name: "Último garfo de teste" }),
     );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Ativar desenhos de teste" }),
+    );
     let release!: () => void;
     const gate = new Promise<void>((resolve) => {
       release = resolve;
@@ -283,11 +294,15 @@ it.each([false, true])(
     await userEvent.click(
       screen.getByRole("button", { name: "Histórico de teste" }),
     );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Desativar desenhos de teste" }),
+    );
     release();
     await waitFor(() => expect(downloadRunPdf).toHaveBeenCalledOnce());
     expect(downloadRunPdf).toHaveBeenCalledWith(
       expect.objectContaining({
         latestPitchforkOnly: true,
+        retrospectiveOverlays: true,
         selectedTimeWindow: {
           start_time_ms: candles[30].open_time_ms,
           end_time_ms: candles[70].open_time_ms,

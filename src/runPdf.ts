@@ -1,3 +1,11 @@
+import { reportScene } from "./reportScene";
+import { drawPdfScene } from "./pdfScene";
+import {
+  calendarSelections,
+  calendarMonths,
+  calendarMetrics,
+  calendarOutput,
+} from "./seasonality";
 import { drawPdfTableRows, preparePdfTableRows } from "./pdfTable";
 import { isAnalysis, analysisSelections, analysisTimeWindow } from "./analysis";
 import {
@@ -30,6 +38,8 @@ import {
   drawPdfTradeLegend,
   drawPdfExecutionLines,
   drawPdfSeries,
+  configurePdfSeries,
+  drawPdfThresholds,
   isPdfPriceOverlay,
   pdfMutedColor,
   PDF_TRADE_MARKER_STYLE,
@@ -72,6 +82,7 @@ export interface RunReport {
   generatedAt?: Date;
   selectedTimeWindow?: TimeWindowRange;
   latestPitchforkOnly?: boolean;
+  retrospectiveOverlays?: boolean;
 }
 
 // Group consecutive candles into OHLC bars so long histories remain readable on paper.
@@ -619,11 +630,22 @@ export function buildRunPdf(report: RunReport) {
             backtest.points.filter(inChartWindow),
           )
         : originalIndicatorModel;
+  if (indicatorModel) configurePdfSeries(indicatorModel, run);
+  const scene = reportScene(
+    chartCandles,
+    chartIndicators,
+    report.retrospectiveOverlays ? run : undefined,
+    {
+      latestPitchforkOnly: showLatestPitchfork,
+    },
+  );
+  const hiddenSceneKeys = new Set(scene.hiddenKeys);
   const overlaySeries =
     indicatorModel?.panels
       .filter(isPdfPriceOverlay)
-      .flatMap((panel) => panel.series) ?? [];
-  const hasOverlays = overlaySeries.length > 0;
+      .flatMap((panel) => panel.series)
+      .filter((series) => !hiddenSceneKeys.has(series.key)) ?? [];
+  const hasOverlays = overlaySeries.length > 0 || scene.shapes.length > 0;
   const combinedCharts = !!indicatorModel?.panels.length && !hasOverlays;
   const tradeMarkers = analysis
     ? []
@@ -657,16 +679,34 @@ export function buildRunPdf(report: RunReport) {
       if (series.min !== null) min = Math.min(min, Number(series.min));
       if (series.max !== null) max = Math.max(max, Number(series.max));
     }
+    for (const shape of scene.shapes) {
+      min = Math.min(min, shape.y1, shape.y2);
+      max = Math.max(max, shape.y1, shape.y2);
+    }
     const padding = (max - min || Math.abs(max) * 0.01 || 1) * 0.14;
     min -= padding;
     max += padding;
     const priceY = (value: number) =>
       top + chartHeight - ((value - min) / (max - min)) * chartHeight;
-    const step = chartWidth / bars.length;
     const groupSize = Math.max(1, Math.ceil(chartCandles.length / 160));
+    const firstIndex = scene.shapes.reduce(
+      (min, s) => Math.min(min, s.x1, s.x2),
+      0,
+    );
+    const lastIndex = scene.shapes.reduce(
+      (max, s) => Math.max(max, s.x1, s.x2),
+      chartCandles.length - 1,
+    );
+    const step =
+      (chartWidth / bars.length) *
+      (chartCandles.length === 1
+        ? 1
+        : (chartCandles.length - 1) / (lastIndex - firstIndex));
     const timeX = (index: number) =>
       left +
-      (chartCandles.length === 1 ? 0.5 : index / (chartCandles.length - 1)) *
+      (lastIndex === firstIndex
+        ? 0.5
+        : (index - firstIndex) / (lastIndex - firstIndex)) *
         chartWidth;
     const candleX = (index: number) =>
       timeX(index * groupSize + (bars[index].count - 1) / 2);
@@ -694,6 +734,13 @@ export function buildRunPdf(report: RunReport) {
       markers.get(group)!.set(`${marker.side}:${marker.color}`, marker);
     }
     drawPdfExecutionLines(doc, tradeMarkers, timeX, top, chartHeight);
+    drawPdfScene(doc, scene, timeX, priceY, {
+      left,
+      top,
+      width: chartWidth,
+      height: chartHeight,
+    });
+    drawPdfThresholds(doc, overlaySeries, priceY, left, chartWidth, [min, max]);
     // Keep the candle bodies and wicks in the foreground.
     if (hasOverlays)
       drawPdfSeries(doc, overlaySeries, timeX, priceY, chartWidth, {
@@ -791,6 +838,72 @@ export function buildRunPdf(report: RunReport) {
         : panelLayout,
     );
     y = bottom;
+  }
+  if (scene.notes.length) {
+    newPage();
+    title("Apresentação dos indicadores");
+    scene.notes.forEach(paragraph);
+  }
+  for (const selection of calendarSelections(run)) {
+    const last = report.indicators?.at(-1);
+    if (!last) continue;
+    newPage();
+    title(`Sazonalidade dos 12 meses - ${selection.key}`);
+    paragraph(
+      `Estatísticas dos meses UTC completos até ${utc(last.open_time_ms)} (abertura do candle). Valores conhecidos no fechamento, independentes do zoom do gráfico.`,
+    );
+    const values = calendarMonths.map((_, i) => {
+      const key = `${selection.key}__${calendarOutput(i + 1, "mean_return_pct")}`;
+      const raw = last.values[key];
+      return Object.hasOwn(run.series_metadata ?? {}, key) && raw != null
+        ? Number(raw)
+        : null;
+    });
+    const limit = Math.max(
+      1,
+      ...values
+        .filter((v): v is number => v !== null && Number.isFinite(v))
+        .map(Math.abs),
+    );
+    const baseline = y + 12;
+    doc
+      .setDrawColor("#9bb3bf")
+      .setLineWidth(0.2)
+      .line(margin, baseline, width - margin, baseline);
+    values.forEach((value, i) => {
+      const x = margin + ((i + 0.5) * contentWidth) / 12;
+      if (value !== null && Number.isFinite(value)) {
+        const h = (Math.abs(value) / limit) * 10;
+        doc
+          .setFillColor(value >= 0 ? "#2bbf9c" : "#e86f88")
+          .rect(
+            x - 3,
+            value >= 0 ? baseline - h : baseline,
+            6,
+            Math.max(0.05, h),
+            "F",
+          );
+      }
+      text(calendarMonths[i].slice(0, 3), x - 3, baseline + 15, 7);
+    });
+    y = baseline + 20;
+    paragraph(
+      "Retornos médios (%). Ausência de barra: sem dados. Estatística histórica, sem projeção de resultado.",
+    );
+    table(
+      "Estatísticas mensais",
+      ["Mês", "Retorno médio (%)", "Desvio amostral (%)", "Meses na amostra"],
+      calendarMonths.map((month, i) => [
+        month,
+        ...calendarMetrics.map((metric) => {
+          const key = `${selection.key}__${calendarOutput(i + 1, metric)}`;
+          return Object.hasOwn(run.series_metadata ?? {}, key)
+            ? (last.values[key] ?? "Sem amostra")
+            : "Não selecionado";
+        }),
+      ]),
+      [55, 67, 75, contentWidth - 197],
+    );
   }
   if (chartEquity.length) {
     titleAtEquity();

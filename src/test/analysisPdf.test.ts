@@ -794,3 +794,60 @@ it("keeps the automatic range when zero is outside the report panel", () => {
     dash.mock.calls.some(([pattern]) => JSON.stringify(pattern) === "[1,1]"),
   ).toBe(false);
 });
+
+it("desenha CVD OHLC como candles individuais, preservando lacunas e estatísticas", () => {
+  const { source, data, points, run } = fixture(500);
+  const keys = ["open", "high", "low", "close"].map((k) => `indicador_1__${k}`);
+  run.parameters = {
+    indicators_json: JSON.stringify({
+      indicators: [
+        {
+          key: "indicador_1",
+          indicator_id: "CVD_INTRABAR@1",
+          parameters: { aggregate_minutes: 60 },
+        },
+      ],
+    }),
+  };
+  // Interleave another output and shuffle OHLC metadata to exercise atomic grouping.
+  run.series_metadata = Object.fromEntries(
+    ["other", keys[2], keys[0], keys[3], keys[1]].map((key) => [
+      key,
+      { ...line, label: key, pane: "indicador_1", unit: "volume" },
+    ]),
+  );
+  points.forEach((p, i) => {
+    p.values = {
+      other: "1",
+      [keys[0]]: "2",
+      [keys[1]]: "5",
+      [keys[2]]: "-3",
+      [keys[3]]: i % 2 ? "-1" : "4",
+    };
+  });
+  keys.forEach((key) => (points[7].values[key] = null));
+  points[8].values[keys[1]] = "0"; // Invalid OHLC is whitespace on screen too.
+  const before = JSON.stringify(points);
+  const original = prepareAnalysisPdf(run, data, points, source);
+  const model = prepareReportPanels(run, data, points, source, original);
+  const panel = model.panels.find((p) => p.series.some((s) => s.candleGroup))!;
+  expect(panel.series.map((s) => s.key)).toEqual(keys);
+  expect(panel.series[0].candleGroup!.candles).toHaveLength(500);
+  expect(panel.series[0].count).toBe(499);
+  const doc = new jsPDF();
+  const lines = vi.spyOn(doc, "line");
+  const rects = vi.spyOn(doc, "rect");
+  const fills = vi.spyOn(doc, "setFillColor");
+  drawPdfSeries(
+    doc,
+    panel.series,
+    (i) => 20 + i,
+    (v) => 100 - v,
+    500,
+  );
+  expect(lines).toHaveBeenCalledTimes(498); // One wick per valid candle, no connecting lines.
+  expect(rects).toHaveBeenCalledTimes(498);
+  expect(fills).toHaveBeenCalledWith("#13dfbe");
+  expect(fills).toHaveBeenCalledWith("#ff626e");
+  expect(JSON.stringify(points)).toBe(before);
+});

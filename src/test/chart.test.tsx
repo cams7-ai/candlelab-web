@@ -2301,3 +2301,29 @@ it("autoscales Ergodic lines and histogram with one zero reference per pane", ()
   );
   expect(series_metadata.indicator__histogram.bounds).toEqual([-2, 2]);
 });
+
+it("informa ao relatório a ativação dos desenhos e restaura a preferência da sessão", () => {
+  const onRetrospectiveOverlaysChange = vi.fn();
+  const props = {
+    sessionId: "pdf-retrospective-toggle",
+    candles,
+    ...makeSeries(runs[0], candles),
+    run: runs[0],
+    signals: true,
+    fills: true,
+    onRetrospectiveOverlaysChange,
+  };
+  let view = render(<Chart {...props} />);
+  expect(onRetrospectiveOverlaysChange).toHaveBeenLastCalledWith(false);
+  openChartOptions();
+  fireEvent.click(
+    screen.getByRole("checkbox", {
+      name: "Desenhos retrospectivos do relatório",
+    }),
+  );
+  expect(onRetrospectiveOverlaysChange).toHaveBeenLastCalledWith(true);
+  view.unmount();
+  view = render(<Chart {...props} />);
+  expect(onRetrospectiveOverlaysChange).toHaveBeenLastCalledWith(true);
+  view.unmount();
+});

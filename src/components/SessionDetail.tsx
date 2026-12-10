@@ -191,6 +191,10 @@ export function SessionDetail({
   useEffect(() => () => deleteController.current?.abort(), []);
   const exportController = useRef<AbortController>();
   const chartTimeWindow = useRef<TimeWindowRange>();
+  const retrospectiveOverlays = useRef(false);
+  const onRetrospectiveOverlaysChange = useCallback((enabled: boolean) => {
+    retrospectiveOverlays.current = enabled;
+  }, []);
   const latestPitchforkOnly = useRef(false);
   const onLatestPitchforkOnlyChange = useCallback((enabled: boolean) => {
     latestPitchforkOnly.current = enabled;
@@ -230,6 +234,7 @@ export function SessionDetail({
     if (!query.data || exportingId) return;
     const { session, dataset } = query.data;
     const exportLatestPitchforkOnly = latestPitchforkOnly.current;
+    const exportRetrospectiveOverlays = retrospectiveOverlays.current;
     const selectedTimeWindow = chartTimeWindow.current
       ? { ...chartTimeWindow.current }
       : undefined;
@@ -275,6 +280,7 @@ export function SessionDetail({
             indicatorCatalog: definitions,
             selectedTimeWindow,
             latestPitchforkOnly: exportLatestPitchforkOnly,
+            retrospectiveOverlays: exportRetrospectiveOverlays,
             events: [],
             equity: [],
             strategyName: runStrategyName(data.run, query.data.strategies),
@@ -314,6 +320,7 @@ export function SessionDetail({
           indicators,
           selectedTimeWindow,
           latestPitchforkOnly: exportLatestPitchforkOnly,
+          retrospectiveOverlays: exportRetrospectiveOverlays,
           run: execution,
           events,
           equity,
@@ -655,6 +662,7 @@ export function SessionDetail({
                   fills,
                   onTimeWindowChange,
                   onLatestPitchforkOnlyChange,
+                  onRetrospectiveOverlaysChange,
                   onSignalsChange: hasRuns ? setSignals : undefined,
                   onFillsChange: hasRuns ? setFills : undefined,
                 }}
