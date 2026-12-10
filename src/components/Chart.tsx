@@ -29,7 +29,7 @@ import {
   type TradeMarker,
 } from "../tradeMarkersPrimitive";
 import { calendarSeriesKeys } from "../seasonality";
-import { isAnalysis } from "../analysis";
+import { analysisSelections, isAnalysis } from "../analysis";
 import { chartSeriesLayout } from "../chartSeriesLayout";
 import { Icon } from "./Icon";
 import {
@@ -1037,6 +1037,19 @@ export function Chart({
     sceneEnabled && technicalEnabled && "Desenhos retrospectivos",
     averageEnabled && "Média visível",
   ].filter((label): label is string => typeof label === "string");
+  const registeredCodes = run && (
+    <div className="chart-registered-code">
+      {isAnalysis(run) && analysisSelections(run).length ? (
+        [
+          ...new Set(
+            analysisSelections(run).map((selection) => selection.indicator_id),
+          ),
+        ].map((code) => <code key={code}>{code}</code>)
+      ) : (
+        <code>{run.strategy_id}</code>
+      )}
+    </div>
+  );
   return (
     <div>
       {technicalEnabled && (
@@ -1344,16 +1357,21 @@ export function Chart({
           className="chart-active-layers"
           aria-label="Camadas ativas do gráfico"
         >
-          <span>Ativas:</span>
-          {activeLayers.length ? (
-            activeLayers.map((label) => (
-              <span className="chart-layer-chip" key={label}>
-                {label}
-              </span>
-            ))
-          ) : (
-            <span>Nenhuma camada adicional</span>
-          )}
+          {registeredCodes}
+          <div className="chart-layer-status">
+            <span>Ativas:</span>
+            <div className="chart-layer-list">
+              {activeLayers.length ? (
+                activeLayers.map((label) => (
+                  <span className="chart-layer-chip" key={label}>
+                    {label}
+                  </span>
+                ))
+              ) : (
+                <span>Nenhuma camada adicional</span>
+              )}
+            </div>
+          </div>
         </div>
         <div
           className="chart-display-options"

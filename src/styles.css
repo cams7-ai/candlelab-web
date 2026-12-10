@@ -439,6 +439,28 @@ dd {
   padding: 0;
   overflow: hidden;
 }
+.chart-registered-code {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  margin-right: 6px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.chart-registered-code code {
+  min-width: 0;
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: 3px 8px;
+  border: 1px solid #32877b;
+  border-radius: 5px;
+  background: #123c38;
+  color: #71e5cf;
+  font-weight: 600;
+}
 .chart {
   height: 580px;
 }
@@ -828,11 +850,30 @@ dd {
   font-size: 12px;
 }
 .chart-layer-chip {
+  min-width: 0;
   padding: 2px 8px;
   border: 1px solid #365665;
   border-radius: 5px;
   color: #dce8ed;
   background: #102a35;
+}
+.chart-layer-status {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+}
+.chart-layer-status > span {
+  flex-shrink: 0;
+}
+.chart-layer-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .chart-display-options {
   display: grid;
