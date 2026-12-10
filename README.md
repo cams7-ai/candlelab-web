@@ -14,9 +14,15 @@ Interface em português para um laboratório local de backtest histórico Binanc
 No detalhe da sessão, cada processamento concluído em **Comparar processamentos**
 oferece **Exportar PDF**. O download contém identificação da sessão e do conjunto,
 resumo financeiro, parâmetros, gráfico de candles com compras e vendas executadas,
-curva de patrimônio e histórico de sinais e execuções. O gráfico usa uma visão
-limpa do período completo e agrupa históricos longos em até 160 barras OHLC,
-indicando a agregação no relatório. Os valores das tabelas mantêm a precisão
+curva de patrimônio e histórico de sinais e execuções. Com uma **janela de tempo ativa**,
+os gráficos de candles, indicadores e patrimônio exibem somente os candles cujas
+aberturas estão no intervalo selecionado (limites inclusivos). Sem janela ativa,
+usam o período completo do processamento. Históricos longos são agrupados em até
+160 barras OHLC, indicando a agregação no relatório. Os indicadores mantêm o
+aquecimento e os valores originais; o resumo financeiro e a tabela de eventos
+continuam correspondendo ao processamento completo. A janela usada é a do instante
+do clique em **Exportar PDF**. Se ela não contiver candles da execução escolhida,
+a exportação informa o motivo e não produz um relatório de outro período. Os valores das tabelas mantêm a precisão
 recebida da API. A exportação usa os dados da linha escolhida e funciona no navegador.
 
 ## Executar

@@ -1,6 +1,8 @@
 # Painéis de indicadores no PDF de análises — 0.4.0
 
-Registro histórico da etapa de 25/11/2026. As contagens, validações e pendências abaixo descrevem aquela etapa. Para o estado atual, consulte o [fechamento da 0.4.0](fechamento_pendencias_v0.4.0.md), com **137 cálculos e 64 estratégias/componentes**, e o [guia de PDF de backtests](pdf_backtests_v0.4.0.md). Referências atualizadas em 26/11/2026.
+**Atualização de 10/12/2026 — janela de tempo nos gráficos:** em **Detalhe da sessão → Comparar processamentos → Exportar PDF**, uma janela de tempo ativa recorta os gráficos de candles, indicadores e patrimônio pelos horários de abertura, com limites inclusivos. Os painéis e suas estatísticas usam somente os pontos do recorte. As séries completas continuam sendo carregadas e validadas antes do recorte, preservando aquecimento, valores originais e a identificação do processamento. Resumo financeiro e histórico de sinais/execuções permanecem integrais. Sem janela ativa, os gráficos mostram o período completo. A seleção é capturada no clique; mudanças posteriores não alteram o PDF em geração. Uma janela sem candles da execução é informada como erro, sem gerar um documento de outro período.
+
+Registro histórico da etapa de 25/11/2026. As contagens, validações e pendências abaixo descrevem aquela etapa. Para o estado atual, consulte o [fechamento da 0.4.0](fechamento_pendencias_v0.4.0.md), e o [guia de PDF de backtests](pdf_backtests_v0.4.0.md). Referências atualizadas em 26/11/2026.
 
 Nesta etapa, o PDF de uma **análise independente concluída** passa a incluir os painéis de todas as saídas selecionadas, além de identificação, parâmetros e candles. O catálogo então continha **118 registros de cálculo e 62 estratégias/componentes**, com executores para as 23 fichas; esta etapa não acrescentou fórmulas e ainda não completava o suporte às 127 fichas.
 
@@ -9,7 +11,7 @@ Nesta etapa, o PDF de uma **análise independente concluída** passa a incluir o
 Na sessão, em **Comparar processamentos**, use **Exportar PDF** na linha da análise concluída. O documento inclui:
 
 - identificação e snapshot efetivo da seleção/parâmetros;
-- visão completa dos candles, com a agregação OHLC já existente explicitada;
+- visão dos candles da janela ativa ou do período completo, com agregação OHLC explicitada;
 - painéis vetoriais das séries selecionadas, separados por painel e unidade;
 - tabelas com coluna, contagem de valores válidos, mínimo, máximo e último valor válido original;
 - tabela separada de origens temporais, com valor em UTC ms e horário UTC, sem contaminar escalas de preço/volume;
@@ -20,6 +22,8 @@ Até quatro séries são desenhadas por página para manter a leitura. Um painel
 Os painéis de preço são apresentados em páginas de indicadores, com o mesmo período UTC; o gráfico de candles permanece em sua própria página. Não é uma captura do viewport da interface nem uma reprodução de objetos geométricos interativos.
 
 ## Leitura completa e falhas
+
+A coleta e a validação abrangem o snapshot completo; a janela ativa é aplicada somente à apresentação dos gráficos, após essas conferências.
 
 A exportação recarrega da API o processamento da linha escolhida, o dataset indicado pelo snapshot e **todas as páginas** de indicadores e candles. Não utiliza a série arredondada do gráfico, o processamento atualmente selecionado ou somente a área visível. Confere tipo/status, ID recebido, vínculo à sessão, dataset/hash, contagem, endpoints temporais, ordem, chaves e alinhamento entre candles e séries.
 

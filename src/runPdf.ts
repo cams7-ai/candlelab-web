@@ -19,14 +19,11 @@ import {
 } from "./combinations";
 import { jsPDF } from "jspdf";
 import { version } from "../package.json";
-import {
-  drawPdfTimeWindow,
-  pdfTimeWindowBounds,
-  validPdfTimeWindow,
-} from "./pdfTimeWindow";
+import { validPdfTimeWindow } from "./pdfTimeWindow";
 import {
   prepareAnalysisPdf,
   prepareReportPanels,
+  prepareIndicatorPanels,
   drawAnalysisPdf,
   preparePdfTradeMarkers,
   drawPdfTradeLegend,
@@ -123,6 +120,17 @@ export function buildRunPdf(report: RunReport) {
     !isAnalysis(run) && report.indicators !== undefined
       ? prepareBacktestPdf(run, dataset, report.indicators, candles)
       : undefined;
+  const inChartWindow = (point: { open_time_ms: number }) =>
+    !selectedTimeWindow ||
+    (point.open_time_ms >= selectedTimeWindow.start_time_ms &&
+      point.open_time_ms <= selectedTimeWindow.end_time_ms);
+  const chartCandles = candles.filter(inChartWindow);
+  const chartIndicators = displayedIndicators.filter(inChartWindow);
+  const chartEquity = equity.filter(inChartWindow);
+  if (selectedTimeWindow && !chartCandles.length)
+    throw new Error(
+      "A janela selecionada não contém candles deste processamento.",
+    );
   const doc = new jsPDF({
     orientation: "landscape",
     unit: "mm",
@@ -313,7 +321,10 @@ export function buildRunPdf(report: RunReport) {
   paragraph(snapshot?.name ?? report.strategyName);
   const overview = isAnalysis(run)
     ? [
-        ["Candles no relatório", String(candles.length)],
+        [
+          selectedTimeWindow ? "Candles nos gráficos" : "Candles no relatório",
+          String(chartCandles.length),
+        ],
         [
           "Séries de indicadores",
           String(Object.keys(run.series_metadata ?? {}).length),
@@ -405,9 +416,9 @@ export function buildRunPdf(report: RunReport) {
         ...(selectedWindowLabel
           ? [
               [
-                "Janela destacada (UTC)",
+                "Janela dos gráficos (UTC)",
                 selectedWindowLabel,
-                "Origem do destaque",
+                "Origem da janela",
                 "Seleção atual do gráfico",
               ],
             ]
@@ -429,7 +440,7 @@ export function buildRunPdf(report: RunReport) {
         ["Sessão", session.name],
         ["Processamento", run.id],
         ...(selectedWindowLabel
-          ? [["Janela destacada (UTC)", selectedWindowLabel]]
+          ? [["Janela dos gráficos (UTC)", selectedWindowLabel]]
           : []),
         [
           "Tipo de configuração",
@@ -465,6 +476,13 @@ export function buildRunPdf(report: RunReport) {
       [48, contentWidth - 48],
     );
   }
+  if (selectedTimeWindow)
+    paragraph(
+      `Gráficos limitados à janela selecionada: ${chartCandles.length} de ${candles.length} candles. Os indicadores mantêm os valores calculados com seu histórico de aquecimento.` +
+        (isAnalysis(run)
+          ? ""
+          : " O resumo financeiro e o histórico de sinais e execuções correspondem ao processamento completo."),
+    );
   if (!isAnalysis(run)) {
     newPage();
     table(
@@ -622,11 +640,17 @@ export function buildRunPdf(report: RunReport) {
       ? prepareReportPanels(
           run,
           dataset,
-          displayedIndicators,
-          candles,
+          chartIndicators,
+          chartCandles,
           originalIndicatorModel,
         )
-      : originalIndicatorModel;
+      : backtest && selectedTimeWindow
+        ? prepareIndicatorPanels(
+            backtest.metadata,
+            dataset,
+            backtest.points.filter(inChartWindow),
+          )
+        : originalIndicatorModel;
   const overlaySeries =
     indicatorModel?.panels
       .filter(isPdfPriceOverlay)
@@ -636,12 +660,12 @@ export function buildRunPdf(report: RunReport) {
   const tradeMarkers = analysis
     ? []
     : preparePdfTradeMarkers(
-        candles,
+        chartCandles,
         events,
         dataset.base_asset,
         session.fee_rate,
       );
-  const bars = reportBars(candles);
+  const bars = reportBars(chartCandles);
   const green = "#087f65";
   const red = "#bf3545";
   const left = margin + 24;
@@ -671,10 +695,11 @@ export function buildRunPdf(report: RunReport) {
     const priceY = (value: number) =>
       top + chartHeight - ((value - min) / (max - min)) * chartHeight;
     const step = chartWidth / bars.length;
-    const groupSize = Math.max(1, Math.ceil(candles.length / 160));
+    const groupSize = Math.max(1, Math.ceil(chartCandles.length / 160));
     const timeX = (index: number) =>
       left +
-      (candles.length === 1 ? 0.5 : index / (candles.length - 1)) * chartWidth;
+      (chartCandles.length === 1 ? 0.5 : index / (chartCandles.length - 1)) *
+        chartWidth;
     const candleX = (index: number) =>
       timeX(index * groupSize + (bars[index].count - 1) / 2);
     for (let i = 0; i <= 4; i++) {
@@ -742,15 +767,6 @@ export function buildRunPdf(report: RunReport) {
           );
       }
     });
-    const highlighted = drawPdfTimeWindow(
-      doc,
-      candles.map((c) => c.open_time_ms),
-      selectedTimeWindow,
-      left,
-      top,
-      chartWidth,
-      chartHeight,
-    );
     [
       ...new Set([0, Math.floor((bars.length - 1) / 2), bars.length - 1]),
     ].forEach((index, i, indices) => {
@@ -766,7 +782,7 @@ export function buildRunPdf(report: RunReport) {
         });
     });
     text(
-      `Preço (${dataset.quote_asset}) | Tempo (UTC)${hasOverlays ? " | Indicadores técnicos sobrepostos" : ""}${highlighted ? " | Contorno pontilhado: janela selecionada" : selectedTimeWindow ? " | Janela selecionada fora deste período" : ""}`,
+      `Preço (${dataset.quote_asset}) | Tempo (UTC)${hasOverlays ? " | Indicadores técnicos sobrepostos" : ""}${selectedTimeWindow ? " | Janela selecionada" : ""}`,
       left,
       41,
       9,
@@ -784,7 +800,7 @@ export function buildRunPdf(report: RunReport) {
         chartEnd + (hasOverlays || combinedCharts ? 14 : 20),
       );
     text(
-      `Visão do período completo: ${candles.length} candles em ${bars.length} barras OHLC${bars.some((b) => b.count > 1) ? " agregadas" : ""}.`,
+      `Visão ${selectedTimeWindow ? "da janela selecionada" : "do período completo"}: ${chartCandles.length} candles em ${bars.length} barras OHLC${bars.some((b) => b.count > 1) ? " agregadas" : ""}.`,
       margin,
       chartEnd + (hasOverlays || combinedCharts ? 21 : 27),
       9,
@@ -802,29 +818,24 @@ export function buildRunPdf(report: RunReport) {
       indicatorModel,
       newPage,
       tradeMarkers,
-      selectedTimeWindow ? { ...panelLayout, selectedTimeWindow } : panelLayout,
+      selectedTimeWindow
+        ? { ...panelLayout, timeWindowClipped: true }
+        : panelLayout,
     );
     y = bottom;
   }
-  if (equity.length) {
+  if (chartEquity.length) {
     titleAtEquity();
   }
   function titleAtEquity() {
     newPage();
     title(`Evolução do patrimônio (${dataset.quote_asset})`);
     paragraph(
-      `Valores da série patrimonial ao longo do período, incluindo a posição em aberto.${
-        pdfTimeWindowBounds(
-          equity.map((p) => p.open_time_ms),
-          selectedTimeWindow,
-          0,
-          1,
-        )
-          ? " Contorno pontilhado: janela selecionada."
-          : ""
-      }`,
+      `Valores da série patrimonial ${selectedTimeWindow ? "na janela selecionada" : "ao longo do período"}, incluindo a posição em aberto.`,
     );
-    const points = [...equity].sort((a, b) => a.open_time_ms - b.open_time_ms);
+    const points = [...chartEquity].sort(
+      (a, b) => a.open_time_ms - b.open_time_ms,
+    );
     const values = points.map((p) => Number(p.equity));
     const min = values.reduce((a, b) => Math.min(a, b), Infinity),
       max = values.reduce((a, b) => Math.max(a, b), -Infinity);
@@ -851,7 +862,7 @@ export function buildRunPdf(report: RunReport) {
         8,
       );
     }
-    const candleTimes = [...candles]
+    const candleTimes = [...chartCandles]
       .sort((a, b) => a.open_time_ms - b.open_time_ms)
       .map((candle) => candle.open_time_ms);
     drawPdfExecutionLines(
@@ -884,17 +895,6 @@ export function buildRunPdf(report: RunReport) {
         doc.setFillColor("#3167a3").circle(x, py, 1, "F");
       }
     });
-    drawPdfTimeWindow(
-      doc,
-      points.map((point) => point.open_time_ms),
-      selectedTimeWindow,
-      left,
-      plotTop,
-      chartWidth,
-      plotHeight,
-      (index) =>
-        left + ((points[index].open_time_ms - first) / span) * chartWidth,
-    );
     [
       ...new Set([0, Math.floor((points.length - 1) / 2), points.length - 1]),
     ].forEach((index, i, indices) => {

@@ -608,6 +608,7 @@ export function drawAnalysisPdf(
     firstPanelY?: number;
     overlayStatisticsY?: number;
     selectedTimeWindow?: TimeWindowRange;
+    timeWindowClipped?: boolean;
   },
 ) {
   const margin = 14,
@@ -778,7 +779,7 @@ export function drawAnalysisPdf(
     );
     if (!inline)
       text(
-        `${model.points} pontos | Período completo em UTC | Até ${PDF_TIME_BUCKETS} faixas temporais${pdfTimeWindowBounds(model.times, layout?.selectedTimeWindow, 0, 1) ? " | Contorno pontilhado: janela selecionada" : ""}`,
+        `${model.points} pontos | ${layout?.timeWindowClipped ? "Janela selecionada em UTC" : "Período completo em UTC"} | Até ${PDF_TIME_BUCKETS} faixas temporais${pdfTimeWindowBounds(model.times, layout?.selectedTimeWindow, 0, 1) ? " | Contorno pontilhado: janela selecionada" : ""}`,
         margin,
         headingY + 15,
         8,

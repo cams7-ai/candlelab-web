@@ -1,6 +1,8 @@
 # Indicadores no PDF de estratégias e backtests — 0.4.0
 
-Atualizado em 25/11/2026.
+**Atualização de 10/12/2026 — janela de tempo nos gráficos:** em **Detalhe da sessão → Comparar processamentos → Exportar PDF**, uma janela de tempo ativa recorta os gráficos de candles, indicadores e patrimônio pelos horários de abertura, com limites inclusivos. Os painéis e suas estatísticas usam somente os pontos do recorte. As séries completas continuam sendo carregadas e validadas antes do recorte, preservando aquecimento, valores originais e a identificação do processamento. Resumo financeiro e histórico de sinais/execuções permanecem integrais. Sem janela ativa, os gráficos mostram o período completo. A seleção é capturada no clique; mudanças posteriores não alteram o PDF em geração. Uma janela sem candles da execução é informada como erro, sem gerar um documento de outro período.
+
+Implementação inicial em 25/11/2026; comportamento de janela atualizado em 10/12/2026.
 
 ## Comportamento
 

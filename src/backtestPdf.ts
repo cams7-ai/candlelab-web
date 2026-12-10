@@ -82,6 +82,8 @@ export function prepareBacktestPdf(
   });
   return {
     model: prepareIndicatorPanels(metadata, dataset, normalized),
+    metadata,
+    points: normalized,
     notes: [
       ...(!keys.length
         ? ["Este backtest não possui séries de indicadores técnicos."]
