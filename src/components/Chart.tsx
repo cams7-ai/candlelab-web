@@ -119,6 +119,7 @@ export function Chart({
   onTimeWindowChange,
   onLatestPitchforkOnlyChange,
   onRetrospectiveOverlaysChange,
+  onVolumeEnabledChange,
   sessionId,
 }: {
   sessionId?: string;
@@ -135,6 +136,7 @@ export function Chart({
   onTimeWindowChange?: (range: TimeWindowRange | undefined) => void;
   onLatestPitchforkOnlyChange?: (enabled: boolean) => void;
   onRetrospectiveOverlaysChange?: (enabled: boolean) => void;
+  onVolumeEnabledChange?: (enabled: boolean) => void;
 }) {
   const [windowOpen, setWindowOpen] = useSessionViewState(
     sessionId,
@@ -373,6 +375,9 @@ export function Chart({
     "volumeEnabled",
     false,
   );
+  useEffect(() => {
+    onVolumeEnabledChange?.(volumeEnabled);
+  }, [volumeEnabled, onVolumeEnabledChange]);
   const [equityEnabled, setEquityEnabled] = useSessionViewState(
     sessionId,
     "equityEnabled",

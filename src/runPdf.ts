@@ -32,7 +32,6 @@ import { validPdfTimeWindow } from "./pdfTimeWindow";
 import {
   prepareAnalysisPdf,
   prepareReportPanels,
-  prepareIndicatorPanels,
   drawAnalysisPdf,
   preparePdfTradeMarkers,
   drawPdfTradeLegend,
@@ -83,6 +82,7 @@ export interface RunReport {
   selectedTimeWindow?: TimeWindowRange;
   latestPitchforkOnly?: boolean;
   retrospectiveOverlays?: boolean;
+  volumeEnabled?: boolean;
 }
 
 // Group consecutive candles into OHLC bars so long histories remain readable on paper.
@@ -614,22 +614,16 @@ export function buildRunPdf(report: RunReport) {
     isAnalysis(run) ? "Candles da análise" : "Candles e operações executadas",
   );
   const originalIndicatorModel = analysis ?? backtest?.model;
-  const indicatorModel =
-    analysis && originalIndicatorModel
-      ? prepareReportPanels(
-          run,
-          dataset,
-          chartIndicators,
-          chartCandles,
-          originalIndicatorModel,
-        )
-      : backtest && selectedTimeWindow
-        ? prepareIndicatorPanels(
-            backtest.metadata,
-            dataset,
-            backtest.points.filter(inChartWindow),
-          )
-        : originalIndicatorModel;
+  const indicatorModel = originalIndicatorModel
+    ? prepareReportPanels(
+        run,
+        dataset,
+        analysis ? chartIndicators : backtest!.points.filter(inChartWindow),
+        chartCandles,
+        originalIndicatorModel,
+        report.volumeEnabled ?? false,
+      )
+    : undefined;
   if (indicatorModel) configurePdfSeries(indicatorModel, run);
   const scene = reportScene(
     chartCandles,

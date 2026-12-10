@@ -2327,3 +2327,28 @@ it("informa ao relatório a ativação dos desenhos e restaura a preferência da
   expect(onRetrospectiveOverlaysChange).toHaveBeenLastCalledWith(true);
   view.unmount();
 });
+
+it("informa ao PDF o estado de Barras de volume e restaura a preferência da sessão", () => {
+  const onVolumeEnabledChange = vi.fn();
+  const props = {
+    sessionId: "pdf-volume-layer",
+    candles,
+    ...makeSeries(runs[0], candles),
+    run: runs[0],
+    signals: true,
+    fills: true,
+    onVolumeEnabledChange,
+  };
+  let view = render(<Chart {...props} />);
+  expect(onVolumeEnabledChange).toHaveBeenLastCalledWith(false);
+  openChartOptions();
+  fireEvent.click(screen.getByRole("checkbox", { name: "Barras de volume" }));
+  expect(onVolumeEnabledChange).toHaveBeenLastCalledWith(true);
+  view.unmount();
+  view = render(<Chart {...props} />);
+  expect(onVolumeEnabledChange).toHaveBeenLastCalledWith(true);
+  openChartOptions();
+  fireEvent.click(screen.getByRole("checkbox", { name: "Barras de volume" }));
+  expect(onVolumeEnabledChange).toHaveBeenLastCalledWith(false);
+  view.unmount();
+});

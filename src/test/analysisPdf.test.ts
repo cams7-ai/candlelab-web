@@ -69,7 +69,7 @@ it("reduz por faixas preservando extremos, ordem, strings originais e separaçã
     if (a.index < 500 && b.index > 503) expect(a.run).not.toBe(b.run);
   }
 });
-it("histogramas preservam máximos/mínimos por faixa sem somar volumes ou preencher ausências", () => {
+it("histogramas preservam cada candle, seu sinal e suas ausências", () => {
   const { points } = fixture(1000);
   points[10].values.alpha = "23";
   points[11].values.alpha = "-11";
@@ -82,16 +82,13 @@ it("histogramas preservam máximos/mínimos por faixa sem somar volumes ou preen
     ...line,
     style: "histogram",
   });
-  expect(result.buckets[2]).toMatchObject({
-    from: 10,
-    to: 14,
-    min: -11,
-    max: 23,
-  });
-  expect(result.buckets[3]).toMatchObject({ min: null, max: null });
+  expect(result.buckets).toHaveLength(1000);
+  expect(result.buckets[10]).toEqual({ from: 10, to: 10, min: 23, max: 23 });
+  expect(result.buckets[11]).toEqual({ from: 11, to: 11, min: -11, max: -11 });
+  expect(result.buckets[15]).toMatchObject({ min: null, max: null });
 });
 it.each(["oscillator", "shared-volume", "candle-volume"])(
-  "colore separadamente os dois lados de zero na mesma faixa e preserva cores próprias de volume (%s)",
+  "colore cada barra conforme seu sinal e preserva cores próprias de volume (%s)",
   (mode) => {
     const customColors = mode === "candle-volume";
     const { points } = fixture(1000);
@@ -129,10 +126,10 @@ it.each(["oscillator", "shared-volume", "candle-volume"])(
       customColors
         ? ["#123456", "#123456"]
         : [
-            PDF_HISTOGRAM_COLORS.negative,
             mode === "shared-volume"
               ? PDF_SERIES_COLORS[0]
               : PDF_HISTOGRAM_COLORS.positive,
+            PDF_HISTOGRAM_COLORS.negative,
           ],
     );
     expect(JSON.stringify(points)).toBe(original);
@@ -164,6 +161,7 @@ it("inclui barras OHLCV e Volume 24h no PDF com escalas independentes", () => {
     f.points,
     f.source,
     prepareAnalysisPdf(f.run, f.data, f.points, f.source),
+    true,
   );
   expect(model.panels).toHaveLength(1);
   const panel = model.panels[0];
@@ -183,6 +181,7 @@ it("inclui barras OHLCV e Volume 24h no PDF com escalas independentes", () => {
     events: [],
     equity: [],
     strategyName: "Volume 24h",
+    volumeEnabled: true,
   });
   const text = pdf.internal.pages.flat().join("\n");
   expect(text).toContain("Volume por candle");
@@ -219,6 +218,7 @@ it("mantém ADL independente e evita duplicar a saída de VOLUME no relatório",
     f.points,
     f.source,
     prepareAnalysisPdf(f.run, f.data, f.points, f.source),
+    true,
   );
   expect(model.panels).toHaveLength(2);
   expect(model.panels[0].series.map((s) => s.key)).toEqual(["adl__value"]);

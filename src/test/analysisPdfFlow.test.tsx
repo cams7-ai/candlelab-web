@@ -15,14 +15,22 @@ vi.mock("../components/Chart", () => ({
     onTimeWindowChange,
     onLatestPitchforkOnlyChange,
     onRetrospectiveOverlaysChange,
+    onVolumeEnabledChange,
   }: {
     indicators: unknown[];
     onTimeWindowChange?: (range: TimeWindowRange | undefined) => void;
     onLatestPitchforkOnlyChange?: (enabled: boolean) => void;
     onRetrospectiveOverlaysChange?: (enabled: boolean) => void;
+    onVolumeEnabledChange?: (enabled: boolean) => void;
   }) => (
     <div>
       Dados completos: {indicators.length}
+      <button onClick={() => onVolumeEnabledChange?.(true)}>
+        Ativar volume de teste
+      </button>
+      <button onClick={() => onVolumeEnabledChange?.(false)}>
+        Desativar volume de teste
+      </button>
       <button onClick={() => onRetrospectiveOverlaysChange?.(true)}>
         Ativar desenhos de teste
       </button>
@@ -165,6 +173,7 @@ it("PDF de análise recarrega todas as páginas de séries e candles e usa o sna
       candles,
       indicators: data.points,
       indicatorCatalog,
+      volumeEnabled: false,
       events: [],
       equity: [],
     }),
@@ -277,6 +286,9 @@ it.each([false, true])(
     await userEvent.click(
       screen.getByRole("button", { name: "Ativar desenhos de teste" }),
     );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Ativar volume de teste" }),
+    );
     let release!: () => void;
     const gate = new Promise<void>((resolve) => {
       release = resolve;
@@ -297,12 +309,16 @@ it.each([false, true])(
     await userEvent.click(
       screen.getByRole("button", { name: "Desativar desenhos de teste" }),
     );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Desativar volume de teste" }),
+    );
     release();
     await waitFor(() => expect(downloadRunPdf).toHaveBeenCalledOnce());
     expect(downloadRunPdf).toHaveBeenCalledWith(
       expect.objectContaining({
         latestPitchforkOnly: true,
         retrospectiveOverlays: true,
+        volumeEnabled: true,
         selectedTimeWindow: {
           start_time_ms: candles[30].open_time_ms,
           end_time_ms: candles[70].open_time_ms,

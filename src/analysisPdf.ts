@@ -221,7 +221,7 @@ function compareOriginal(a: string, b: string) {
   return x.negative ? -order : order;
 }
 
-/** Preserve extrema and order per bucket, with run IDs that forbid lines over null gaps. */
+/** Sample lines while keeping every histogram bar and its original candle index. */
 export function samplePdfSeries(
   points: Indicator[],
   key: string,
@@ -233,7 +233,10 @@ export function samplePdfSeries(
     max: string | null = null;
   let run = 0,
     inside = false;
-  const size = Math.max(1, Math.ceil(points.length / PDF_TIME_BUCKETS));
+  const size =
+    descriptor.style === "histogram"
+      ? 1
+      : Math.max(1, Math.ceil(points.length / PDF_TIME_BUCKETS));
   const samples: PlotSample[] = [],
     buckets: PlotBucket[] = [];
   for (let start = 0; start < points.length; start += size) {
@@ -428,6 +431,7 @@ export function prepareReportPanels(
   points: Indicator[],
   candles: Candle[],
   original: AnalysisPdfModel,
+  volumeEnabled = false,
 ): AnalysisPdfModel {
   const metadata: Record<string, SeriesDescriptor> = {};
   const references = new Map<string, number>();
@@ -451,14 +455,7 @@ export function prepareReportPanels(
       source.map((s) => [s.key, s.descriptor]),
     ),
   };
-  const showVolume =
-    hasVolume &&
-    source.some(
-      (series) =>
-        series.descriptor.unit !== "timestamp_ms" &&
-        chartSeriesLayout(series.key, snapshot, candles, hasVolume)
-          .sharedVolume,
-    );
+  const showVolume = volumeEnabled && hasVolume;
   for (const series of source) {
     if (calendarKeys.has(series.key)) continue;
     const layout = chartSeriesLayout(series.key, snapshot, candles, hasVolume);
@@ -665,24 +662,32 @@ export function drawPdfSeries(
         if (b.min === null || b.max === null) continue;
         const bucketColor = series.barColors?.[bucketIndex];
         const x = px((b.from + b.to) / 2),
-          bw = Math.max(0.1, (width / series.buckets.length) * 0.6);
+          bw = Math.min(3, (width / series.buckets.length) * 0.6);
+        const bodyX =
+          series.buckets.length === 1
+            ? x - bw / 2
+            : Math.max(
+                px(0),
+                Math.min(x - bw / 2, px(series.buckets.length - 1) - bw),
+              );
+        doc.setLineWidth(Math.min(0.2, bw / 2));
         if (b.min === 0 && b.max === 0)
           doc
             .setDrawColor(bucketColor ?? positiveColor)
-            .line(x - bw / 2, py(0), x + bw / 2, py(0));
+            .line(bodyX, py(0), bodyX + bw, py(0));
         for (const value of [b.min < 0 ? b.min : 0, b.max > 0 ? b.max : 0])
           if (value !== 0) {
-            // A sampled bucket can cross zero: color each half independently.
+            // Each bucket is one candle: keep its sign at its original time.
             doc
               .setFillColor(
                 bucketColor ??
                   (value < 0 ? PDF_HISTOGRAM_COLORS.negative : positiveColor),
               )
               .rect(
-                x - bw / 2,
+                bodyX,
                 Math.min(py(0), py(value)),
                 bw,
-                Math.max(0.12, Math.abs(py(value) - py(0))),
+                Math.abs(py(value) - py(0)),
                 "F",
               );
           }
@@ -872,10 +877,13 @@ export function drawAnalysisPdf(
       headingY,
       inline ? 10 : 12,
     );
+    const volumeTitle = panel.series.some((s) => s.barColors)
+      ? "Volume por candle e indicadores"
+      : "Indicadores de volume";
     const descriptionHeight = wrap(
       panel.secondary
-        ? `Volume por candle e indicadores | Eixo esquerdo: ${units[panel.secondary.unit] ?? panel.secondary.unit} | Eixo direito: ${units[panel.unit] ?? panel.unit}`
-        : `${panel.pane === "price" ? "Indicadores de preço" : panel.pane === "volume_bars" ? "Volume por candle e indicadores" : [...new Set(panel.series.map((s) => s.key.split("__")[0]))].join(" / ")} | Unidade: ${units[panel.unit] ?? panel.unit}`,
+        ? `${volumeTitle} | Eixo esquerdo: ${units[panel.secondary.unit] ?? panel.secondary.unit} | Eixo direito: ${units[panel.unit] ?? panel.unit}`
+        : `${panel.pane === "price" ? "Indicadores de preço" : panel.pane === "volume_bars" ? volumeTitle : [...new Set(panel.series.map((s) => s.key.split("__")[0]))].join(" / ")} | Unidade: ${units[panel.unit] ?? panel.unit}`,
       margin,
       headingY + 7,
       width - margin * 2,
@@ -883,7 +891,7 @@ export function drawAnalysisPdf(
     );
     if (!inline)
       text(
-        `${model.points} pontos | ${layout?.timeWindowClipped ? "Janela selecionada em UTC" : "Período completo em UTC"} | ${panel.series.some((s) => s.candlePart) ? "Candles OHLC individuais" : `Até ${PDF_TIME_BUCKETS} faixas temporais`}${pdfTimeWindowBounds(model.times, layout?.selectedTimeWindow, 0, 1) ? " | Contorno pontilhado: janela selecionada" : ""}`,
+        `${model.points} pontos | ${layout?.timeWindowClipped ? "Janela selecionada em UTC" : "Período completo em UTC"} | ${panel.series.every((s) => s.candlePart || s.descriptor.style === "histogram") ? "Barras individuais por candle" : `Linhas: até ${PDF_TIME_BUCKETS} faixas; histogramas individuais`}${pdfTimeWindowBounds(model.times, layout?.selectedTimeWindow, 0, 1) ? " | Contorno pontilhado: janela selecionada" : ""}`,
         margin,
         headingY + 15,
         8,
@@ -1030,7 +1038,7 @@ export function drawAnalysisPdf(
       text(
         panel.series.some((s) => s.candlePart)
           ? "Candles OHLC: alta em verde; baixa em vermelho. Valores individuais e lacunas preservados."
-          : "Linhas: primeiro/mínimo/máximo/último por faixa; lacunas não são ligadas. Histogramas: extremos por faixa.",
+          : "Linhas: primeiro/mínimo/máximo/último por faixa; lacunas não são ligadas. Histogramas: uma barra por candle, sem agrupamento.",
         margin,
         top + h + 13,
         7,

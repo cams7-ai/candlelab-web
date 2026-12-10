@@ -191,6 +191,10 @@ export function SessionDetail({
   useEffect(() => () => deleteController.current?.abort(), []);
   const exportController = useRef<AbortController>();
   const chartTimeWindow = useRef<TimeWindowRange>();
+  const volumeEnabled = useRef(false);
+  const onVolumeEnabledChange = useCallback((enabled: boolean) => {
+    volumeEnabled.current = enabled;
+  }, []);
   const retrospectiveOverlays = useRef(false);
   const onRetrospectiveOverlaysChange = useCallback((enabled: boolean) => {
     retrospectiveOverlays.current = enabled;
@@ -235,6 +239,7 @@ export function SessionDetail({
     const { session, dataset } = query.data;
     const exportLatestPitchforkOnly = latestPitchforkOnly.current;
     const exportRetrospectiveOverlays = retrospectiveOverlays.current;
+    const exportVolumeEnabled = volumeEnabled.current;
     const selectedTimeWindow = chartTimeWindow.current
       ? { ...chartTimeWindow.current }
       : undefined;
@@ -281,6 +286,7 @@ export function SessionDetail({
             selectedTimeWindow,
             latestPitchforkOnly: exportLatestPitchforkOnly,
             retrospectiveOverlays: exportRetrospectiveOverlays,
+            volumeEnabled: exportVolumeEnabled,
             events: [],
             equity: [],
             strategyName: runStrategyName(data.run, query.data.strategies),
@@ -321,6 +327,7 @@ export function SessionDetail({
           selectedTimeWindow,
           latestPitchforkOnly: exportLatestPitchforkOnly,
           retrospectiveOverlays: exportRetrospectiveOverlays,
+          volumeEnabled: exportVolumeEnabled,
           run: execution,
           events,
           equity,
@@ -663,6 +670,7 @@ export function SessionDetail({
                   onTimeWindowChange,
                   onLatestPitchforkOnlyChange,
                   onRetrospectiveOverlaysChange,
+                  onVolumeEnabledChange,
                   onSignalsChange: hasRuns ? setSignals : undefined,
                   onFillsChange: hasRuns ? setFills : undefined,
                 }}
