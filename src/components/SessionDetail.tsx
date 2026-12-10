@@ -769,9 +769,21 @@ export function SessionDetail({
       )}
       {completedRuns.length > 0 && (
         <section className="panel">
-          <h2>
-            <Icon name="compare" />
-            Comparar processamentos
+          <h2
+            className="comparison-heading"
+            aria-label="Comparar processamentos"
+          >
+            <span>
+              <Icon name="compare" />
+              Comparar processamentos
+            </span>
+            <span
+              className="comparison-count"
+              aria-label={`Total de processamentos cadastrados: ${runs.length.toLocaleString("pt-BR")}`}
+              title="Total de processamentos cadastrados"
+            >
+              {runs.length.toLocaleString("pt-BR")}
+            </span>
           </h2>
           {exportError != null && <ErrorNotice error={exportError} />}
           <div className="table-wrap responsive-list-wrap">

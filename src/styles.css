@@ -199,6 +199,25 @@ h3 {
   font-size: 25px;
   margin: 25px 0 12px;
 }
+.comparison-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 22px;
+}
+.comparison-count {
+  flex-shrink: 0;
+  padding: 2px 9px;
+  border: 1px solid #365865;
+  border-radius: 16px;
+  background: #0c2b34;
+  color: #9ce1d8;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: normal;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 .eyebrow {
   font-size: 11px;
   letter-spacing: 2px;
