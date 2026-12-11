@@ -31,6 +31,7 @@ import {
 import { calendarSeriesKeys } from "../seasonality";
 import { analysisSelections, isAnalysis } from "../analysis";
 import { chartSeriesLayout } from "../chartSeriesLayout";
+import { chartPaneLayout } from "../chartPaneLayout";
 import { Icon } from "./Icon";
 import {
   useEffect,
@@ -860,16 +861,13 @@ export function Chart({
       );
       s.setData(equityData(equity));
     }
-    // Give each study room instead of squeezing every pane into 580px.
     const panes = chart.panes();
-    const height = Math.max(580, 400 + (panes.length - 1) * 220 + 28);
+    const { height, paneHeights, scaleMargins } = chartPaneLayout(panes.length);
     host.current.style.height = `${height}px`;
     if (!chart.autoSizeActive()) chart.applyOptions({ height });
     const executionLines = panes.map((p, index) => {
-      p.setStretchFactor(index === 0 ? 400 : 220);
+      p.setStretchFactor(paneHeights[index]);
       if (index > 0) {
-        // Leave breathing room on both sides of each pane separator.
-        const scaleMargins = { top: 0.16, bottom: 0.16 };
         chart.priceScale("right", index).applyOptions({ scaleMargins });
         if (hasQuoteVolume)
           chart.priceScale("left", index).applyOptions({ scaleMargins });
