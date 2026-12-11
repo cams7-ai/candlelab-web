@@ -203,20 +203,20 @@ it("repete as marcações e a legenda em cada painel usando o eixo temporal, mes
   expect(triangle).toHaveBeenCalledTimes(model.panels.length * 6);
   expect(triangle).toHaveBeenCalledWith(
     39,
-    105,
+    105.5,
     38.25,
-    106.4,
+    106.9,
     39.75,
-    106.4,
+    106.9,
     "F",
   );
   expect(triangle).toHaveBeenCalledWith(
     w - 14,
-    57,
+    55.5,
     w - 14.75,
-    55.6,
+    54.1,
     w - 13.25,
-    55.6,
+    54.1,
     "F",
   );
   const pages = (doc.internal.pages as unknown as string[][]).slice(2);
@@ -278,7 +278,7 @@ it.each([
   ]);
 });
 
-it("coloca o primeiro painel abaixo dos candles na mesma página e preserva os demais painéis e estatísticas", () => {
+it("prioriza candles maiores e pagina indicadores e estatísticas sem comprimi-los", () => {
   const { run, points } = fixture();
   const doc = buildRunPdf({
     session,
@@ -296,14 +296,11 @@ it("coloca o primeiro painel abaixo dos candles na mesma página e preserva os d
   const chartIndex = pages.findIndex((page) =>
     page.includes("Candles e operações executadas"),
   );
-  expect(pages[chartIndex]).toContain("Indicadores técnicos - 1/2");
-  expect(pages[chartIndex].indexOf("Indicadores técnicos")).toBeGreaterThan(
-    pages[chartIndex].indexOf("Candles e operações executadas"),
-  );
-  expect(pages[chartIndex + 1]).toContain("Indicadores técnicos - 2/2");
-  expect(pages[chartIndex]).toContain("Estatísticas dos indicadores - 1/2");
-  expect(pages[chartIndex]).toContain("macd");
-  expect(pages[chartIndex + 1]).toContain("Estatísticas dos indicadores - 2/2");
+  expect(pages[chartIndex + 1]).toContain("Indicadores técnicos - 1/2");
+  expect(pages[chartIndex + 2]).toContain("Indicadores técnicos - 2/2");
+  expect(pages[chartIndex + 1]).toContain("Estatísticas dos indicadores - 1/2");
+  expect(pages[chartIndex + 1]).toContain("macd");
+  expect(pages[chartIndex + 2]).toContain("Estatísticas dos indicadores - 2/2");
   expect(
     pages.filter((page) => page.includes("Estatísticas dos indicadores")),
   ).toHaveLength(2);

@@ -44,6 +44,7 @@ import {
   PDF_TRADE_MARKER_STYLE,
 } from "./analysisPdf";
 import { prepareBacktestPdf } from "./backtestPdf";
+import { chartPaneHeights } from "./chartPaneLayout";
 import type {
   Candle,
   CombinationDefinition,
@@ -655,15 +656,13 @@ export function buildRunPdf(report: RunReport) {
   const left = margin + 24;
   const top = 47;
   const chartWidth = width - margin - left;
-  const extraSeriesSpace = combinedCharts
-    ? Math.min(8, Math.max(0, indicatorModel!.panels[0].series.length - 2) * 4)
-    : 0;
+  // Give candles priority, including when a compact study shares their page.
   const chartHeight = hasOverlays
     ? isAnalysis(run)
       ? 80
       : 70
     : combinedCharts
-      ? 38 - extraSeriesSpace
+      ? chartPaneHeights.price * 0.16
       : 96;
   const chartEnd = top + chartHeight;
   if (bars.length) {
@@ -920,7 +919,7 @@ export function buildRunPdf(report: RunReport) {
     const first = points[0].open_time_ms,
       span = points.at(-1)!.open_time_ms - first || 1;
     const plotTop = 58,
-      plotHeight = 105;
+      plotHeight = chartPaneHeights.equity * 0.4;
     const priceY = (value: number) =>
       plotTop + plotHeight - ((value - lower) / (upper - lower)) * plotHeight;
     for (let i = 0; i <= 4; i++) {
@@ -986,7 +985,7 @@ export function buildRunPdf(report: RunReport) {
           },
         );
     });
-    y = 183;
+    y = plotTop + plotHeight + 20;
     paragraph(
       `Mínimo: ${format(min)} ${dataset.quote_asset} | Máximo: ${format(max)} ${dataset.quote_asset} | Tempo em UTC`,
     );

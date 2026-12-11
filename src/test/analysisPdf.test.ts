@@ -221,11 +221,14 @@ it("mantém ADL independente e evita duplicar a saída de VOLUME no relatório",
     true,
   );
   expect(model.panels).toHaveLength(2);
-  expect(model.panels[0].series.map((s) => s.key)).toEqual(["adl__value"]);
-  expect(model.panels[1].series.map((s) => s.key)).toEqual([
+  expect(model.panels[1].series.map((s) => s.key)).toEqual(["adl__value"]);
+  expect(model.panels[0].series.map((s) => s.key)).toEqual([
     "candle_volume",
     "vol__mean",
   ]);
+  // Reordering panels must not change the color assigned to a source series.
+  expect(model.panels[1].series[0].color).toBe(PDF_SERIES_COLORS[0]);
+  expect(model.panels[0].series[1].color).toBe(PDF_SERIES_COLORS[2]);
 });
 it.each(["ADL@1", "OBV@1", "MFI@1", "SMA@1"])(
   "omite as barras de volume quando %s não compartilha seu painel",

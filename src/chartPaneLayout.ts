@@ -1,6 +1,6 @@
 export type ChartPaneKind = "price" | "study" | "state" | "volume" | "equity";
 
-const paneHeight: Record<ChartPaneKind, number> = {
+export const chartPaneHeights: Record<ChartPaneKind, number> = {
   price: 400,
   study: 140,
   state: 80,
@@ -13,7 +13,7 @@ export function chartPaneLayout(kinds: ChartPaneKind[]) {
   const timeAxisHeight = 28;
   const separatorHeight = 1;
   const studyCount = Math.max(0, kinds.length - 1);
-  const paneHeights = kinds.map((kind) => paneHeight[kind]);
+  const paneHeights = kinds.map((kind) => chartPaneHeights[kind]);
   const height = Math.max(
     580,
     paneHeights.reduce((sum, height) => sum + height, 0) +

@@ -17,13 +17,43 @@ import { validateAnalysisSeries } from "./analysisExport";
 import { volumeCandleGroups } from "./volumeCandles";
 import { chartSeriesLayout } from "./chartSeriesLayout";
 import { drawPdfTimeWindow, pdfTimeWindowBounds } from "./pdfTimeWindow";
+import { chartPaneHeights, type ChartPaneKind } from "./chartPaneLayout";
 
 export const PDF_TIME_BUCKETS = 240;
-export const PDF_SERIES_COLORS = ["#175ca1", "#a13e11", "#5b3994", "#08765b"];
+// Match the chart's gold/cyan/purple/green/orange hues with print-safe contrast.
+export const PDF_SERIES_COLORS = [
+  "#a87400",
+  "#087f87",
+  "#823fb2",
+  "#287c3a",
+  "#b55d28",
+];
 export const PDF_HISTOGRAM_COLORS = {
   positive: "#71b8a8",
   negative: "#dd8992",
 };
+// The same state semantics as the screen, with contrast suited to white paper.
+export const PDF_STATE_COLORS = { allowed: "#087f65", blocked: "#bf3545" };
+
+function binaryDescriptor(descriptor: SeriesDescriptor) {
+  return (
+    descriptor.unit === "state" &&
+    descriptor.bounds?.[0] === 0 &&
+    descriptor.bounds?.[1] === 1
+  );
+}
+
+export function pdfPanelKind(panel: PdfPanel): ChartPaneKind {
+  if (panel.pane === "volume_bars") return "volume";
+  return panel.series.every((series) => binaryDescriptor(series.descriptor))
+    ? "state"
+    : "study";
+}
+
+/** Keep the screen's relative study sizes, adapted to millimetres and A4. */
+export function pdfPaneHeight(kind: ChartPaneKind, inline = false) {
+  return chartPaneHeights[kind] * (inline ? 0.2 : 0.4);
+}
 export const PDF_TRADE_MARKER_STYLE = {
   halfWidth: 0.75,
   height: 1.4,
@@ -52,6 +82,8 @@ export interface PlotBucket {
   max: number | null;
 }
 export interface PdfSeries {
+  color?: string;
+  dailyBlocked?: boolean;
   candleGroup?: ReturnType<typeof volumeCandleGroups>[number];
   candlePart?: boolean;
   stepped?: boolean;
@@ -234,7 +266,7 @@ export function samplePdfSeries(
   let run = 0,
     inside = false;
   const size =
-    descriptor.style === "histogram"
+    descriptor.style === "histogram" || binaryDescriptor(descriptor)
       ? 1
       : Math.max(1, Math.ceil(points.length / PDF_TIME_BUCKETS));
   const samples: PlotSample[] = [],
@@ -492,8 +524,17 @@ export function prepareReportPanels(
     ),
   }));
   const model = prepareIndicatorPanels(metadata, dataset, normalized);
+  const colors = new Map(
+    [...new Set(points.flatMap((point) => Object.keys(point.values)))].map(
+      (key, index) => [
+        key,
+        PDF_SERIES_COLORS[index % PDF_SERIES_COLORS.length],
+      ],
+    ),
+  );
   for (const panel of model.panels)
     for (const series of panel.series) {
+      series.color = colors.get(series.key);
       const referenceLevel = references.get(series.key);
       if (referenceLevel !== undefined) series.referenceLevel = referenceLevel;
     }
@@ -517,6 +558,10 @@ export function prepareReportPanels(
         ? PDF_HISTOGRAM_COLORS.positive
         : PDF_HISTOGRAM_COLORS.negative,
     );
+  model.panels.sort(
+    (a, b) =>
+      Number(b.pane === "volume_bars") - Number(a.pane === "volume_bars"),
+  );
   return model;
 }
 
@@ -530,9 +575,10 @@ export function configurePdfSeries(model: AnalysisPdfModel, run: Run) {
         s.key.startsWith(item.key + "__"),
       );
       const parameters = selection?.parameters ?? context.parameters;
-      s.stepped = ["daily_peak", "daily_blocked"].includes(
-        context.indicatorKey,
-      );
+      s.dailyBlocked = context.indicatorKey === "daily_blocked";
+      s.stepped =
+        binaryDescriptor(s.descriptor) ||
+        ["daily_peak", "daily_blocked"].includes(context.indicatorKey);
       s.thresholds = (s.descriptor.threshold_parameters ?? []).flatMap(
         (label) => {
           const raw = parameters[label];
@@ -645,6 +691,7 @@ export function drawPdfSeries(
       return;
     }
     const original =
+      series.color ??
       PDF_SERIES_COLORS[
         (index + (style?.colorOffset ?? 0)) % PDF_SERIES_COLORS.length
       ];
@@ -695,6 +742,13 @@ export function drawPdfSeries(
     } else {
       series.samples.forEach((point, i) => {
         const previous = series.samples[i - 1];
+        if (series.dailyBlocked) {
+          const color =
+            point.value === 1
+              ? PDF_STATE_COLORS.blocked
+              : PDF_STATE_COLORS.allowed;
+          doc.setDrawColor(color).setFillColor(color);
+        }
         // Chart price overlays treat missing observations as whitespace and
         // connect the valid values. Keep the same presentation in the PDF.
         if (
@@ -702,12 +756,24 @@ export function drawPdfSeries(
           (previous.run === point.run || style?.connectWhitespace)
         )
           if (series.stepped) {
+            if (series.dailyBlocked)
+              doc.setDrawColor(
+                previous.value === 1
+                  ? PDF_STATE_COLORS.blocked
+                  : PDF_STATE_COLORS.allowed,
+              );
             doc.line(
               px(previous.index),
               py(previous.value),
               px(point.index),
               py(previous.value),
             );
+            if (series.dailyBlocked)
+              doc.setDrawColor(
+                point.value === 1
+                  ? PDF_STATE_COLORS.blocked
+                  : PDF_STATE_COLORS.allowed,
+              );
             doc.line(
               px(point.index),
               py(previous.value),
@@ -848,13 +914,20 @@ export function drawAnalysisPdf(
       [94, 27, 49, 49, width - margin * 2 - 219],
       top,
       [...panel.series, ...(panel.secondary?.series ?? [])].map((s, i) =>
-        s.barColors ||
-        (s.descriptor.style === "histogram" &&
-          s.descriptor.pane !== "volume_bars")
-          ? PDF_HISTOGRAM_COLORS.positive
-          : layout?.overlayStatisticsY !== undefined && isPdfPriceOverlay(panel)
-            ? pdfMutedColor(PDF_SERIES_COLORS[i])
-            : PDF_SERIES_COLORS[i % PDF_SERIES_COLORS.length],
+        s.dailyBlocked
+          ? s.last === "1"
+            ? PDF_STATE_COLORS.blocked
+            : PDF_STATE_COLORS.allowed
+          : s.barColors ||
+              (s.descriptor.style === "histogram" &&
+                s.descriptor.pane !== "volume_bars")
+            ? PDF_HISTOGRAM_COLORS.positive
+            : layout?.overlayStatisticsY !== undefined &&
+                isPdfPriceOverlay(panel)
+              ? pdfMutedColor(
+                  s.color ?? PDF_SERIES_COLORS[i % PDF_SERIES_COLORS.length],
+                )
+              : (s.color ?? PDF_SERIES_COLORS[i % PDF_SERIES_COLORS.length]),
       ),
     );
   let contentY: number | undefined;
@@ -868,7 +941,30 @@ export function drawAnalysisPdf(
   model.panels.forEach((panel, panelIndex) => {
     if (layout?.overlayStatisticsY !== undefined && isPdfPriceOverlay(panel))
       return;
-    const inline = layout?.firstPanelY !== undefined && panelIndex === 0;
+    const volumeTitle = panel.series.some((s) => s.barColors)
+      ? "Volume por candle e indicadores"
+      : "Indicadores de volume";
+    const panelUnit =
+      panel.unit === "quote_currency" && panel.pane !== "volume_bars"
+        ? `Moeda de cotação (${model.quoteAsset})`
+        : (units[panel.unit] ?? panel.unit);
+    const description = panel.secondary
+      ? `${volumeTitle} | Eixo esquerdo: ${units[panel.secondary.unit] ?? panel.secondary.unit} | Eixo direito: ${panelUnit}`
+      : `${panel.pane === "price" ? "Indicadores de preço" : panel.pane === "volume_bars" ? volumeTitle : [...new Set(panel.series.map((s) => s.descriptor.label))].join(" / ")} | Unidade: ${panelUnit}${panel.series.some((s) => s.dailyBlocked) ? " | 0 liberado / 1 bloqueado" : ""}`;
+    let inline = layout?.firstPanelY !== undefined && panelIndex === 0;
+    doc.setFontSize(7);
+    const inlineDescriptionHeight =
+      doc.splitTextToSize(plain(description), width - margin * 2).length * 3.5;
+    if (
+      inline &&
+      layout!.firstPanelY! +
+        9 +
+        inlineDescriptionHeight +
+        pdfPaneHeight(pdfPanelKind(panel), true) +
+        14 >
+        bottom
+    )
+      inline = false;
     if (!inline) newPage();
     const headingY = inline ? layout!.firstPanelY! : 31;
     text(
@@ -877,13 +973,8 @@ export function drawAnalysisPdf(
       headingY,
       inline ? 10 : 12,
     );
-    const volumeTitle = panel.series.some((s) => s.barColors)
-      ? "Volume por candle e indicadores"
-      : "Indicadores de volume";
     const descriptionHeight = wrap(
-      panel.secondary
-        ? `${volumeTitle} | Eixo esquerdo: ${units[panel.secondary.unit] ?? panel.secondary.unit} | Eixo direito: ${units[panel.unit] ?? panel.unit}`
-        : `${panel.pane === "price" ? "Indicadores de preço" : panel.pane === "volume_bars" ? volumeTitle : [...new Set(panel.series.map((s) => s.key.split("__")[0]))].join(" / ")} | Unidade: ${units[panel.unit] ?? panel.unit}`,
+      description,
       margin,
       headingY + 7,
       width - margin * 2,
@@ -891,35 +982,41 @@ export function drawAnalysisPdf(
     );
     if (!inline)
       text(
-        `${model.points} pontos | ${layout?.timeWindowClipped ? "Janela selecionada em UTC" : "Período completo em UTC"} | ${panel.series.every((s) => s.candlePart || s.descriptor.style === "histogram") ? "Barras individuais por candle" : `Linhas: até ${PDF_TIME_BUCKETS} faixas; histogramas individuais`}${pdfTimeWindowBounds(model.times, layout?.selectedTimeWindow, 0, 1) ? " | Contorno pontilhado: janela selecionada" : ""}`,
+        `${model.points} pontos | ${layout?.timeWindowClipped ? "Janela selecionada em UTC" : "Período completo em UTC"} | ${pdfPanelKind(panel) === "state" ? "Estados: todas as observações e transições" : panel.series.every((s) => s.candlePart || s.descriptor.style === "histogram") ? "Barras individuais por candle" : `Linhas: até ${PDF_TIME_BUCKETS} faixas; histogramas individuais`}${pdfTimeWindowBounds(model.times, layout?.selectedTimeWindow, 0, 1) ? " | Contorno pontilhado: janela selecionada" : ""}`,
         margin,
-        headingY + 15,
+        headingY + 10 + descriptionHeight,
         8,
       );
     const left = margin + (layout ? 24 : 25),
-      top = inline ? headingY + 9 + descriptionHeight : 54,
+      top = headingY + (inline ? 9 : 18) + descriptionHeight,
       w = width - margin - left - (panel.secondary ? 20 : 0),
-      h = inline
-        ? panel.series.length > 2
-          ? 18
-          : 22
-        : tradeMarkers.length
-          ? 54
-          : 60;
+      h = pdfPaneHeight(pdfPanelKind(panel), inline);
     const px = (index: number) =>
       left + (model.points === 1 ? 0.5 : index / (model.points - 1)) * w;
     doc.setDrawColor("#9cafb9").setLineWidth(0.2).rect(left, top, w, h);
     drawPdfExecutionLines(doc, tradeMarkers, px, top, h);
     if (panel.range) {
       const [min, max] = panel.range,
-        py = (v: number) => top + h - ((v - min) / (max - min)) * h;
-      for (let i = 0; i <= 4; i++) {
-        const v = min + ((max - min) * i) / 4;
+        py = (v: number) => top + h - 3 - ((v - min) / (max - min)) * (h - 6);
+      const levels =
+        pdfPanelKind(panel) === "state"
+          ? [0, 1]
+          : Array.from({ length: 5 }, (_, i) => min + ((max - min) * i) / 4);
+      for (const v of levels) {
         doc
           .setDrawColor("#e0e7eb")
           .setLineWidth(0.15)
           .line(left, py(v), left + w, py(v));
-        text(axis(v), panel.secondary ? left + w + 2 : margin, py(v) + 1, 7);
+        text(
+          panel.series.every((s) => s.dailyBlocked)
+            ? v === 0
+              ? "Liberado"
+              : "Bloqueado"
+            : axis(v),
+          panel.secondary ? left + w + 2 : margin,
+          py(v) + 1,
+          7,
+        );
       }
       const references = new Set(
         panel.series
@@ -954,7 +1051,8 @@ export function drawAnalysisPdf(
       );
     if (panel.secondary?.range) {
       const [min, max] = panel.secondary.range;
-      const py = (v: number) => top + h - ((v - min) / (max - min)) * h;
+      const py = (v: number) =>
+        top + h - 3 - ((v - min) / (max - min)) * (h - 6);
       for (let i = 0; i <= 4; i++) {
         const value = min + ((max - min) * i) / 4;
         text(axis(value), margin, py(value) + 1, 7);
@@ -1017,9 +1115,10 @@ export function drawAnalysisPdf(
           series.descriptor.style === "histogram" && !series.barColors,
       );
       const positiveColor = sharedVolume
-        ? PDF_SERIES_COLORS[
+        ? (panel.series[histogramIndex]?.color ??
+          PDF_SERIES_COLORS[
             Math.max(0, histogramIndex) % PDF_SERIES_COLORS.length
-          ]
+          ])
         : PDF_HISTOGRAM_COLORS.positive;
       const negativeOffset = sharedVolume ? 51 : 31;
       doc.setFillColor(positiveColor).rect(margin, y - 2, 2, 2, "F");
@@ -1036,9 +1135,11 @@ export function drawAnalysisPdf(
     }
     if (!inline) {
       text(
-        panel.series.some((s) => s.candlePart)
-          ? "Candles OHLC: alta em verde; baixa em vermelho. Valores individuais e lacunas preservados."
-          : "Linhas: primeiro/mínimo/máximo/último por faixa; lacunas não são ligadas. Histogramas: uma barra por candle, sem agrupamento.",
+        pdfPanelKind(panel) === "state"
+          ? "Estados em degraus: observações e transições individuais preservadas; lacunas não são ligadas."
+          : panel.series.some((s) => s.candlePart)
+            ? "Candles OHLC: alta em verde; baixa em vermelho. Valores individuais e lacunas preservados."
+            : "Linhas: primeiro/mínimo/máximo/último por faixa; lacunas não são ligadas. Histogramas: uma barra por candle, sem agrupamento.",
         margin,
         top + h + 13,
         7,
