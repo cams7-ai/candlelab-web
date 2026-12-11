@@ -392,10 +392,10 @@ it("mantém ADL acumulado em painel próprio sem misturá-lo ao volume por candl
       lastValueVisible: true,
       priceFormat: { type: "volume" },
     }),
-    1,
+    2,
   ]);
-  expect(calls[1][2]).toBe(2);
-  expect(calls[2][2]).toBe(2);
+  expect(calls[1][2]).toBe(1);
+  expect(calls[2][2]).toBe(1);
   expect(
     mocks.chart.addSeries.mock.results[volumeStart].value.setData,
   ).toHaveBeenCalledWith([
@@ -1548,6 +1548,14 @@ it("omite painéis de indicadores sem valores e preserva séries válidas de zer
       open_time_ms: candles[1].open_time_ms,
       values: { daily_peak: null, daily_blocked: "0", invalid: null },
     },
+    {
+      open_time_ms: candles[2].open_time_ms,
+      values: { daily_peak: null, daily_blocked: "1", invalid: null },
+    },
+    {
+      open_time_ms: candles[3].open_time_ms,
+      values: { daily_peak: null, daily_blocked: null, invalid: null },
+    },
   ];
   const view = render(
     <Chart
@@ -1565,6 +1573,16 @@ it("omite painéis de indicadores sem valores e preserva séries válidas de zer
   expect((calls[1][1] as { title: string }).title).toBe("Bloqueio diário");
   expect(calls[1][2]).toBe(1);
   expect(calls[1][1]).toMatchObject({ lineType: 1 });
+  expect(calls[1][1]).toMatchObject({
+    priceFormat: { type: "price", precision: 0, minMove: 1 },
+  });
+  const stateSeries = mocks.chart.addSeries.mock.results.at(-1)!.value;
+  expect(stateSeries.setData).toHaveBeenCalledWith([
+    { time: chartTime(points[0].open_time_ms), value: 0, color: "#13dfbe" },
+    { time: chartTime(points[1].open_time_ms), value: 0, color: "#13dfbe" },
+    { time: chartTime(points[2].open_time_ms), value: 1, color: "#ff626e" },
+    { time: chartTime(points[3].open_time_ms) },
+  ]);
   const before = mocks.chart.addSeries.mock.calls.length;
   view.rerender(
     <Chart

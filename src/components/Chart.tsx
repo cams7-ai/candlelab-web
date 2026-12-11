@@ -31,7 +31,8 @@ import {
 import { calendarSeriesKeys } from "../seasonality";
 import { analysisSelections, isAnalysis } from "../analysis";
 import { chartSeriesLayout } from "../chartSeriesLayout";
-import { chartPaneLayout } from "../chartPaneLayout";
+import { chartPaneLayout, type ChartPaneKind } from "../chartPaneLayout";
+import { ChartPaneHeading, type PaneHeadingItem } from "../chartPaneHeading";
 import { Icon } from "./Icon";
 import {
   useEffect,
@@ -508,11 +509,15 @@ export function Chart({
         layout: {
           background: { type: ColorType.Solid, color: "#0c1a24" },
           textColor: "#bbcad5",
-          panes: { separatorColor: "#36505e", enableResize: true },
+          panes: {
+            separatorColor: "#36505e",
+            separatorHoverColor: "#557888",
+            enableResize: true,
+          },
         },
         grid: {
-          vertLines: { color: "#213540" },
-          horzLines: { color: "#213540" },
+          vertLines: { color: "#172b36" },
+          horzLines: { color: "#1b303b" },
         },
         rightPriceScale: {
           borderColor: "#36505e",
@@ -672,20 +677,47 @@ export function Chart({
     let pane = 1;
     let volumePane: number | undefined;
     const getVolumePane = () => (volumePane ??= pane++);
+    const hasPaneData = (key: string) =>
+      indicators.some(
+        (point) =>
+          point.values[key] != null &&
+          Number.isFinite(Number(point.values[key])),
+      );
+    // Keep volume next to price, even if another study is listed first.
+    if (
+      (volumeEnabled && volumeData.some((point) => "value" in point)) ||
+      (technicalEnabled &&
+        keys.some((key) => {
+          const layout = seriesLayouts.get(key)!;
+          return layout.sharedVolume && !layout.hidden && hasPaneData(key);
+        }))
+    )
+      getVolumePane();
+    const paneKinds = new Map<number, ChartPaneKind>([[0, "price"]]);
+    const paneHeadings = new Map<number, PaneHeadingItem[]>([
+      [0, [{ label: "Preço · Candles", color: "#bbcad5" }]],
+    ]);
+    const describePane = (
+      index: number,
+      kind: ChartPaneKind,
+      label: string,
+      color: string,
+    ) => {
+      const previous = paneKinds.get(index);
+      // Mixed outputs need the space of a regular study, not a state strip.
+      paneKinds.set(index, previous && previous !== kind ? "study" : kind);
+      const items = paneHeadings.get(index) ?? [];
+      if (!items.some((item) => item.label === label))
+        items.push({ label, color });
+      paneHeadings.set(index, items);
+    };
     const groups = new Map<string, number>();
     const thresholds = new Set<string>();
     keys.forEach((key, index) => {
       if (!technicalEnabled) return;
       if (tableKeys.has(key)) return;
       // Whitespace-only series create blank panes; zero is a valid observation.
-      if (
-        !indicators.some(
-          (point) =>
-            point.values[key] != null &&
-            Number.isFinite(Number(point.values[key])),
-        )
-      )
-        return;
+      if (!hasPaneData(key)) return;
       const { prefix, indicatorKey, parameters } = indicatorContext(run, key);
       const {
         presentation,
@@ -699,6 +731,10 @@ export function Chart({
       if (hidden) return;
       if (ratingVote && ratingVotes[ratingVote] !== key) return;
       const isVolume = presentation.unit === "volume" || isQuoteVolume;
+      const isBinaryState =
+        presentation.unit === "state" &&
+        presentation.bounds?.[0] === 0 &&
+        presentation.bounds?.[1] === 1;
       const priceScaleId = isQuoteVolume ? "left" : "right";
       let paneIndex = 0;
       if (sharesVolumePane) {
@@ -708,6 +744,17 @@ export function Chart({
         if (!groups.has(group)) groups.set(group, pane++);
         paneIndex = groups.get(group)!;
       }
+      if (paneIndex > 0)
+        describePane(
+          paneIndex,
+          sharesVolumePane ? "volume" : isBinaryState ? "state" : "study",
+          prefix +
+            presentation.label +
+            (indicatorKey === "daily_blocked"
+              ? " · 0 liberado / 1 bloqueado"
+              : ""),
+          palette[index % palette.length],
+        );
       const volumeGroup = volumeGroups.find((group) =>
         group.keys.includes(key),
       );
@@ -751,6 +798,12 @@ export function Chart({
         title: sharesVolumePane ? "" : prefix + presentation.label,
         priceLineVisible: false,
         lastValueVisible: !sharesVolumePane,
+        ...(isBinaryState
+          ? {
+              lineType: LineType.WithSteps,
+              priceFormat: { type: "price" as const, precision: 0, minMove: 1 },
+            }
+          : {}),
         ...(["daily_peak", "daily_blocked"].includes(indicatorKey)
           ? { lineType: LineType.WithSteps }
           : {}),
@@ -793,7 +846,19 @@ export function Chart({
         );
         referenceSeries = series;
         sourceSeries.set(key, series);
-        series.setData(indicatorData(indicators, key));
+        const data = indicatorData(indicators, key);
+        series.setData(
+          indicatorKey === "daily_blocked"
+            ? data.map((point) =>
+                "value" in point
+                  ? {
+                      ...point,
+                      color: point.value === 1 ? "#ff626e" : "#13dfbe",
+                    }
+                  : point,
+              )
+            : data,
+        );
         if (presentation.threshold_parameters?.length && run) {
           presentation.threshold_parameters.forEach((k) => {
             const threshold = JSON.stringify([paneIndex, k, parameters[k]]);
@@ -835,6 +900,7 @@ export function Chart({
     });
 
     if (volumeEnabled && volumeData.some((point) => "value" in point)) {
+      describePane(getVolumePane(), "volume", "Volume", "#13dfbe");
       const volume = addSeries(
         HistogramSeries,
         {
@@ -850,6 +916,7 @@ export function Chart({
       volume.setSeriesOrder(0);
     }
     if (equityEnabled && equity.length) {
+      describePane(pane, "equity", "Patrimônio (USDT)", "#7caafc");
       const s = addSeries(
         LineSeries,
         {
@@ -862,19 +929,27 @@ export function Chart({
       s.setData(equityData(equity));
     }
     const panes = chart.panes();
-    const { height, paneHeights, scaleMargins } = chartPaneLayout(panes.length);
+    const { height, paneHeights, scaleMargins } = chartPaneLayout(
+      panes.map((_, index) => paneKinds.get(index) ?? "study"),
+    );
     host.current.style.height = `${height}px`;
     if (!chart.autoSizeActive()) chart.applyOptions({ height });
     const executionLines = panes.map((p, index) => {
       p.setStretchFactor(paneHeights[index]);
       if (index > 0) {
-        chart.priceScale("right", index).applyOptions({ scaleMargins });
+        chart.priceScale("right", index).applyOptions({
+          scaleMargins: scaleMargins[index],
+        });
         if (hasQuoteVolume)
-          chart.priceScale("left", index).applyOptions({ scaleMargins });
+          chart.priceScale("left", index).applyOptions({
+            scaleMargins: scaleMargins[index],
+          });
       }
       const primitive = new ExecutionLinesPrimitive(candles);
+      const heading = new ChartPaneHeading(paneHeadings.get(index) ?? []);
       p.attachPrimitive(primitive);
-      return { pane: p, primitive };
+      p.attachPrimitive(heading);
+      return { pane: p, primitive, heading };
     });
     executionLinesRef.current = executionLines.map(
       ({ primitive }) => primitive,
@@ -947,8 +1022,10 @@ export function Chart({
       if (averageLine) price.removePriceLine(averageLine);
       markersRef.current = null;
       executionLinesRef.current = [];
-      for (const { pane, primitive } of executionLines)
+      for (const { pane, primitive, heading } of executionLines) {
         pane.detachPrimitive(primitive);
+        pane.detachPrimitive(heading);
+      }
       markers.detach();
       for (const remove of removeSeries.reverse()) remove();
     };
@@ -1757,6 +1834,10 @@ export function Chart({
           </small>
         </div>
       )}
+      <p className="chart-pane-hint">
+        Arraste as divisórias para ajustar a altura dos painéis. Zoom e
+        navegação no tempo são sincronizados.
+      </p>
       <div
         className="chart-container"
         onMouseLeave={() => setHoveredTrade(null)}

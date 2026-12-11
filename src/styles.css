@@ -483,6 +483,11 @@ dd {
 .chart {
   height: 580px;
 }
+.chart-pane-hint {
+  margin: 8px 0;
+  color: #9fb5c4;
+  font-size: 12px;
+}
 .chart-container {
   position: relative;
 }

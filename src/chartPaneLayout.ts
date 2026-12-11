@@ -1,21 +1,37 @@
-/** Keep studies compact, with a fixed clearance for lines and axis labels. */
-export function chartPaneLayout(paneCount: number) {
-  const studyHeight = 140;
+export type ChartPaneKind = "price" | "study" | "state" | "volume" | "equity";
+
+const paneHeight: Record<ChartPaneKind, number> = {
+  price: 400,
+  study: 140,
+  state: 80,
+  volume: 104,
+  equity: 160,
+};
+
+/** Reserve room for headings and labels without enlarging compact studies. */
+export function chartPaneLayout(kinds: ChartPaneKind[]) {
   const timeAxisHeight = 28;
   const separatorHeight = 1;
-  const studyCount = Math.max(0, paneCount - 1);
+  const studyCount = Math.max(0, kinds.length - 1);
+  const paneHeights = kinds.map((kind) => paneHeight[kind]);
   const height = Math.max(
     580,
-    400 + studyCount * (studyHeight + separatorHeight) + timeAxisHeight,
+    paneHeights.reduce((sum, height) => sum + height, 0) +
+      studyCount * separatorHeight +
+      timeAxisHeight,
   );
   // Put the minimum-height surplus into price, keeping studies compact.
-  const priceHeight =
-    height - timeAxisHeight - studyCount * (studyHeight + separatorHeight);
+  paneHeights[0] +=
+    height -
+    timeAxisHeight -
+    studyCount * separatorHeight -
+    paneHeights.reduce((sum, height) => sum + height, 0);
   return {
     height,
-    paneHeights: Array.from({ length: paneCount }, (_, index) =>
-      index === 0 ? priceHeight : studyHeight,
-    ),
-    scaleMargins: { top: 12 / studyHeight, bottom: 12 / studyHeight },
+    paneHeights,
+    scaleMargins: paneHeights.map((height) => ({
+      top: 32 / height,
+      bottom: 12 / height,
+    })),
   };
 }
