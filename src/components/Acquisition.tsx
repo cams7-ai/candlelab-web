@@ -529,10 +529,10 @@ function CandlesPage({
                   Criar sessão
                 </button>
                 {creating && (
-                  <button type="button" onClick={() => navigate("/candles")}>
-                    <Icon name="database" />
+                  <a className="loaded-candles-link" href="#/candles">
                     Ver candles carregados
-                  </button>
+                    <span aria-hidden="true">→</span>
+                  </a>
                 )}
               </>
             )}

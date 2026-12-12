@@ -70,7 +70,7 @@ it("permite abrir o cadastro pela URL e ver os candles após a importação", as
   await screen.findByText("Importação concluída");
   expect(screen.getByRole("button", { name: "Criar sessão" })).toBeEnabled();
   await userEvent.click(
-    screen.getByRole("button", { name: "Ver candles carregados" }),
+    screen.getByRole("link", { name: "Ver candles carregados" }),
   );
   await screen.findByRole("button", { name: "nova-fonte.json" });
   expect(location.hash).toBe("#/candles");
