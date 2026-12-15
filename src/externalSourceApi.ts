@@ -51,7 +51,11 @@ export const saveExternalSource = async (
     }),
   );
 export const acquireExternalSource = async (
-  kind: "open-interest/binance" | "analyst-mock",
+  kind:
+    | "open-interest/binance"
+    | "analyst-mock"
+    | "scalping-mock"
+    | "scalping/spot",
   body: Record<string, string | number>,
   signal: AbortSignal,
 ) =>
@@ -61,4 +65,59 @@ export const acquireExternalSource = async (
       body: JSON.stringify(body),
       signal,
     }),
+  );
+
+export type SpotMode = "official" | "mock";
+export interface SpotCoverage {
+  mode: SpotMode;
+  symbol: string;
+  required: number;
+  available: number;
+  missing: number;
+  first_missing_open_time_ms?: number | null;
+  method: string;
+}
+export interface SpotCollection {
+  status: "IDLE" | "RUNNING" | "STOPPING" | "STOPPED" | "COMPLETED" | "FAILED";
+  mode: SpotMode;
+  symbol: string;
+  observation_count: number;
+  last_open_time_ms?: number;
+  error?: string | null;
+}
+export const spotCoverage = (
+  datasetId: string,
+  mode: SpotMode,
+  signal: AbortSignal,
+) =>
+  request<SpotCoverage>(
+    `/external-sources/scalping/coverage?${new URLSearchParams({ dataset_id: datasetId, mode })}`,
+    { signal },
+  );
+export const spotCollection = (
+  symbol: string,
+  mode: SpotMode,
+  signal: AbortSignal,
+) =>
+  request<SpotCollection>(
+    `/external-sources/scalping/collection?${new URLSearchParams({ symbol, mode })}`,
+    { signal },
+  );
+export const changeSpotCollection = (
+  symbol: string,
+  mode: SpotMode,
+  stop: boolean,
+  signal: AbortSignal,
+) =>
+  request<SpotCollection>(
+    `/external-sources/scalping/collection${stop ? "/stop" : ""}`,
+    {
+      method: "POST",
+      signal,
+      body: JSON.stringify({
+        symbol,
+        mode,
+        ...(stop ? {} : { duration_seconds: 180 }),
+      }),
+    },
   );

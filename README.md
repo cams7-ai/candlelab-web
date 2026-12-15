@@ -277,3 +277,5 @@ Predicados de cruzamento e leitura de features passaram a ser compartilhados em 
 ## Reprodução histórica de Open Interest (ficha 074)
 
 O fluxo **Buscar na Binance Futures** permite escolher a fonte oficial ou **Demonstração — reprodução histórica 074**. O [guia do replay](docs/binance_futures_replay_074.md) inclui o exemplo Mockoon com endpoint compatível, a configuração da API, o curl e a comparação das 240 barras com o relatório. A escolha é explícita e os dados ficam identificados como reprodução histórica.
+
+Em **Novo processamento → Scalping**, use **Fonte de Scalping → Carregar fonte** para selecionar uma demonstração ou importar observações JSON. As fontes ficam na biblioteca persistente da API. O [guia de Scalping e Mockoon](docs/scalping_mockoon.md) descreve o ambiente do tutorial 07 e a configuração `CANDLELAB_SCALPING_MOCK_URL`. A demonstração é sintética e exige os candles correspondentes do tutorial.

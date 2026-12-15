@@ -1,5 +1,5 @@
-import { useEffect, useId, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { useEffect, useRef, useState } from "react";
+import { SourceDialog } from "./SourceDialog";
 import type { Dataset, ParameterSchema } from "../types";
 import {
   externalObservationIssue,
@@ -198,7 +198,7 @@ export function ExternalObservationSources({
         )}
       {issue && <p className="muted">{issue}</p>}
       {open && (
-        <ObservationImportDialog
+        <ExternalObservationSourceDialog
           indicatorId={indicatorId}
           parameters={parameters}
           dataset={dataset}
@@ -216,7 +216,7 @@ export function ExternalObservationSources({
   );
 }
 
-function ObservationImportDialog({
+function ExternalObservationSourceDialog({
   indicatorId,
   parameters,
   dataset,
@@ -233,8 +233,6 @@ function ObservationImportDialog({
   onComplete: (source: ExternalObservationSource) => void;
   onBusyChange: (busy: boolean) => void;
 }) {
-  const title = useId();
-  const description = useId();
   const dialog = useRef<HTMLDivElement>(null);
   const close = useRef<HTMLButtonElement>(null);
   const revision = useRef(0);
@@ -284,281 +282,36 @@ function ObservationImportDialog({
           ? "Selecione datas dentro do período da sessão."
           : "");
   const controller = useRef<AbortController>();
-  useEffect(() => {
-    const previous = document.activeElement as HTMLElement | null;
-    const overflow = document.body.style.overflow;
-    const app = document.querySelector<HTMLElement>(".app");
-    const inert = app?.inert ?? false;
-    if (app) app.inert = true;
-    document.body.style.overflow = "hidden";
-    close.current?.focus();
-    return () => {
+  useEffect(
+    () => () => {
       revision.current++;
       controller.current?.abort();
       busyCallback.current(false);
-      if (app) app.inert = inert;
-      document.body.style.overflow = overflow;
-      if (previous?.isConnected) previous.focus();
-    };
-  }, []);
-  return createPortal(
-    <div
-      className="modal-backdrop"
-      onClick={(e) => {
-        e.stopPropagation();
-        if (e.target === e.currentTarget && !busy) onClose();
+    },
+    [],
+  );
+  return (
+    <SourceDialog
+      title={<>Carregar {oi ? "Open Interest" : "consenso de analistas"}</>}
+      description="Consulte o provedor de observações ou envie um JSON e declare sua origem. O carregamento seleciona a fonte sem iniciar o processamento."
+      busy={busy}
+      onClose={onClose}
+      dialogRef={dialog}
+      closeRef={close}
+      tabs={[
+        {
+          id: "provider",
+          label: oi ? "Buscar na Binance Futures" : "Demonstração",
+        },
+        { id: "json", label: "Enviar JSON" },
+      ]}
+      activeTab={mode}
+      onTabChange={(value) => {
+        setMode(value as "provider" | "json");
+        setError("");
       }}
-    >
-      <div
-        ref={dialog}
-        role="dialog"
-        className="binance-source-dialog external-observation-dialog"
-        aria-modal="true"
-        aria-labelledby={title}
-        aria-describedby={description}
-        aria-busy={busy}
-        tabIndex={-1}
-        onKeyDown={(e) => {
-          if (e.key === "Escape") {
-            e.stopPropagation();
-            e.preventDefault();
-            if (!busy) onClose();
-          }
-          if (e.key !== "Tab") return;
-          const fields = dialog.current?.querySelectorAll<HTMLElement>(
-            "button:not(:disabled), input:not(:disabled), select:not(:disabled)",
-          );
-          if (!fields?.length) {
-            e.preventDefault();
-            dialog.current?.focus();
-            return;
-          }
-          const first = fields[0],
-            last = fields[fields.length - 1];
-          if (
-            e.shiftKey &&
-            (document.activeElement === first ||
-              document.activeElement === dialog.current)
-          ) {
-            e.preventDefault();
-            last.focus();
-          } else if (
-            !e.shiftKey &&
-            (document.activeElement === last ||
-              document.activeElement === dialog.current)
-          ) {
-            e.preventDefault();
-            first.focus();
-          }
-        }}
-      >
-        <header className="binance-source-heading">
-          <div>
-            <h2 id={title}>
-              Carregar{" "}
-              {indicatorId === "OPEN_INTEREST@1"
-                ? "Open Interest"
-                : "consenso de analistas"}
-            </h2>
-            <p id={description}>
-              Consulte o provedor de observações ou envie um JSON e declare sua
-              origem. O carregamento seleciona a fonte sem iniciar o
-              processamento.
-            </p>
-          </div>
-          <button
-            ref={close}
-            type="button"
-            className="icon-button"
-            aria-label="Fechar carregamento de observações"
-            disabled={busy}
-            onClick={onClose}
-          >
-            <Icon name="cancel" standalone />
-          </button>
-        </header>
-        <div className="tabs" role="group" aria-label="Método de carregamento">
-          <button
-            type="button"
-            disabled={busy}
-            aria-pressed={mode === "provider"}
-            onClick={() => {
-              setMode("provider");
-              setError("");
-            }}
-          >
-            {indicatorId === "OPEN_INTEREST@1"
-              ? "Buscar na Binance Futures"
-              : "Demonstração"}
-          </button>
-          <button
-            type="button"
-            disabled={busy}
-            aria-pressed={mode === "json"}
-            onClick={() => {
-              setMode("json");
-              setError("");
-            }}
-          >
-            Enviar JSON
-          </button>
-        </div>
-        {mode === "provider" && (
-          <fieldset className="panel form" disabled={busy}>
-            <p>
-              {oi && providerMode === "replay"
-                ? "Demonstração — reprodução histórica 074. Reproduz dados preservados da Binance, sem consultar o provedor em tempo real e sem a retenção de 30 dias. Cobertura: 14/11/2026 a 24/11/2026 UTC; fora dela, os candles permanecem sem observação."
-                : oi
-                  ? "Consulte Open Interest real de contratos perpétuos USD-M na Binance Futures (fapi.binance.com). A busca está disponível somente para os últimos 30 dias; para datas anteriores, envie um JSON histórico."
-                  : "Fonte de demonstração: os preços e analistas são simulados para teste. Não representam consenso real de mercado."}
-            </p>
-            {oi && (
-              <>
-                <label>
-                  Fonte da consulta
-                  <select
-                    aria-label="Fonte da consulta de Open Interest"
-                    value={providerMode}
-                    onChange={(e) => {
-                      const value = e.target.value as "official" | "replay";
-                      setProviderMode(value);
-                      if (value === "replay") setPeriod("1h");
-                      setError("");
-                    }}
-                  >
-                    <option value="official">Binance Futures oficial</option>
-                    <option value="replay">
-                      Demonstração — reprodução histórica 074
-                    </option>
-                  </select>
-                </label>
-                <label>
-                  Símbolo
-                  <select
-                    aria-label="Símbolo do contrato"
-                    value={String(parameters.contract_symbol)}
-                    disabled
-                  >
-                    <option value={String(parameters.contract_symbol)}>
-                      {String(parameters.contract_symbol)} · USD-M Futures
-                    </option>
-                  </select>
-                </label>
-                <small className="muted">
-                  O contrato deve corresponder ao ativo da sessão.
-                </small>
-                <label>
-                  Intervalo das observações
-                  <select
-                    aria-label="Período das observações"
-                    value={period}
-                    onChange={(e) => setPeriod(e.target.value)}
-                  >
-                    {(providerMode === "replay" ? ["1h"] : oiPeriods).map(
-                      (p) => (
-                        <option key={p}>{p}</option>
-                      ),
-                    )}
-                  </select>
-                </label>
-                <div className="field-grid">
-                  <label>
-                    Início (UTC)
-                    <input
-                      type="datetime-local"
-                      step="0.001"
-                      aria-label="Início das observações (UTC)"
-                      value={start}
-                      onChange={(e) => setStart(e.target.value)}
-                    />
-                  </label>
-                  <label>
-                    Fim (UTC)
-                    <input
-                      type="datetime-local"
-                      step="0.001"
-                      aria-label="Fim das observações (UTC)"
-                      value={end}
-                      onChange={(e) => setEnd(e.target.value)}
-                    />
-                  </label>
-                </div>
-                <p className="muted">
-                  Datas em UTC, dentro do período da sessão. A busca carrega
-                  todas as páginas disponíveis, com até 500 observações por
-                  requisição. Candles sem observações permanecem sem Open
-                  Interest.
-                </p>
-                {rangeIssue && <p role="alert">{rangeIssue}</p>}
-              </>
-            )}
-          </fieldset>
-        )}
-        {mode === "json" && (
-          <fieldset className="panel" disabled={busy}>
-            <label>
-              Origem das observações
-              <input
-                aria-label="Origem das observações"
-                value={origin}
-                maxLength={200}
-                onChange={(e) => setOrigin(e.target.value)}
-              />
-            </label>
-            <label>
-              Arquivo de observações (JSON)
-              <input
-                type="file"
-                accept=".json,application/json"
-                aria-label="Arquivo de observações (JSON)"
-                onChange={async (e) => {
-                  const file = e.target.files?.[0];
-                  e.target.value = "";
-                  if (!file) return;
-                  const current = ++revision.current;
-                  setBusy(true);
-                  busyCallback.current(true);
-                  setError("");
-                  setPending(undefined);
-                  dialog.current?.focus();
-                  try {
-                    if (file.size > 8 * 1024 * 1024)
-                      throw new Error("Arquivo de observações excede 8 MiB.");
-                    const raw = await file.text();
-                    if (current !== revision.current) return;
-                    parameterValue(raw, schema);
-                    const count = validateExternalObservations(
-                      indicatorId,
-                      raw,
-                      parameters,
-                      dataset,
-                    );
-                    setPending({ name: file.name, raw, count });
-                  } catch (error) {
-                    if (current === revision.current)
-                      setError(
-                        error instanceof Error
-                          ? error.message
-                          : "Falha ao importar observações.",
-                      );
-                  } finally {
-                    if (current === revision.current) {
-                      setBusy(false);
-                      busyCallback.current(false);
-                      close.current?.focus();
-                    }
-                  }
-                }}
-              />
-            </label>
-          </fieldset>
-        )}
-        {busy && <p role="status">Carregando fonte…</p>}
-        {pending && mode === "json" && (
-          <p role="status">{pending.count} observações prontas para seleção.</p>
-        )}
-        {error && <p role="alert">{error}</p>}
-        <footer className="binance-source-footer">
+      footer={
+        <>
           <button type="button" disabled={busy} onClick={onClose}>
             Cancelar
           </button>
@@ -660,9 +413,161 @@ function ObservationImportDialog({
                   : "Buscar Open Interest"
                 : "Carregar dados de demonstração"}
           </button>
-        </footer>
-      </div>
-    </div>,
-    document.body,
+        </>
+      }
+    >
+      {mode === "provider" && (
+        <fieldset className="panel form" disabled={busy}>
+          <p>
+            {oi && providerMode === "replay"
+              ? "Demonstração — reprodução histórica 074. Reproduz dados preservados da Binance, sem consultar o provedor em tempo real e sem a retenção de 30 dias. Cobertura: 14/11/2026 a 24/11/2026 UTC; fora dela, os candles permanecem sem observação."
+              : oi
+                ? "Consulte Open Interest real de contratos perpétuos USD-M na Binance Futures (fapi.binance.com). A busca está disponível somente para os últimos 30 dias; para datas anteriores, envie um JSON histórico."
+                : "Fonte de demonstração: os preços e analistas são simulados para teste. Não representam consenso real de mercado."}
+          </p>
+          {oi && (
+            <>
+              <label>
+                Fonte da consulta
+                <select
+                  aria-label="Fonte da consulta de Open Interest"
+                  value={providerMode}
+                  onChange={(e) => {
+                    const value = e.target.value as "official" | "replay";
+                    setProviderMode(value);
+                    if (value === "replay") setPeriod("1h");
+                    setError("");
+                  }}
+                >
+                  <option value="official">Binance Futures oficial</option>
+                  <option value="replay">
+                    Demonstração — reprodução histórica 074
+                  </option>
+                </select>
+              </label>
+              <label>
+                Símbolo
+                <select
+                  aria-label="Símbolo do contrato"
+                  value={String(parameters.contract_symbol)}
+                  disabled
+                >
+                  <option value={String(parameters.contract_symbol)}>
+                    {String(parameters.contract_symbol)} · USD-M Futures
+                  </option>
+                </select>
+              </label>
+              <small className="muted">
+                O contrato deve corresponder ao ativo da sessão.
+              </small>
+              <label>
+                Intervalo das observações
+                <select
+                  aria-label="Período das observações"
+                  value={period}
+                  onChange={(e) => setPeriod(e.target.value)}
+                >
+                  {(providerMode === "replay" ? ["1h"] : oiPeriods).map((p) => (
+                    <option key={p}>{p}</option>
+                  ))}
+                </select>
+              </label>
+              <div className="field-grid">
+                <label>
+                  Início (UTC)
+                  <input
+                    type="datetime-local"
+                    step="0.001"
+                    aria-label="Início das observações (UTC)"
+                    value={start}
+                    onChange={(e) => setStart(e.target.value)}
+                  />
+                </label>
+                <label>
+                  Fim (UTC)
+                  <input
+                    type="datetime-local"
+                    step="0.001"
+                    aria-label="Fim das observações (UTC)"
+                    value={end}
+                    onChange={(e) => setEnd(e.target.value)}
+                  />
+                </label>
+              </div>
+              <p className="muted">
+                Datas em UTC, dentro do período da sessão. A busca carrega todas
+                as páginas disponíveis, com até 500 observações por requisição.
+                Candles sem observações permanecem sem Open Interest.
+              </p>
+              {rangeIssue && <p role="alert">{rangeIssue}</p>}
+            </>
+          )}
+        </fieldset>
+      )}
+      {mode === "json" && (
+        <fieldset className="panel" disabled={busy}>
+          <label>
+            Origem das observações
+            <input
+              aria-label="Origem das observações"
+              value={origin}
+              maxLength={200}
+              onChange={(e) => setOrigin(e.target.value)}
+            />
+          </label>
+          <label>
+            Arquivo de observações (JSON)
+            <input
+              type="file"
+              accept=".json,application/json"
+              aria-label="Arquivo de observações (JSON)"
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (!file) return;
+                const current = ++revision.current;
+                setBusy(true);
+                busyCallback.current(true);
+                setError("");
+                setPending(undefined);
+                dialog.current?.focus();
+                try {
+                  if (file.size > 8 * 1024 * 1024)
+                    throw new Error("Arquivo de observações excede 8 MiB.");
+                  const raw = await file.text();
+                  if (current !== revision.current) return;
+                  parameterValue(raw, schema);
+                  const count = validateExternalObservations(
+                    indicatorId,
+                    raw,
+                    parameters,
+                    dataset,
+                  );
+                  setPending({ name: file.name, raw, count });
+                } catch (error) {
+                  if (current === revision.current)
+                    setError(
+                      error instanceof Error
+                        ? error.message
+                        : "Falha ao importar observações.",
+                    );
+                } finally {
+                  if (current === revision.current) {
+                    setBusy(false);
+                    busyCallback.current(false);
+                    close.current?.focus();
+                  }
+                }
+              }}
+            />
+          </label>
+        </fieldset>
+      )}
+      {busy && <p role="status">Carregando fonte…</p>}
+      {pending && mode === "json" && (
+        <p role="status">{pending.count} observações prontas para seleção.</p>
+      )}
+      {error && <p role="alert">{error}</p>}
+    </SourceDialog>
   );
 }

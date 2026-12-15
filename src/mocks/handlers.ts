@@ -1,3 +1,8 @@
+import scalpingTutorial from "./scalpingTutorial.json";
+import {
+  validateScalpingObservations,
+  validateScalpingCoverage,
+} from "../scalpingSource";
 import type { StoredSource } from "../externalSourceApi";
 import { validateExternalObservations } from "../externalObservationSources";
 import { priceTargetMock } from "../priceTargetMock";
@@ -310,14 +315,17 @@ function storeDataset(
 function publishExternalDemo(
   source: Omit<StoredSource, "id" | "observation_count" | "synthetic">,
 ) {
-  const count = validateExternalObservations(
-    source.indicator_id,
-    source.snapshot_json ?? "[]",
-    {
-      contract_symbol: source.symbol,
-      quote_currency: source.currency ?? "USDT",
-    },
-  );
+  const count =
+    source.indicator_id === "SCALPING@1"
+      ? validateScalpingObservations(source.snapshot_json ?? "[]").length
+      : validateExternalObservations(
+          source.indicator_id,
+          source.snapshot_json ?? "[]",
+          {
+            contract_symbol: source.symbol,
+            quote_currency: source.currency ?? "USDT",
+          },
+        );
   const existing = store.externalSources.find(
     (item) =>
       item.indicator_id === source.indicator_id &&
@@ -333,13 +341,80 @@ function publishExternalDemo(
     observation_count: count,
     synthetic:
       source.source.startsWith("MOCK_PRICE_TARGET@1") ||
-      source.source.startsWith("MOCK_OPEN_INTEREST@1"),
+      source.source.startsWith("MOCK_OPEN_INTEREST@1") ||
+      source.source.startsWith("MOCK_SCALPING@1"),
   };
   store.externalSources.push(saved);
   save();
   return saved;
 }
 export const handlers = [
+  http.get(base + "/external-sources/scalping/coverage", ({ request }) => {
+    const params = new URL(request.url).searchParams;
+    const dataset = store.datasets.find(
+      (item) => item.id === params.get("dataset_id"),
+    );
+    if (!dataset) return errorResponse(404, "Dataset não encontrado.");
+    return HttpResponse.json({
+      mode: params.get("mode"),
+      symbol: dataset.symbol,
+      required: dataset.candle_count,
+      available: 0,
+      missing: dataset.candle_count,
+      first_missing_open_time_ms: dataset.first_open_time_ms,
+      method: "SPOT_TOP_BOOK_FLOW60S@1",
+    });
+  }),
+  http.get(base + "/external-sources/scalping/collection", ({ request }) => {
+    const params = new URL(request.url).searchParams;
+    return HttpResponse.json({
+      status: "IDLE",
+      mode: params.get("mode"),
+      symbol: params.get("symbol"),
+      observation_count: 0,
+    });
+  }),
+  http.post(base + "/external-sources/scalping/collection", () =>
+    errorResponse(
+      503,
+      "A coleta de mercado exige a API do CandleLab em execução. No modo de demonstração, use o tutorial Scalping 07.",
+    ),
+  ),
+  http.post(base + "/external-sources/scalping/collection/stop", () =>
+    HttpResponse.json({ status: "STOPPED", observation_count: 0 }),
+  ),
+  http.post(base + "/external-sources/scalping/spot", () =>
+    errorResponse(
+      422,
+      "Não há observações coletadas para todas as aberturas do dataset.",
+    ),
+  ),
+  http.post(base + "/external-sources/scalping-mock", async ({ request }) => {
+    const body = (await request.json()) as { dataset_id: string };
+    const dataset = store.datasets.find((d) => d.id === body.dataset_id);
+    if (!dataset) return errorResponse(404, "Dataset não encontrado.");
+    try {
+      if (dataset.symbol !== "BTCUSDT" || dataset.interval !== "1h")
+        throw new Error("A demonstração exige BTCUSDT/1h do tutorial 07.");
+      const raw = JSON.stringify(scalpingTutorial);
+      validateScalpingCoverage(raw, dataset);
+      return HttpResponse.json(
+        publishExternalDemo({
+          indicator_id: "SCALPING@1",
+          symbol: "BTCUSDT",
+          currency: "USDT",
+          name: "Demonstração — Scalping 07 · dados sintéticos",
+          source: "MOCK_SCALPING@1 — tutorial 07, dados sintéticos",
+          snapshot_json: raw,
+        }),
+      );
+    } catch (error) {
+      return errorResponse(
+        422,
+        error instanceof Error ? error.message : "Fonte inválida.",
+      );
+    }
+  }),
   http.get(base + "/external-sources", ({ request }) => {
     const url = new URL(request.url);
     const sources = store.externalSources.filter(

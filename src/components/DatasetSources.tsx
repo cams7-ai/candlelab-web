@@ -3,7 +3,7 @@ import { useDatasets } from "../datasetQueries";
 import { parseStringList } from "../analysis";
 import { datasetName, utc } from "../utils";
 import type { Dataset } from "../types";
-import { BinanceSourceDialog } from "./BinanceSourceDialog";
+import { CandleSourceDialog } from "./CandleSourceDialog";
 import { Icon } from "./Icon";
 import { PRIOR_DAY_PROFILE } from "../profileSource";
 import {
@@ -189,7 +189,7 @@ export function DatasetSources({
         </p>
       )}
       {requirement && (
-        <BinanceSourceDialog
+        <CandleSourceDialog
           requirement={requirement}
           existingDatasets={available}
           onClose={() => setSearchSymbol(undefined)}

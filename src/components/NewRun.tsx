@@ -1,3 +1,5 @@
+import { validateScalpingCoverage } from "../scalpingSource";
+import { ScalpingSources } from "./ScalpingSources";
 import {
   canonicalStrategies,
   strategyDefinitions,
@@ -207,6 +209,17 @@ export function NewRun({
     setImporting(false);
     setError(undefined);
   }
+  let missingScalpingSource = false;
+  if (mode === "strategy" && strategy?.id === "SCALPING@1" && query.data) {
+    try {
+      validateScalpingCoverage(
+        values.auxiliary_json ?? "[]",
+        query.data.dataset,
+      );
+    } catch {
+      missingScalpingSource = true;
+    }
+  }
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (
@@ -214,6 +227,7 @@ export function NewRun({
       existing ||
       busy ||
       importing ||
+      missingScalpingSource ||
       (mode === "analysis"
         ? missingAnalysisSources ||
           !analysisIndicators.length ||
@@ -825,144 +839,169 @@ export function NewRun({
                       )}
                     </section>
                   )}
-                  {!!strategy?.required_data?.length && (
-                    <p className="muted">
-                      <a href="/auxiliares-sinteticos.json" download>
-                        <Icon name="download" />
-                        Baixar exemplo auxiliar sintético
-                      </a>{" "}
-                      (somente para os 40 candles do arquivo
-                      candles-sinteticos.json; adapte aos timestamps do seu
-                      dataset).
-                    </p>
+                  {!!strategy?.required_data?.length &&
+                    strategy.id !== "SCALPING@1" && (
+                      <p className="muted">
+                        <a href="/auxiliares-sinteticos.json" download>
+                          <Icon name="download" />
+                          Baixar exemplo auxiliar sintético
+                        </a>{" "}
+                        (somente para os 40 candles do arquivo
+                        candles-sinteticos.json; adapte aos timestamps do seu
+                        dataset).
+                      </p>
+                    )}
+                  {strategy?.id === "SCALPING@1" && query.data && (
+                    <ScalpingSources
+                      key={strategy.id + query.data.dataset.id}
+                      dataset={query.data.dataset}
+                      value={values.auxiliary_json ?? "[]"}
+                      filename={auxiliaryFilename}
+                      onBusyChange={setImporting}
+                      onChange={(raw, name) => {
+                        setValues((previous) => ({
+                          ...previous,
+                          auxiliary_json: raw,
+                        }));
+                        setAuxiliaryFilename(name);
+                      }}
+                    />
                   )}
                   <div className="field-grid">
                     {strategy &&
-                      Object.entries(
-                        strategy!.parameters_schema.properties,
-                      ).map(([key, schema]) => (
-                        <label key={key}>
-                          {parameterLabel(key, strategy)}
-                          {schema.enum ? (
-                            <ParameterSelect
-                              label={parameterLabel(key, strategy)}
-                              schema={schema}
-                              value={String(
-                                values[key] ??
-                                  strategy.defaults[key] ??
-                                  schema.default ??
-                                  "",
-                              )}
-                              onChange={(value) =>
-                                setValues({ ...values, [key]: value })
-                              }
-                            />
-                          ) : schema.contentMediaType === "application/json" ? (
-                            <>
-                              <input
-                                key={strategy.id}
-                                type="file"
-                                accept=".json,application/json"
-                                aria-label="Importar dados auxiliares JSON"
-                                onChange={async (e) => {
-                                  const file = e.target.files?.[0];
-                                  if (!file) return;
-                                  const revision = ++importRevision.current;
-                                  setImporting(true);
-                                  try {
-                                    if (file.size > 8 * 1024 * 1024)
-                                      throw new Error(
-                                        "Arquivo auxiliar excede 8 MiB.",
-                                      );
-                                    const raw = await file.text();
-                                    if (revision !== importRevision.current)
-                                      return;
-                                    parameterValue(raw, schema);
-                                    setValues((previous) => ({
-                                      ...previous,
-                                      [key]: raw,
-                                    }));
-                                    setAuxiliaryFilename(file.name);
-                                    setError(undefined);
-                                  } catch (err) {
-                                    if (revision === importRevision.current)
-                                      setError(err);
-                                  } finally {
-                                    if (revision === importRevision.current)
-                                      setImporting(false);
-                                  }
-                                }}
+                      Object.entries(strategy!.parameters_schema.properties)
+                        .filter(
+                          ([key]) =>
+                            strategy.id !== "SCALPING@1" ||
+                            key !== "auxiliary_json",
+                        )
+                        .map(([key, schema]) => (
+                          <label key={key}>
+                            {parameterLabel(key, strategy)}
+                            {schema.enum ? (
+                              <ParameterSelect
+                                label={parameterLabel(key, strategy)}
+                                schema={schema}
+                                value={String(
+                                  values[key] ??
+                                    strategy.defaults[key] ??
+                                    schema.default ??
+                                    "",
+                                )}
+                                onChange={(value) =>
+                                  setValues({ ...values, [key]: value })
+                                }
                               />
-                              {auxiliaryFilename && (
-                                <small className="muted auxiliary-filename">
-                                  Arquivo carregado: {auxiliaryFilename}
-                                </small>
-                              )}
-                              <textarea
+                            ) : schema.contentMediaType ===
+                              "application/json" ? (
+                              <>
+                                <input
+                                  key={strategy.id}
+                                  type="file"
+                                  accept=".json,application/json"
+                                  aria-label="Importar dados auxiliares JSON"
+                                  onChange={async (e) => {
+                                    const file = e.target.files?.[0];
+                                    if (!file) return;
+                                    const revision = ++importRevision.current;
+                                    setImporting(true);
+                                    try {
+                                      if (file.size > 8 * 1024 * 1024)
+                                        throw new Error(
+                                          "Arquivo auxiliar excede 8 MiB.",
+                                        );
+                                      const raw = await file.text();
+                                      if (revision !== importRevision.current)
+                                        return;
+                                      parameterValue(raw, schema);
+                                      setValues((previous) => ({
+                                        ...previous,
+                                        [key]: raw,
+                                      }));
+                                      setAuxiliaryFilename(file.name);
+                                      setError(undefined);
+                                    } catch (err) {
+                                      if (revision === importRevision.current)
+                                        setError(err);
+                                    } finally {
+                                      if (revision === importRevision.current)
+                                        setImporting(false);
+                                    }
+                                  }}
+                                />
+                                {auxiliaryFilename && (
+                                  <small className="muted auxiliary-filename">
+                                    Arquivo carregado: {auxiliaryFilename}
+                                  </small>
+                                )}
+                                <textarea
+                                  required
+                                  aria-label="Dados auxiliares JSON"
+                                  rows={8}
+                                  value={
+                                    values[key] ??
+                                    String(strategy.defaults[key] ?? "[]")
+                                  }
+                                  onChange={(e) => {
+                                    importRevision.current += 1;
+                                    setImporting(false);
+                                    setValues({
+                                      ...values,
+                                      [key]: e.target.value,
+                                    });
+                                  }}
+                                />
+                              </>
+                            ) : (
+                              <input
                                 required
-                                aria-label="Dados auxiliares JSON"
-                                rows={8}
+                                inputMode={
+                                  schema.type === "integer"
+                                    ? "numeric"
+                                    : "decimal"
+                                }
                                 value={
                                   values[key] ??
-                                  String(strategy.defaults[key] ?? "[]")
+                                  String(
+                                    strategy.defaults[key] ??
+                                      schema.default ??
+                                      "",
+                                  )
                                 }
-                                onChange={(e) => {
-                                  importRevision.current += 1;
-                                  setImporting(false);
+                                onChange={(e) =>
                                   setValues({
                                     ...values,
                                     [key]: e.target.value,
-                                  });
-                                }}
+                                  })
+                                }
                               />
-                            </>
-                          ) : (
-                            <input
-                              required
-                              inputMode={
-                                schema.type === "integer"
-                                  ? "numeric"
-                                  : "decimal"
-                              }
-                              value={
-                                values[key] ??
-                                String(
-                                  strategy.defaults[key] ??
-                                    schema.default ??
-                                    "",
-                                )
-                              }
-                              onChange={(e) =>
-                                setValues({ ...values, [key]: e.target.value })
-                              }
-                            />
-                          )}
-                          <small className="muted">
-                            {schema.contentMediaType === "application/json"
-                              ? "Lista JSON · snapshot persistido no processamento"
-                              : schema.enum
-                                ? "Opção"
-                                : schema.type === "integer"
-                                  ? "Inteiro"
-                                  : "Decimal"}
-                            {schema.description
-                              ? ` · ${schema.description}`
-                              : ""}
-                            {schema["x-min"] != null
-                              ? ` · mínimo ${schema["x-min"]}`
-                              : ""}
-                            {schema["x-max"] != null
-                              ? ` · máximo ${schema["x-max"]}`
-                              : ""}
-                            {schema.minimum != null
-                              ? ` · mínimo ${schema.minimum}`
-                              : ""}
-                            {schema.maximum != null
-                              ? ` · máximo ${schema.maximum}`
-                              : ""}
-                          </small>
-                        </label>
-                      ))}
+                            )}
+                            <small className="muted">
+                              {schema.contentMediaType === "application/json"
+                                ? "Lista JSON · snapshot persistido no processamento"
+                                : schema.enum
+                                  ? "Opção"
+                                  : schema.type === "integer"
+                                    ? "Inteiro"
+                                    : "Decimal"}
+                              {schema.description
+                                ? ` · ${schema.description}`
+                                : ""}
+                              {schema["x-min"] != null
+                                ? ` · mínimo ${schema["x-min"]}`
+                                : ""}
+                              {schema["x-max"] != null
+                                ? ` · máximo ${schema["x-max"]}`
+                                : ""}
+                              {schema.minimum != null
+                                ? ` · mínimo ${schema.minimum}`
+                                : ""}
+                              {schema.maximum != null
+                                ? ` · máximo ${schema.maximum}`
+                                : ""}
+                            </small>
+                          </label>
+                        ))}
                   </div>
                 </>
               )}
@@ -999,6 +1038,7 @@ export function NewRun({
                   disabled={
                     busy ||
                     importing ||
+                    missingScalpingSource ||
                     (mode === "combination" &&
                       (compatibility.loading || !!compatibility.error)) ||
                     (mode === "analysis"
