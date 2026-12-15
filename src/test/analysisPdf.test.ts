@@ -189,6 +189,59 @@ it("inclui barras OHLCV e Volume 24h no PDF com escalas independentes", () => {
   expect(text).toContain("Eixo direito: Volume");
   expect(JSON.stringify(f)).toBe(before);
 });
+it.each(["analysis", "backtest"] as const)(
+  "mantém volume abaixo dos candles com stops sobrepostos no PDF de %s",
+  (kind) => {
+    const f = fixture(20);
+    f.run = {
+      ...f.run,
+      kind,
+      strategy_id:
+        kind === "backtest" ? "TV_TECHNICAL_RATINGS@2" : f.run.strategy_id,
+      summary: kind === "backtest" ? runs[0].summary : null,
+      series_metadata: {
+        protective_stop: { ...line, label: "Stop de proteção" },
+        trailing_stop: { ...line, label: "Stop móvel" },
+      },
+    };
+    f.source.forEach((c, i) => (c.base_volume = String(i * 10)));
+    f.points.forEach(
+      (p) => (p.values = { protective_stop: "100", trailing_stop: "110" }),
+    );
+    const pdf = buildRunPdf({
+      session,
+      dataset: f.data,
+      run: f.run,
+      candles: f.source,
+      indicators: f.points,
+      events: [],
+      equity: [],
+      strategyName: "Stops e volume",
+      volumeEnabled: true,
+    });
+    const pages = (pdf.internal.pages as unknown as string[][])
+      .slice(1)
+      .map((page) => page.join("\n"));
+    const chartIndex = pages.findIndex((page) =>
+      page.includes(
+        kind === "backtest"
+          ? "Candles e operações executadas"
+          : "Candles da análise",
+      ),
+    );
+    expect(chartIndex).toBeGreaterThanOrEqual(0);
+    expect(pages[chartIndex]).toContain("Indicadores técnicos sobrepostos");
+    expect(pages[chartIndex]).toContain("Volume por candle e indicadores");
+    expect(pages[chartIndex]).toContain("Indicadores técnicos - 1/2");
+    const statisticsIndex = pages.findIndex((page) =>
+      page.includes("Estatísticas dos indicadores - 2/2"),
+    );
+    expect(statisticsIndex).toBeGreaterThan(chartIndex);
+    expect(pages[statisticsIndex]).toContain("protective_stop");
+    expect(pages[statisticsIndex]).toContain("trailing_stop");
+  },
+);
+
 it("mantém ADL independente e evita duplicar a saída de VOLUME no relatório", () => {
   const f = fixture(3);
   f.run.parameters.indicators_json = JSON.stringify({

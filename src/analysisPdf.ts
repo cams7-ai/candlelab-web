@@ -931,13 +931,19 @@ export function drawAnalysisPdf(
       ),
     );
   let contentY: number | undefined;
-  let overlayY = layout?.overlayStatisticsY;
-  if (overlayY !== undefined) {
+  const overlayY = layout?.overlayStatisticsY;
+  const overlayStatistics = (top: number) => {
+    let end = top;
     model.panels.forEach((panel, index) => {
-      if (isPdfPriceOverlay(panel))
-        contentY = overlayY = statistics(panel, index, overlayY!) + 6;
+      if (isPdfPriceOverlay(panel)) end = statistics(panel, index, end) + 6;
     });
-  }
+    return end;
+  };
+  if (overlayY !== undefined && layout?.firstPanelY === undefined)
+    contentY = overlayStatistics(overlayY);
+  const firstChartPanelIndex = model.panels.findIndex(
+    (panel) => overlayY === undefined || !isPdfPriceOverlay(panel),
+  );
   model.panels.forEach((panel, panelIndex) => {
     if (layout?.overlayStatisticsY !== undefined && isPdfPriceOverlay(panel))
       return;
@@ -951,7 +957,8 @@ export function drawAnalysisPdf(
     const description = panel.secondary
       ? `${volumeTitle} | Eixo esquerdo: ${units[panel.secondary.unit] ?? panel.secondary.unit} | Eixo direito: ${panelUnit}`
       : `${panel.pane === "price" ? "Indicadores de preço" : panel.pane === "volume_bars" ? volumeTitle : [...new Set(panel.series.map((s) => s.descriptor.label))].join(" / ")} | Unidade: ${panelUnit}${panel.series.some((s) => s.dailyBlocked) ? " | 0 liberado / 1 bloqueado" : ""}`;
-    let inline = layout?.firstPanelY !== undefined && panelIndex === 0;
+    let inline =
+      layout?.firstPanelY !== undefined && panelIndex === firstChartPanelIndex;
     doc.setFontSize(7);
     const inlineDescriptionHeight =
       doc.splitTextToSize(plain(description), width - margin * 2).length * 3.5;
@@ -1155,6 +1162,12 @@ export function drawAnalysisPdf(
     } else {
       contentY = statistics(panel, panelIndex, top + h + 14) + 6;
     }
+    if (
+      overlayY !== undefined &&
+      layout?.firstPanelY !== undefined &&
+      panelIndex === firstChartPanelIndex
+    )
+      contentY = overlayStatistics(contentY);
   });
   if (model.origins.length) {
     if (contentY === undefined) {

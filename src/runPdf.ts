@@ -641,7 +641,11 @@ export function buildRunPdf(report: RunReport) {
       .flatMap((panel) => panel.series)
       .filter((series) => !hiddenSceneKeys.has(series.key)) ?? [];
   const hasOverlays = overlaySeries.length > 0 || scene.shapes.length > 0;
-  const combinedCharts = !!indicatorModel?.panels.length && !hasOverlays;
+  const combinedCharts = !!indicatorModel?.panels.some(
+    (panel) =>
+      !isPdfPriceOverlay(panel) &&
+      (!hasOverlays || panel.pane === "volume_bars"),
+  );
   const tradeMarkers = analysis
     ? []
     : preparePdfTradeMarkers(
@@ -657,12 +661,12 @@ export function buildRunPdf(report: RunReport) {
   const top = 47;
   const chartWidth = width - margin - left;
   // Give candles priority, including when a compact study shares their page.
-  const chartHeight = hasOverlays
-    ? isAnalysis(run)
-      ? 80
-      : 70
-    : combinedCharts
-      ? chartPaneHeights.price * 0.16
+  const chartHeight = combinedCharts
+    ? chartPaneHeights.price * 0.16
+    : hasOverlays
+      ? isAnalysis(run)
+        ? 80
+        : 70
       : 96;
   const chartEnd = top + chartHeight;
   if (bars.length) {
@@ -816,11 +820,10 @@ export function buildRunPdf(report: RunReport) {
   } else text("Nenhum candle disponível.", margin, 50);
   y = 180;
   if (indicatorModel) {
-    const panelLayout = hasOverlays
-      ? { overlayStatisticsY: chartEnd + 31 }
-      : combinedCharts
-        ? { firstPanelY: chartEnd + 29 }
-        : undefined;
+    const panelLayout = {
+      ...(hasOverlays ? { overlayStatisticsY: chartEnd + 31 } : {}),
+      ...(combinedCharts ? { firstPanelY: chartEnd + 29 } : {}),
+    };
     drawAnalysisPdf(
       doc,
       indicatorModel,
