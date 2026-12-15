@@ -4,7 +4,7 @@ import type { Strategy } from "../types";
 export const ruleUpdates: Strategy[] = [
   {
     id: "BOLLINGER_RECOVERY@2",
-    name: "Recuperação Bollinger — corrigida (v2)",
+    name: "Recuperação Bollinger",
     parameters_schema: {
       additionalProperties: false,
       properties: {
@@ -53,7 +53,7 @@ export const ruleUpdates: Strategy[] = [
   },
   {
     id: "MEAN_REVERSION@2",
-    name: "Mean Reversion — corrigida (v2)",
+    name: "Mean Reversion",
     parameters_schema: {
       additionalProperties: false,
       properties: {
@@ -119,7 +119,7 @@ export const ruleUpdates: Strategy[] = [
   },
   {
     id: "RSI_BOLLINGER@2",
-    name: "RSI + Bollinger Bands — corrigida (v2)",
+    name: "RSI + Bollinger Bands",
     parameters_schema: {
       additionalProperties: false,
       properties: {
@@ -195,7 +195,7 @@ export const ruleUpdates: Strategy[] = [
   },
   {
     id: "RANKING_CONFIRMATION@2",
-    name: "Seleção por ranking — corrigida (v2)",
+    name: "Seleção por ranking",
     parameters_schema: {
       additionalProperties: false,
       properties: {
@@ -252,7 +252,7 @@ export const ruleUpdates: Strategy[] = [
   },
   {
     id: "MOMENTUM_RANKING@2",
-    name: "Momentum + Ranking de moedas — corrigida (v2)",
+    name: "Momentum + Ranking de moedas",
     parameters_schema: {
       additionalProperties: false,
       properties: {

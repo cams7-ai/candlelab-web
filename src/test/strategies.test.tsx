@@ -55,7 +55,7 @@ it("lista o catálogo completo e cadastros, com busca sem acentos e filtros", as
   );
   expect(
     screen.getByRole("link", {
-      name: "Recuperação Bollinger — corrigida (v2)",
+      name: "Recuperação Bollinger",
     }),
   ).toBeInTheDocument();
   expect(
