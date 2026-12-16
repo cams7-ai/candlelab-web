@@ -76,7 +76,7 @@ it("edita e envia snapshot auxiliar preservando os decimais", async () => {
 
 it("importa arquivo JSON e mostra erro antes de enviar conteúdo inválido", async () => {
   render(<NewRun id="demo-session" navigate={vi.fn()} />);
-  await selectRunStrategy("ARBITRAGE@1");
+  await selectRunStrategy("MACHINE_LEARNING@1");
   const file = new File(
     ['[{"open_time_ms":1787097600000,"bid":"100"}]'],
     "aux.json",
@@ -106,7 +106,7 @@ it("importa arquivo JSON e mostra erro antes de enviar conteúdo inválido", asy
   expect(
     screen.queryByLabelText("Dados auxiliares JSON"),
   ).not.toBeInTheDocument();
-  await selectRunStrategy("ARBITRAGE@1");
+  await selectRunStrategy("MACHINE_LEARNING@1");
   expect(
     screen.queryByText("Arquivo carregado: aux.json"),
   ).not.toBeInTheDocument();
@@ -137,11 +137,23 @@ it("persiste o nome do arquivo importado e o exibe ao reabrir o detalhe", async 
     type: "application/json",
   });
   Object.defineProperty(file, "text", { value: async () => raw });
+  await waitFor(() =>
+    expect(
+      screen.getByRole("button", { name: /Carregar fonte/ }),
+    ).toBeEnabled(),
+  );
+  await userEvent.click(screen.getByRole("button", { name: /Carregar fonte/ }));
+  await userEvent.click(screen.getByRole("button", { name: "Enviar JSON" }));
   await userEvent.upload(
-    screen.getByLabelText("Importar dados auxiliares JSON"),
+    screen.getByLabelText("Arquivo de observações JSON"),
     file,
   );
-  await screen.findByText("Arquivo carregado: arbitragem-btc.json");
+  await userEvent.click(
+    screen.getByRole("button", { name: "Selecionar fonte" }),
+  );
+  await waitFor(() =>
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+  );
   await userEvent.click(
     screen.getByRole("button", { name: /Iniciar processamento/ }),
   );

@@ -1,4 +1,4 @@
-import { validateScalpingObservations } from "../scalpingSource";
+import { validateStrategyObservations } from "../strategyObservations";
 import type { StoredSource } from "../externalSourceApi";
 import { validateExternalObservations } from "../externalObservationSources";
 import { priceTargetMock } from "../priceTargetMock";
@@ -311,17 +311,19 @@ function storeDataset(
 function publishExternalDemo(
   source: Omit<StoredSource, "id" | "observation_count" | "synthetic">,
 ) {
-  const count =
-    source.indicator_id === "SCALPING@1"
-      ? validateScalpingObservations(source.snapshot_json ?? "[]").length
-      : validateExternalObservations(
-          source.indicator_id,
-          source.snapshot_json ?? "[]",
-          {
-            contract_symbol: source.symbol,
-            quote_currency: source.currency ?? "USDT",
-          },
-        );
+  const count = ["SCALPING@1", "ARBITRAGE@1"].includes(source.indicator_id)
+    ? validateStrategyObservations(
+        source.snapshot_json ?? "[]",
+        source.indicator_id === "ARBITRAGE@1",
+      ).length
+    : validateExternalObservations(
+        source.indicator_id,
+        source.snapshot_json ?? "[]",
+        {
+          contract_symbol: source.symbol,
+          quote_currency: source.currency ?? "USDT",
+        },
+      );
   const existing = store.externalSources.find(
     (item) =>
       item.indicator_id === source.indicator_id &&
@@ -338,7 +340,8 @@ function publishExternalDemo(
     synthetic:
       source.source.startsWith("MOCK_PRICE_TARGET@1") ||
       source.source.startsWith("MOCK_OPEN_INTEREST@1") ||
-      source.source.startsWith("MOCK_SCALPING@1"),
+      source.source.startsWith("MOCK_SCALPING@1") ||
+      source.source.startsWith("MOCK_ARBITRAGE@1"),
   };
   store.externalSources.push(saved);
   save();
@@ -380,6 +383,46 @@ export const handlers = [
     HttpResponse.json({ status: "STOPPED", observation_count: 0 }),
   ),
   http.post(base + "/external-sources/scalping/spot", () =>
+    errorResponse(
+      422,
+      "Não há observações coletadas para todas as aberturas do dataset.",
+    ),
+  ),
+  http.get(base + "/external-sources/arbitrage/coverage", ({ request }) => {
+    const params = new URL(request.url).searchParams;
+    const dataset = store.datasets.find(
+      (item) => item.id === params.get("dataset_id"),
+    );
+    if (!dataset) return errorResponse(404, "Dataset não encontrado.");
+    return HttpResponse.json({
+      mode: params.get("mode"),
+      symbol: dataset.symbol,
+      required: dataset.candle_count,
+      available: 0,
+      missing: dataset.candle_count,
+      first_missing_open_time_ms: dataset.first_open_time_ms,
+      method: "ARBITRAGE_TWO_BOOKS@1",
+    });
+  }),
+  http.get(base + "/external-sources/arbitrage/collection", ({ request }) => {
+    const params = new URL(request.url).searchParams;
+    return HttpResponse.json({
+      status: "IDLE",
+      mode: params.get("mode"),
+      symbol: params.get("symbol"),
+      observation_count: 0,
+    });
+  }),
+  http.post(base + "/external-sources/arbitrage/collection", () =>
+    errorResponse(
+      503,
+      "A coleta exige a API do CandleLab em execução. Para demonstração, configure a fonte REST/WebSocket na API ou importe observações JSON.",
+    ),
+  ),
+  http.post(base + "/external-sources/arbitrage/collection/stop", () =>
+    HttpResponse.json({ status: "STOPPED", observation_count: 0 }),
+  ),
+  http.post(base + "/external-sources/arbitrage/spot", () =>
     errorResponse(
       422,
       "Não há observações coletadas para todas as aberturas do dataset.",

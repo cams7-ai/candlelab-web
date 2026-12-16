@@ -1,0 +1,815 @@
+{
+  "uuid": "deab0c22-2339-5041-ab40-616ad7fe9b51",
+  "lastMigration": 33,
+  "name": "CandleLab — Arbitragem 08 HTTP/WebSocket (SINTÉTICO)",
+  "endpointPrefix": "",
+  "latency": 0,
+  "port": 3004,
+  "hostname": "127.0.0.1",
+  "folders": [],
+  "routes": [
+    {
+      "uuid": "b96d27b4-c7d2-5827-af44-8d4b72d68070",
+      "type": "http",
+      "documentation": "Replay sintético do tutorial 08; relógio simulado, datas originais.",
+      "method": "get",
+      "endpoint": "v1/mock-info",
+      "responses": [
+        {
+          "uuid": "9a950561-c50b-506d-a72a-a1a761feeb0e",
+          "body": "{\"synthetic\": true, \"symbol\": \"BTCUSDT\", \"markets\": [\"A\", \"B\"], \"replay\": {\"protocol\": \"ARBITRAGE_REPLAY@1\", \"fixture\": \"ARBITRAGE_08\", \"sha256\": \"bfe5b8089e12a7c6788f5cd9669df3cd0e4dabe44e030b11acc49b8db5ee59b2\", \"open_times_ms\": [1768176000000, 1768179600000, 1768183200000, 1768186800000, 1768190400000, 1768194000000, 1768197600000, 1768201200000, 1768204800000, 1768208400000, 1768212000000, 1768215600000, 1768219200000, 1768222800000, 1768226400000, 1768230000000, 1768233600000, 1768237200000, 1768240800000, 1768244400000, 1768248000000, 1768251600000, 1768255200000, 1768258800000, 1768262400000, 1768266000000, 1768269600000, 1768273200000, 1768276800000, 1768280400000, 1768284000000, 1768287600000, 1768291200000, 1768294800000, 1768298400000, 1768302000000, 1768305600000, 1768309200000, 1768312800000, 1768316400000, 1768320000000, 1768323600000, 1768327200000, 1768330800000, 1768334400000, 1768338000000, 1768341600000, 1768345200000, 1768348800000, 1768352400000, 1768356000000, 1768359600000, 1768363200000, 1768366800000, 1768370400000, 1768374000000, 1768377600000, 1768381200000, 1768384800000, 1768388400000, 1768392000000, 1768395600000, 1768399200000, 1768402800000, 1768406400000, 1768410000000]}}",
+          "latency": 0,
+          "statusCode": 200,
+          "label": "Arbitragem 08 — sintético",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "X-CandleLab-Synthetic",
+              "value": "true"
+            }
+          ],
+          "bodyType": "INLINE",
+          "filePath": "",
+          "databucketID": "",
+          "sendFileAsBody": false,
+          "rules": [],
+          "rulesOperator": "AND",
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "default": true,
+          "crudKey": "id",
+          "callbacks": []
+        }
+      ],
+      "responseMode": null,
+      "streamingMode": null,
+      "streamingInterval": 0
+    },
+    {
+      "uuid": "1785861f-324d-5c95-b19f-410e539a2378",
+      "type": "http",
+      "documentation": "Replay sintético do tutorial 08; relógio simulado, datas originais.",
+      "method": "get",
+      "endpoint": "a/api/v3/depth",
+      "responses": [
+        {
+          "uuid": "e6a49668-7bf7-5b1b-a508-f8a69c65e831",
+          "body": "{{#if (dataRaw 'arbitrage08-a' (concat (queryParam 'openTime' '0') '.book'))}}{{{data 'arbitrage08-a' (concat (queryParam 'openTime' '0') '.book')}}}{{else}}{\"code\":\"INVALID_OPENING\"}{{/if}}",
+          "latency": 0,
+          "statusCode": 200,
+          "label": "Arbitragem 08 — sintético",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "X-CandleLab-Synthetic",
+              "value": "true"
+            }
+          ],
+          "bodyType": "INLINE",
+          "filePath": "",
+          "databucketID": "",
+          "sendFileAsBody": false,
+          "rules": [
+            {
+              "target": "query",
+              "modifier": "sha256",
+              "value": "bfe5b8089e12a7c6788f5cd9669df3cd0e4dabe44e030b11acc49b8db5ee59b2",
+              "operator": "equals",
+              "invert": false
+            },
+            {
+              "target": "query",
+              "modifier": "symbol",
+              "value": "BTCUSDT",
+              "operator": "equals",
+              "invert": false
+            }
+          ],
+          "rulesOperator": "AND",
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "default": false,
+          "crudKey": "id",
+          "callbacks": []
+        },
+        {
+          "uuid": "929d3af6-2f51-5d9e-8380-89aef3303e12",
+          "body": "{\"code\":\"INVALID_REPLAY_REQUEST\",\"synthetic\":true}",
+          "latency": 0,
+          "statusCode": 400,
+          "label": "Arbitragem 08 — sintético",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "X-CandleLab-Synthetic",
+              "value": "true"
+            }
+          ],
+          "bodyType": "INLINE",
+          "filePath": "",
+          "databucketID": "",
+          "sendFileAsBody": false,
+          "rules": [],
+          "rulesOperator": "AND",
+          "disableTemplating": true,
+          "fallbackTo404": false,
+          "default": true,
+          "crudKey": "id",
+          "callbacks": []
+        }
+      ],
+      "responseMode": null,
+      "streamingMode": null,
+      "streamingInterval": 0
+    },
+    {
+      "uuid": "35aa3eff-4d46-589c-8951-e59f0f548836",
+      "type": "http",
+      "documentation": "Replay sintético do tutorial 08; relógio simulado, datas originais.",
+      "method": "get",
+      "endpoint": "a/api/v3/ticker/bookTicker",
+      "responses": [
+        {
+          "uuid": "b2c81f91-bd1a-52e6-8e3e-0022f6600bcb",
+          "body": "{{#if (dataRaw 'arbitrage08-a' (concat (queryParam 'openTime' '0') '.ticker'))}}{{{data 'arbitrage08-a' (concat (queryParam 'openTime' '0') '.ticker')}}}{{else}}{\"code\":\"INVALID_OPENING\"}{{/if}}",
+          "latency": 0,
+          "statusCode": 200,
+          "label": "Arbitragem 08 — sintético",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "X-CandleLab-Synthetic",
+              "value": "true"
+            }
+          ],
+          "bodyType": "INLINE",
+          "filePath": "",
+          "databucketID": "",
+          "sendFileAsBody": false,
+          "rules": [
+            {
+              "target": "query",
+              "modifier": "sha256",
+              "value": "bfe5b8089e12a7c6788f5cd9669df3cd0e4dabe44e030b11acc49b8db5ee59b2",
+              "operator": "equals",
+              "invert": false
+            },
+            {
+              "target": "query",
+              "modifier": "symbol",
+              "value": "BTCUSDT",
+              "operator": "equals",
+              "invert": false
+            }
+          ],
+          "rulesOperator": "AND",
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "default": false,
+          "crudKey": "id",
+          "callbacks": []
+        },
+        {
+          "uuid": "1e8e9f12-4503-5723-b497-240f61a6de9b",
+          "body": "{\"code\":\"INVALID_REPLAY_REQUEST\",\"synthetic\":true}",
+          "latency": 0,
+          "statusCode": 400,
+          "label": "Arbitragem 08 — sintético",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "X-CandleLab-Synthetic",
+              "value": "true"
+            }
+          ],
+          "bodyType": "INLINE",
+          "filePath": "",
+          "databucketID": "",
+          "sendFileAsBody": false,
+          "rules": [],
+          "rulesOperator": "AND",
+          "disableTemplating": true,
+          "fallbackTo404": false,
+          "default": true,
+          "crudKey": "id",
+          "callbacks": []
+        }
+      ],
+      "responseMode": null,
+      "streamingMode": null,
+      "streamingInterval": 0
+    },
+    {
+      "uuid": "d821956e-e280-5449-9050-a85122b5ca1e",
+      "type": "ws",
+      "documentation": "Replay sintético do tutorial 08; relógio simulado, datas originais.",
+      "method": "get",
+      "endpoint": "a/ws/btcusdt@depth",
+      "responses": [
+        {
+          "uuid": "fb0491f1-ead7-535f-9941-03e2053b7843",
+          "body": "{{#if (dataRaw 'arbitrage08-a' (concat (body 'open_time_ms' '0') '.depth'))}}{{{data 'arbitrage08-a' (concat (body 'open_time_ms' '0') '.depth')}}}{{else}}{\"code\":\"INVALID_OPENING\"}{{/if}}",
+          "latency": 0,
+          "statusCode": 200,
+          "label": "Arbitragem 08 — sintético",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "X-CandleLab-Synthetic",
+              "value": "true"
+            }
+          ],
+          "bodyType": "INLINE",
+          "filePath": "",
+          "databucketID": "",
+          "sendFileAsBody": false,
+          "rules": [
+            {
+              "target": "query",
+              "modifier": "sha256",
+              "value": "bfe5b8089e12a7c6788f5cd9669df3cd0e4dabe44e030b11acc49b8db5ee59b2",
+              "operator": "equals",
+              "invert": false
+            },
+            {
+              "target": "query",
+              "modifier": "symbol",
+              "value": "BTCUSDT",
+              "operator": "equals",
+              "invert": false
+            },
+            {
+              "target": "query",
+              "modifier": "replay",
+              "value": "ARBITRAGE_08",
+              "operator": "equals",
+              "invert": false
+            }
+          ],
+          "rulesOperator": "AND",
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "default": false,
+          "crudKey": "id",
+          "callbacks": []
+        },
+        {
+          "uuid": "a123cac9-e3bd-53ed-ae9d-d84343effd56",
+          "body": "{\"code\":\"INVALID_REPLAY_REQUEST\",\"synthetic\":true}",
+          "latency": 0,
+          "statusCode": 400,
+          "label": "Arbitragem 08 — sintético",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "X-CandleLab-Synthetic",
+              "value": "true"
+            }
+          ],
+          "bodyType": "INLINE",
+          "filePath": "",
+          "databucketID": "",
+          "sendFileAsBody": false,
+          "rules": [],
+          "rulesOperator": "AND",
+          "disableTemplating": true,
+          "fallbackTo404": false,
+          "default": true,
+          "crudKey": "id",
+          "callbacks": []
+        }
+      ],
+      "responseMode": null,
+      "streamingMode": null,
+      "streamingInterval": 0
+    },
+    {
+      "uuid": "7045e60d-2f30-5ce9-8efc-06d85d08ae08",
+      "type": "ws",
+      "documentation": "Replay sintético do tutorial 08; relógio simulado, datas originais.",
+      "method": "get",
+      "endpoint": "a/ws/btcusdt@bookTicker",
+      "responses": [
+        {
+          "uuid": "344d62fa-f5d7-5945-8374-8ee849d9cb3d",
+          "body": "{{#if (dataRaw 'arbitrage08-a' (concat (body 'open_time_ms' '0') '.tick'))}}{{{data 'arbitrage08-a' (concat (body 'open_time_ms' '0') '.tick')}}}{{else}}{\"code\":\"INVALID_OPENING\"}{{/if}}",
+          "latency": 0,
+          "statusCode": 200,
+          "label": "Arbitragem 08 — sintético",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "X-CandleLab-Synthetic",
+              "value": "true"
+            }
+          ],
+          "bodyType": "INLINE",
+          "filePath": "",
+          "databucketID": "",
+          "sendFileAsBody": false,
+          "rules": [
+            {
+              "target": "query",
+              "modifier": "sha256",
+              "value": "bfe5b8089e12a7c6788f5cd9669df3cd0e4dabe44e030b11acc49b8db5ee59b2",
+              "operator": "equals",
+              "invert": false
+            },
+            {
+              "target": "query",
+              "modifier": "symbol",
+              "value": "BTCUSDT",
+              "operator": "equals",
+              "invert": false
+            },
+            {
+              "target": "query",
+              "modifier": "replay",
+              "value": "ARBITRAGE_08",
+              "operator": "equals",
+              "invert": false
+            }
+          ],
+          "rulesOperator": "AND",
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "default": false,
+          "crudKey": "id",
+          "callbacks": []
+        },
+        {
+          "uuid": "30bb1dbb-524f-5283-99cf-7ed28849f510",
+          "body": "{\"code\":\"INVALID_REPLAY_REQUEST\",\"synthetic\":true}",
+          "latency": 0,
+          "statusCode": 400,
+          "label": "Arbitragem 08 — sintético",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "X-CandleLab-Synthetic",
+              "value": "true"
+            }
+          ],
+          "bodyType": "INLINE",
+          "filePath": "",
+          "databucketID": "",
+          "sendFileAsBody": false,
+          "rules": [],
+          "rulesOperator": "AND",
+          "disableTemplating": true,
+          "fallbackTo404": false,
+          "default": true,
+          "crudKey": "id",
+          "callbacks": []
+        }
+      ],
+      "responseMode": null,
+      "streamingMode": null,
+      "streamingInterval": 0
+    },
+    {
+      "uuid": "5e23ae8e-fbd6-5cf3-8d08-db0ed6e1865f",
+      "type": "http",
+      "documentation": "Replay sintético do tutorial 08; relógio simulado, datas originais.",
+      "method": "get",
+      "endpoint": "b/api/v3/depth",
+      "responses": [
+        {
+          "uuid": "e5354a3f-c23f-5a59-bceb-518093b93c15",
+          "body": "{{#if (dataRaw 'arbitrage08-b' (concat (queryParam 'openTime' '0') '.book'))}}{{{data 'arbitrage08-b' (concat (queryParam 'openTime' '0') '.book')}}}{{else}}{\"code\":\"INVALID_OPENING\"}{{/if}}",
+          "latency": 0,
+          "statusCode": 200,
+          "label": "Arbitragem 08 — sintético",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "X-CandleLab-Synthetic",
+              "value": "true"
+            }
+          ],
+          "bodyType": "INLINE",
+          "filePath": "",
+          "databucketID": "",
+          "sendFileAsBody": false,
+          "rules": [
+            {
+              "target": "query",
+              "modifier": "sha256",
+              "value": "bfe5b8089e12a7c6788f5cd9669df3cd0e4dabe44e030b11acc49b8db5ee59b2",
+              "operator": "equals",
+              "invert": false
+            },
+            {
+              "target": "query",
+              "modifier": "symbol",
+              "value": "BTCUSDT",
+              "operator": "equals",
+              "invert": false
+            }
+          ],
+          "rulesOperator": "AND",
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "default": false,
+          "crudKey": "id",
+          "callbacks": []
+        },
+        {
+          "uuid": "ca0fcf6f-e9ee-516e-82b9-5fba043712bd",
+          "body": "{\"code\":\"INVALID_REPLAY_REQUEST\",\"synthetic\":true}",
+          "latency": 0,
+          "statusCode": 400,
+          "label": "Arbitragem 08 — sintético",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "X-CandleLab-Synthetic",
+              "value": "true"
+            }
+          ],
+          "bodyType": "INLINE",
+          "filePath": "",
+          "databucketID": "",
+          "sendFileAsBody": false,
+          "rules": [],
+          "rulesOperator": "AND",
+          "disableTemplating": true,
+          "fallbackTo404": false,
+          "default": true,
+          "crudKey": "id",
+          "callbacks": []
+        }
+      ],
+      "responseMode": null,
+      "streamingMode": null,
+      "streamingInterval": 0
+    },
+    {
+      "uuid": "8653fbf2-4e08-571e-bb23-31a4291b4d82",
+      "type": "http",
+      "documentation": "Replay sintético do tutorial 08; relógio simulado, datas originais.",
+      "method": "get",
+      "endpoint": "b/api/v3/ticker/bookTicker",
+      "responses": [
+        {
+          "uuid": "f8359ee2-f2bf-56f4-84d9-8a2826a691c0",
+          "body": "{{#if (dataRaw 'arbitrage08-b' (concat (queryParam 'openTime' '0') '.ticker'))}}{{{data 'arbitrage08-b' (concat (queryParam 'openTime' '0') '.ticker')}}}{{else}}{\"code\":\"INVALID_OPENING\"}{{/if}}",
+          "latency": 0,
+          "statusCode": 200,
+          "label": "Arbitragem 08 — sintético",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "X-CandleLab-Synthetic",
+              "value": "true"
+            }
+          ],
+          "bodyType": "INLINE",
+          "filePath": "",
+          "databucketID": "",
+          "sendFileAsBody": false,
+          "rules": [
+            {
+              "target": "query",
+              "modifier": "sha256",
+              "value": "bfe5b8089e12a7c6788f5cd9669df3cd0e4dabe44e030b11acc49b8db5ee59b2",
+              "operator": "equals",
+              "invert": false
+            },
+            {
+              "target": "query",
+              "modifier": "symbol",
+              "value": "BTCUSDT",
+              "operator": "equals",
+              "invert": false
+            }
+          ],
+          "rulesOperator": "AND",
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "default": false,
+          "crudKey": "id",
+          "callbacks": []
+        },
+        {
+          "uuid": "eb3eb869-10b1-52c3-a189-339934f4da03",
+          "body": "{\"code\":\"INVALID_REPLAY_REQUEST\",\"synthetic\":true}",
+          "latency": 0,
+          "statusCode": 400,
+          "label": "Arbitragem 08 — sintético",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "X-CandleLab-Synthetic",
+              "value": "true"
+            }
+          ],
+          "bodyType": "INLINE",
+          "filePath": "",
+          "databucketID": "",
+          "sendFileAsBody": false,
+          "rules": [],
+          "rulesOperator": "AND",
+          "disableTemplating": true,
+          "fallbackTo404": false,
+          "default": true,
+          "crudKey": "id",
+          "callbacks": []
+        }
+      ],
+      "responseMode": null,
+      "streamingMode": null,
+      "streamingInterval": 0
+    },
+    {
+      "uuid": "928a06d3-db4b-5da2-87e1-c8af8d6ea9e6",
+      "type": "ws",
+      "documentation": "Replay sintético do tutorial 08; relógio simulado, datas originais.",
+      "method": "get",
+      "endpoint": "b/ws/btcusdt@depth",
+      "responses": [
+        {
+          "uuid": "0d0b2837-ff39-5824-a00a-85b6a7baa8ee",
+          "body": "{{#if (dataRaw 'arbitrage08-b' (concat (body 'open_time_ms' '0') '.depth'))}}{{{data 'arbitrage08-b' (concat (body 'open_time_ms' '0') '.depth')}}}{{else}}{\"code\":\"INVALID_OPENING\"}{{/if}}",
+          "latency": 0,
+          "statusCode": 200,
+          "label": "Arbitragem 08 — sintético",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "X-CandleLab-Synthetic",
+              "value": "true"
+            }
+          ],
+          "bodyType": "INLINE",
+          "filePath": "",
+          "databucketID": "",
+          "sendFileAsBody": false,
+          "rules": [
+            {
+              "target": "query",
+              "modifier": "sha256",
+              "value": "bfe5b8089e12a7c6788f5cd9669df3cd0e4dabe44e030b11acc49b8db5ee59b2",
+              "operator": "equals",
+              "invert": false
+            },
+            {
+              "target": "query",
+              "modifier": "symbol",
+              "value": "BTCUSDT",
+              "operator": "equals",
+              "invert": false
+            },
+            {
+              "target": "query",
+              "modifier": "replay",
+              "value": "ARBITRAGE_08",
+              "operator": "equals",
+              "invert": false
+            }
+          ],
+          "rulesOperator": "AND",
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "default": false,
+          "crudKey": "id",
+          "callbacks": []
+        },
+        {
+          "uuid": "51d01138-86c5-5f18-a7f8-264ee22169b4",
+          "body": "{\"code\":\"INVALID_REPLAY_REQUEST\",\"synthetic\":true}",
+          "latency": 0,
+          "statusCode": 400,
+          "label": "Arbitragem 08 — sintético",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "X-CandleLab-Synthetic",
+              "value": "true"
+            }
+          ],
+          "bodyType": "INLINE",
+          "filePath": "",
+          "databucketID": "",
+          "sendFileAsBody": false,
+          "rules": [],
+          "rulesOperator": "AND",
+          "disableTemplating": true,
+          "fallbackTo404": false,
+          "default": true,
+          "crudKey": "id",
+          "callbacks": []
+        }
+      ],
+      "responseMode": null,
+      "streamingMode": null,
+      "streamingInterval": 0
+    },
+    {
+      "uuid": "fb27555a-35d9-5025-94c8-1ac603fff5ba",
+      "type": "ws",
+      "documentation": "Replay sintético do tutorial 08; relógio simulado, datas originais.",
+      "method": "get",
+      "endpoint": "b/ws/btcusdt@bookTicker",
+      "responses": [
+        {
+          "uuid": "c75f742d-b808-506e-81c8-5a1f1b16e271",
+          "body": "{{#if (dataRaw 'arbitrage08-b' (concat (body 'open_time_ms' '0') '.tick'))}}{{{data 'arbitrage08-b' (concat (body 'open_time_ms' '0') '.tick')}}}{{else}}{\"code\":\"INVALID_OPENING\"}{{/if}}",
+          "latency": 0,
+          "statusCode": 200,
+          "label": "Arbitragem 08 — sintético",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "X-CandleLab-Synthetic",
+              "value": "true"
+            }
+          ],
+          "bodyType": "INLINE",
+          "filePath": "",
+          "databucketID": "",
+          "sendFileAsBody": false,
+          "rules": [
+            {
+              "target": "query",
+              "modifier": "sha256",
+              "value": "bfe5b8089e12a7c6788f5cd9669df3cd0e4dabe44e030b11acc49b8db5ee59b2",
+              "operator": "equals",
+              "invert": false
+            },
+            {
+              "target": "query",
+              "modifier": "symbol",
+              "value": "BTCUSDT",
+              "operator": "equals",
+              "invert": false
+            },
+            {
+              "target": "query",
+              "modifier": "replay",
+              "value": "ARBITRAGE_08",
+              "operator": "equals",
+              "invert": false
+            }
+          ],
+          "rulesOperator": "AND",
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "default": false,
+          "crudKey": "id",
+          "callbacks": []
+        },
+        {
+          "uuid": "e5ea28f2-b111-59ea-b1a7-e94ebe44e1c7",
+          "body": "{\"code\":\"INVALID_REPLAY_REQUEST\",\"synthetic\":true}",
+          "latency": 0,
+          "statusCode": 400,
+          "label": "Arbitragem 08 — sintético",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "X-CandleLab-Synthetic",
+              "value": "true"
+            }
+          ],
+          "bodyType": "INLINE",
+          "filePath": "",
+          "databucketID": "",
+          "sendFileAsBody": false,
+          "rules": [],
+          "rulesOperator": "AND",
+          "disableTemplating": true,
+          "fallbackTo404": false,
+          "default": true,
+          "crudKey": "id",
+          "callbacks": []
+        }
+      ],
+      "responseMode": null,
+      "streamingMode": null,
+      "streamingInterval": 0
+    }
+  ],
+  "rootChildren": [
+    {
+      "type": "route",
+      "uuid": "b96d27b4-c7d2-5827-af44-8d4b72d68070"
+    },
+    {
+      "type": "route",
+      "uuid": "1785861f-324d-5c95-b19f-410e539a2378"
+    },
+    {
+      "type": "route",
+      "uuid": "35aa3eff-4d46-589c-8951-e59f0f548836"
+    },
+    {
+      "type": "route",
+      "uuid": "d821956e-e280-5449-9050-a85122b5ca1e"
+    },
+    {
+      "type": "route",
+      "uuid": "7045e60d-2f30-5ce9-8efc-06d85d08ae08"
+    },
+    {
+      "type": "route",
+      "uuid": "5e23ae8e-fbd6-5cf3-8d08-db0ed6e1865f"
+    },
+    {
+      "type": "route",
+      "uuid": "8653fbf2-4e08-571e-bb23-31a4291b4d82"
+    },
+    {
+      "type": "route",
+      "uuid": "928a06d3-db4b-5da2-87e1-c8af8d6ea9e6"
+    },
+    {
+      "type": "route",
+      "uuid": "fb27555a-35d9-5025-94c8-1ac603fff5ba"
+    }
+  ],
+  "proxyMode": false,
+  "proxyHost": "",
+  "proxyRemovePrefix": false,
+  "tlsOptions": {
+    "enabled": false,
+    "type": "CERT",
+    "pfxPath": "",
+    "certPath": "",
+    "keyPath": "",
+    "caPath": "",
+    "passphrase": ""
+  },
+  "cors": true,
+  "headers": [],
+  "proxyReqHeaders": [],
+  "proxyResHeaders": [],
+  "data": [
+    {
+      "uuid": "b78ee076-7b60-5f3d-aeb5-7d90298cf42f",
+      "id": "arbitrage08-a",
+      "name": "Mercado A",
+      "documentation": "66 observações originais de arbitragem-data-03.json; fonte sintética.",
+      "value": "{\"1768176000000\": {\"open_time_ms\": 1768176000000, \"book\": {\"lastUpdateId\": 0, \"bids\": [[\"95047.99\", \"0.01\"]], \"asks\": [[\"95052.99\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95047.99\", \"askPrice\": \"95052.99\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768175999999, \"s\": \"BTCUSDT\", \"U\": 1, \"u\": 1, \"b\": [[\"95047.99\", \"0.01\"]], \"a\": [[\"95052.99\", \"0.01\"]]}, \"tick\": {\"u\": 1, \"s\": \"BTCUSDT\", \"b\": \"95047.99\", \"B\": \"0.01\", \"a\": \"95052.99\", \"A\": \"0.01\"}}, \"1768179600000\": {\"open_time_ms\": 1768179600000, \"book\": {\"lastUpdateId\": 2, \"bids\": [[\"95169.62\", \"0.01\"]], \"asks\": [[\"95174.62\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95169.62\", \"askPrice\": \"95174.62\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768179599999, \"s\": \"BTCUSDT\", \"U\": 3, \"u\": 3, \"b\": [[\"95169.62\", \"0.01\"]], \"a\": [[\"95174.62\", \"0.01\"]]}, \"tick\": {\"u\": 3, \"s\": \"BTCUSDT\", \"b\": \"95169.62\", \"B\": \"0.01\", \"a\": \"95174.62\", \"A\": \"0.01\"}}, \"1768183200000\": {\"open_time_ms\": 1768183200000, \"book\": {\"lastUpdateId\": 4, \"bids\": [[\"95439.76\", \"0.01\"]], \"asks\": [[\"95444.76\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95439.76\", \"askPrice\": \"95444.76\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768183199999, \"s\": \"BTCUSDT\", \"U\": 5, \"u\": 5, \"b\": [[\"95439.76\", \"0.01\"]], \"a\": [[\"95444.76\", \"0.01\"]]}, \"tick\": {\"u\": 5, \"s\": \"BTCUSDT\", \"b\": \"95439.76\", \"B\": \"0.01\", \"a\": \"95444.76\", \"A\": \"0.01\"}}, \"1768186800000\": {\"open_time_ms\": 1768186800000, \"book\": {\"lastUpdateId\": 6, \"bids\": [[\"94700.72\", \"0.01\"]], \"asks\": [[\"94705.72\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"94700.72\", \"askPrice\": \"94705.72\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768186799999, \"s\": \"BTCUSDT\", \"U\": 7, \"u\": 7, \"b\": [[\"94700.72\", \"0.01\"]], \"a\": [[\"94705.72\", \"0.01\"]]}, \"tick\": {\"u\": 7, \"s\": \"BTCUSDT\", \"b\": \"94700.72\", \"B\": \"0.01\", \"a\": \"94705.72\", \"A\": \"0.01\"}}, \"1768190400000\": {\"open_time_ms\": 1768190400000, \"book\": {\"lastUpdateId\": 8, \"bids\": [[\"95132.22\", \"0.01\"]], \"asks\": [[\"95137.22\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95132.22\", \"askPrice\": \"95137.22\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768190399999, \"s\": \"BTCUSDT\", \"U\": 9, \"u\": 9, \"b\": [[\"95132.22\", \"0.01\"]], \"a\": [[\"95137.22\", \"0.01\"]]}, \"tick\": {\"u\": 9, \"s\": \"BTCUSDT\", \"b\": \"95132.22\", \"B\": \"0.01\", \"a\": \"95137.22\", \"A\": \"0.01\"}}, \"1768194000000\": {\"open_time_ms\": 1768194000000, \"book\": {\"lastUpdateId\": 10, \"bids\": [[\"95236.91\", \"0.01\"]], \"asks\": [[\"95241.91\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95236.91\", \"askPrice\": \"95241.91\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768193999999, \"s\": \"BTCUSDT\", \"U\": 11, \"u\": 11, \"b\": [[\"95236.91\", \"0.01\"]], \"a\": [[\"95241.91\", \"0.01\"]]}, \"tick\": {\"u\": 11, \"s\": \"BTCUSDT\", \"b\": \"95236.91\", \"B\": \"0.01\", \"a\": \"95241.91\", \"A\": \"0.01\"}}, \"1768197600000\": {\"open_time_ms\": 1768197600000, \"book\": {\"lastUpdateId\": 12, \"bids\": [[\"95155.29\", \"0.01\"]], \"asks\": [[\"95160.29\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95155.29\", \"askPrice\": \"95160.29\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768197599999, \"s\": \"BTCUSDT\", \"U\": 13, \"u\": 13, \"b\": [[\"95155.29\", \"0.01\"]], \"a\": [[\"95160.29\", \"0.01\"]]}, \"tick\": {\"u\": 13, \"s\": \"BTCUSDT\", \"b\": \"95155.29\", \"B\": \"0.01\", \"a\": \"95160.29\", \"A\": \"0.01\"}}, \"1768201200000\": {\"open_time_ms\": 1768201200000, \"book\": {\"lastUpdateId\": 14, \"bids\": [[\"95668.51\", \"0.01\"]], \"asks\": [[\"95673.51\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95668.51\", \"askPrice\": \"95673.51\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768201199999, \"s\": \"BTCUSDT\", \"U\": 15, \"u\": 15, \"b\": [[\"95668.51\", \"0.01\"]], \"a\": [[\"95673.51\", \"0.01\"]]}, \"tick\": {\"u\": 15, \"s\": \"BTCUSDT\", \"b\": \"95668.51\", \"B\": \"0.01\", \"a\": \"95673.51\", \"A\": \"0.01\"}}, \"1768204800000\": {\"open_time_ms\": 1768204800000, \"book\": {\"lastUpdateId\": 16, \"bids\": [[\"95408.78\", \"0.01\"]], \"asks\": [[\"95413.78\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95408.78\", \"askPrice\": \"95413.78\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768204799999, \"s\": \"BTCUSDT\", \"U\": 17, \"u\": 17, \"b\": [[\"95408.78\", \"0.01\"]], \"a\": [[\"95413.78\", \"0.01\"]]}, \"tick\": {\"u\": 17, \"s\": \"BTCUSDT\", \"b\": \"95408.78\", \"B\": \"0.01\", \"a\": \"95413.78\", \"A\": \"0.01\"}}, \"1768208400000\": {\"open_time_ms\": 1768208400000, \"book\": {\"lastUpdateId\": 18, \"bids\": [[\"96032.91\", \"0.01\"]], \"asks\": [[\"96037.91\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"96032.91\", \"askPrice\": \"96037.91\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768208399999, \"s\": \"BTCUSDT\", \"U\": 19, \"u\": 19, \"b\": [[\"96032.91\", \"0.01\"]], \"a\": [[\"96037.91\", \"0.01\"]]}, \"tick\": {\"u\": 19, \"s\": \"BTCUSDT\", \"b\": \"96032.91\", \"B\": \"0.01\", \"a\": \"96037.91\", \"A\": \"0.01\"}}, \"1768212000000\": {\"open_time_ms\": 1768212000000, \"book\": {\"lastUpdateId\": 20, \"bids\": [[\"95532.27\", \"0.01\"]], \"asks\": [[\"95537.27\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95532.27\", \"askPrice\": \"95537.27\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768211999999, \"s\": \"BTCUSDT\", \"U\": 21, \"u\": 21, \"b\": [[\"95532.27\", \"0.01\"]], \"a\": [[\"95537.27\", \"0.01\"]]}, \"tick\": {\"u\": 21, \"s\": \"BTCUSDT\", \"b\": \"95532.27\", \"B\": \"0.01\", \"a\": \"95537.27\", \"A\": \"0.01\"}}, \"1768215600000\": {\"open_time_ms\": 1768215600000, \"book\": {\"lastUpdateId\": 22, \"bids\": [[\"95544.76\", \"0.01\"]], \"asks\": [[\"95549.76\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95544.76\", \"askPrice\": \"95549.76\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768215599999, \"s\": \"BTCUSDT\", \"U\": 23, \"u\": 23, \"b\": [[\"95544.76\", \"0.01\"]], \"a\": [[\"95549.76\", \"0.01\"]]}, \"tick\": {\"u\": 23, \"s\": \"BTCUSDT\", \"b\": \"95544.76\", \"B\": \"0.01\", \"a\": \"95549.76\", \"A\": \"0.01\"}}, \"1768219200000\": {\"open_time_ms\": 1768219200000, \"book\": {\"lastUpdateId\": 24, \"bids\": [[\"95449.16\", \"0.01\"]], \"asks\": [[\"95454.16\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95449.16\", \"askPrice\": \"95454.16\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768219199999, \"s\": \"BTCUSDT\", \"U\": 25, \"u\": 25, \"b\": [[\"95449.16\", \"0.01\"]], \"a\": [[\"95454.16\", \"0.01\"]]}, \"tick\": {\"u\": 25, \"s\": \"BTCUSDT\", \"b\": \"95449.16\", \"B\": \"0.01\", \"a\": \"95454.16\", \"A\": \"0.01\"}}, \"1768222800000\": {\"open_time_ms\": 1768222800000, \"book\": {\"lastUpdateId\": 26, \"bids\": [[\"95303.98\", \"0.01\"]], \"asks\": [[\"95308.98\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95303.98\", \"askPrice\": \"95308.98\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768222799999, \"s\": \"BTCUSDT\", \"U\": 27, \"u\": 27, \"b\": [[\"95303.98\", \"0.01\"]], \"a\": [[\"95308.98\", \"0.01\"]]}, \"tick\": {\"u\": 27, \"s\": \"BTCUSDT\", \"b\": \"95303.98\", \"B\": \"0.01\", \"a\": \"95308.98\", \"A\": \"0.01\"}}, \"1768226400000\": {\"open_time_ms\": 1768226400000, \"book\": {\"lastUpdateId\": 28, \"bids\": [[\"95360.22\", \"0.01\"]], \"asks\": [[\"95365.22\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95360.22\", \"askPrice\": \"95365.22\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768226399999, \"s\": \"BTCUSDT\", \"U\": 29, \"u\": 29, \"b\": [[\"95360.22\", \"0.01\"]], \"a\": [[\"95365.22\", \"0.01\"]]}, \"tick\": {\"u\": 29, \"s\": \"BTCUSDT\", \"b\": \"95360.22\", \"B\": \"0.01\", \"a\": \"95365.22\", \"A\": \"0.01\"}}, \"1768230000000\": {\"open_time_ms\": 1768230000000, \"book\": {\"lastUpdateId\": 30, \"bids\": [[\"95399.34\", \"0.01\"]], \"asks\": [[\"95404.34\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95399.34\", \"askPrice\": \"95404.34\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768229999999, \"s\": \"BTCUSDT\", \"U\": 31, \"u\": 31, \"b\": [[\"95399.34\", \"0.01\"]], \"a\": [[\"95404.34\", \"0.01\"]]}, \"tick\": {\"u\": 31, \"s\": \"BTCUSDT\", \"b\": \"95399.34\", \"B\": \"0.01\", \"a\": \"95404.34\", \"A\": \"0.01\"}}, \"1768233600000\": {\"open_time_ms\": 1768233600000, \"book\": {\"lastUpdateId\": 32, \"bids\": [[\"95177.41\", \"0.01\"]], \"asks\": [[\"95182.41\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95177.41\", \"askPrice\": \"95182.41\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768233599999, \"s\": \"BTCUSDT\", \"U\": 33, \"u\": 33, \"b\": [[\"95177.41\", \"0.01\"]], \"a\": [[\"95182.41\", \"0.01\"]]}, \"tick\": {\"u\": 33, \"s\": \"BTCUSDT\", \"b\": \"95177.41\", \"B\": \"0.01\", \"a\": \"95182.41\", \"A\": \"0.01\"}}, \"1768237200000\": {\"open_time_ms\": 1768237200000, \"book\": {\"lastUpdateId\": 34, \"bids\": [[\"95545.55\", \"0.01\"]], \"asks\": [[\"95550.55\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95545.55\", \"askPrice\": \"95550.55\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768237199999, \"s\": \"BTCUSDT\", \"U\": 35, \"u\": 35, \"b\": [[\"95545.55\", \"0.01\"]], \"a\": [[\"95550.55\", \"0.01\"]]}, \"tick\": {\"u\": 35, \"s\": \"BTCUSDT\", \"b\": \"95545.55\", \"B\": \"0.01\", \"a\": \"95550.55\", \"A\": \"0.01\"}}, \"1768240800000\": {\"open_time_ms\": 1768240800000, \"book\": {\"lastUpdateId\": 36, \"bids\": [[\"94774.19\", \"0.01\"]], \"asks\": [[\"94779.19\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"94774.19\", \"askPrice\": \"94779.19\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768240799999, \"s\": \"BTCUSDT\", \"U\": 37, \"u\": 37, \"b\": [[\"94774.19\", \"0.01\"]], \"a\": [[\"94779.19\", \"0.01\"]]}, \"tick\": {\"u\": 37, \"s\": \"BTCUSDT\", \"b\": \"94774.19\", \"B\": \"0.01\", \"a\": \"94779.19\", \"A\": \"0.01\"}}, \"1768244400000\": {\"open_time_ms\": 1768244400000, \"book\": {\"lastUpdateId\": 38, \"bids\": [[\"95103.77\", \"0.01\"]], \"asks\": [[\"95108.77\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95103.77\", \"askPrice\": \"95108.77\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768244399999, \"s\": \"BTCUSDT\", \"U\": 39, \"u\": 39, \"b\": [[\"95103.77\", \"0.01\"]], \"a\": [[\"95108.77\", \"0.01\"]]}, \"tick\": {\"u\": 39, \"s\": \"BTCUSDT\", \"b\": \"95103.77\", \"B\": \"0.01\", \"a\": \"95108.77\", \"A\": \"0.01\"}}, \"1768248000000\": {\"open_time_ms\": 1768248000000, \"book\": {\"lastUpdateId\": 40, \"bids\": [[\"95278.98\", \"0.01\"]], \"asks\": [[\"95283.98\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95278.98\", \"askPrice\": \"95283.98\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768247999999, \"s\": \"BTCUSDT\", \"U\": 41, \"u\": 41, \"b\": [[\"95278.98\", \"0.01\"]], \"a\": [[\"95283.98\", \"0.01\"]]}, \"tick\": {\"u\": 41, \"s\": \"BTCUSDT\", \"b\": \"95278.98\", \"B\": \"0.01\", \"a\": \"95283.98\", \"A\": \"0.01\"}}, \"1768251600000\": {\"open_time_ms\": 1768251600000, \"book\": {\"lastUpdateId\": 42, \"bids\": [[\"95128.04\", \"0.01\"]], \"asks\": [[\"95133.04\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95128.04\", \"askPrice\": \"95133.04\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768251599999, \"s\": \"BTCUSDT\", \"U\": 43, \"u\": 43, \"b\": [[\"95128.04\", \"0.01\"]], \"a\": [[\"95133.04\", \"0.01\"]]}, \"tick\": {\"u\": 43, \"s\": \"BTCUSDT\", \"b\": \"95128.04\", \"B\": \"0.01\", \"a\": \"95133.04\", \"A\": \"0.01\"}}, \"1768255200000\": {\"open_time_ms\": 1768255200000, \"book\": {\"lastUpdateId\": 44, \"bids\": [[\"95291.40\", \"0.01\"]], \"asks\": [[\"95296.40\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95291.40\", \"askPrice\": \"95296.40\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768255199999, \"s\": \"BTCUSDT\", \"U\": 45, \"u\": 45, \"b\": [[\"95291.40\", \"0.01\"]], \"a\": [[\"95296.40\", \"0.01\"]]}, \"tick\": {\"u\": 45, \"s\": \"BTCUSDT\", \"b\": \"95291.40\", \"B\": \"0.01\", \"a\": \"95296.40\", \"A\": \"0.01\"}}, \"1768258800000\": {\"open_time_ms\": 1768258800000, \"book\": {\"lastUpdateId\": 46, \"bids\": [[\"94949.33\", \"0.01\"]], \"asks\": [[\"94954.33\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"94949.33\", \"askPrice\": \"94954.33\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768258799999, \"s\": \"BTCUSDT\", \"U\": 47, \"u\": 47, \"b\": [[\"94949.33\", \"0.01\"]], \"a\": [[\"94954.33\", \"0.01\"]]}, \"tick\": {\"u\": 47, \"s\": \"BTCUSDT\", \"b\": \"94949.33\", \"B\": \"0.01\", \"a\": \"94954.33\", \"A\": \"0.01\"}}, \"1768262400000\": {\"open_time_ms\": 1768262400000, \"book\": {\"lastUpdateId\": 48, \"bids\": [[\"95430.28\", \"0.01\"]], \"asks\": [[\"95435.28\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95430.28\", \"askPrice\": \"95435.28\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768262399999, \"s\": \"BTCUSDT\", \"U\": 49, \"u\": 49, \"b\": [[\"95430.28\", \"0.01\"]], \"a\": [[\"95435.28\", \"0.01\"]]}, \"tick\": {\"u\": 49, \"s\": \"BTCUSDT\", \"b\": \"95430.28\", \"B\": \"0.01\", \"a\": \"95435.28\", \"A\": \"0.01\"}}, \"1768266000000\": {\"open_time_ms\": 1768266000000, \"book\": {\"lastUpdateId\": 50, \"bids\": [[\"94909.25\", \"0.01\"]], \"asks\": [[\"94914.25\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"94909.25\", \"askPrice\": \"94914.25\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768265999999, \"s\": \"BTCUSDT\", \"U\": 51, \"u\": 51, \"b\": [[\"94909.25\", \"0.01\"]], \"a\": [[\"94914.25\", \"0.01\"]]}, \"tick\": {\"u\": 51, \"s\": \"BTCUSDT\", \"b\": \"94909.25\", \"B\": \"0.01\", \"a\": \"94914.25\", \"A\": \"0.01\"}}, \"1768269600000\": {\"open_time_ms\": 1768269600000, \"book\": {\"lastUpdateId\": 52, \"bids\": [[\"94909.25\", \"0.01\"]], \"asks\": [[\"94914.25\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"94909.25\", \"askPrice\": \"94914.25\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768269599999, \"s\": \"BTCUSDT\", \"U\": 53, \"u\": 53, \"b\": [[\"94909.25\", \"0.01\"]], \"a\": [[\"94914.25\", \"0.01\"]]}, \"tick\": {\"u\": 53, \"s\": \"BTCUSDT\", \"b\": \"94909.25\", \"B\": \"0.01\", \"a\": \"94914.25\", \"A\": \"0.01\"}}, \"1768273200000\": {\"open_time_ms\": 1768273200000, \"book\": {\"lastUpdateId\": 54, \"bids\": [[\"95096.10\", \"0.01\"]], \"asks\": [[\"95101.10\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95096.10\", \"askPrice\": \"95101.10\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768273199999, \"s\": \"BTCUSDT\", \"U\": 55, \"u\": 55, \"b\": [[\"95096.10\", \"0.01\"]], \"a\": [[\"95101.10\", \"0.01\"]]}, \"tick\": {\"u\": 55, \"s\": \"BTCUSDT\", \"b\": \"95096.10\", \"B\": \"0.01\", \"a\": \"95101.10\", \"A\": \"0.01\"}}, \"1768276800000\": {\"open_time_ms\": 1768276800000, \"book\": {\"lastUpdateId\": 56, \"bids\": [[\"95118.70\", \"0.01\"]], \"asks\": [[\"95123.70\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95118.70\", \"askPrice\": \"95123.70\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768276799999, \"s\": \"BTCUSDT\", \"U\": 57, \"u\": 57, \"b\": [[\"95118.70\", \"0.01\"]], \"a\": [[\"95123.70\", \"0.01\"]]}, \"tick\": {\"u\": 57, \"s\": \"BTCUSDT\", \"b\": \"95118.70\", \"B\": \"0.01\", \"a\": \"95123.70\", \"A\": \"0.01\"}}, \"1768280400000\": {\"open_time_ms\": 1768280400000, \"book\": {\"lastUpdateId\": 58, \"bids\": [[\"94983.64\", \"0.01\"]], \"asks\": [[\"94988.64\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"94983.64\", \"askPrice\": \"94988.64\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768280399999, \"s\": \"BTCUSDT\", \"U\": 59, \"u\": 59, \"b\": [[\"94983.64\", \"0.01\"]], \"a\": [[\"94988.64\", \"0.01\"]]}, \"tick\": {\"u\": 59, \"s\": \"BTCUSDT\", \"b\": \"94983.64\", \"B\": \"0.01\", \"a\": \"94988.64\", \"A\": \"0.01\"}}, \"1768284000000\": {\"open_time_ms\": 1768284000000, \"book\": {\"lastUpdateId\": 60, \"bids\": [[\"95409.09\", \"0.01\"]], \"asks\": [[\"95414.09\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95409.09\", \"askPrice\": \"95414.09\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768283999999, \"s\": \"BTCUSDT\", \"U\": 61, \"u\": 61, \"b\": [[\"95409.09\", \"0.01\"]], \"a\": [[\"95414.09\", \"0.01\"]]}, \"tick\": {\"u\": 61, \"s\": \"BTCUSDT\", \"b\": \"95409.09\", \"B\": \"0.01\", \"a\": \"95414.09\", \"A\": \"0.01\"}}, \"1768287600000\": {\"open_time_ms\": 1768287600000, \"book\": {\"lastUpdateId\": 62, \"bids\": [[\"95654.93\", \"0.01\"]], \"asks\": [[\"95659.93\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95654.93\", \"askPrice\": \"95659.93\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768287599999, \"s\": \"BTCUSDT\", \"U\": 63, \"u\": 63, \"b\": [[\"95654.93\", \"0.01\"]], \"a\": [[\"95659.93\", \"0.01\"]]}, \"tick\": {\"u\": 63, \"s\": \"BTCUSDT\", \"b\": \"95654.93\", \"B\": \"0.01\", \"a\": \"95659.93\", \"A\": \"0.01\"}}, \"1768291200000\": {\"open_time_ms\": 1768291200000, \"book\": {\"lastUpdateId\": 64, \"bids\": [[\"95262.10\", \"0.01\"]], \"asks\": [[\"95267.10\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95262.10\", \"askPrice\": \"95267.10\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768291199999, \"s\": \"BTCUSDT\", \"U\": 65, \"u\": 65, \"b\": [[\"95262.10\", \"0.01\"]], \"a\": [[\"95267.10\", \"0.01\"]]}, \"tick\": {\"u\": 65, \"s\": \"BTCUSDT\", \"b\": \"95262.10\", \"B\": \"0.01\", \"a\": \"95267.10\", \"A\": \"0.01\"}}, \"1768294800000\": {\"open_time_ms\": 1768294800000, \"book\": {\"lastUpdateId\": 66, \"bids\": [[\"95566.39\", \"0.01\"]], \"asks\": [[\"95571.39\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95566.39\", \"askPrice\": \"95571.39\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768294799999, \"s\": \"BTCUSDT\", \"U\": 67, \"u\": 67, \"b\": [[\"95566.39\", \"0.01\"]], \"a\": [[\"95571.39\", \"0.01\"]]}, \"tick\": {\"u\": 67, \"s\": \"BTCUSDT\", \"b\": \"95566.39\", \"B\": \"0.01\", \"a\": \"95571.39\", \"A\": \"0.01\"}}, \"1768298400000\": {\"open_time_ms\": 1768298400000, \"book\": {\"lastUpdateId\": 68, \"bids\": [[\"95883.49\", \"0.01\"]], \"asks\": [[\"95888.49\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95883.49\", \"askPrice\": \"95888.49\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768298399999, \"s\": \"BTCUSDT\", \"U\": 69, \"u\": 69, \"b\": [[\"95883.49\", \"0.01\"]], \"a\": [[\"95888.49\", \"0.01\"]]}, \"tick\": {\"u\": 69, \"s\": \"BTCUSDT\", \"b\": \"95883.49\", \"B\": \"0.01\", \"a\": \"95888.49\", \"A\": \"0.01\"}}, \"1768302000000\": {\"open_time_ms\": 1768302000000, \"book\": {\"lastUpdateId\": 70, \"bids\": [[\"95690.65\", \"0.01\"]], \"asks\": [[\"95695.65\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95690.65\", \"askPrice\": \"95695.65\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768301999999, \"s\": \"BTCUSDT\", \"U\": 71, \"u\": 71, \"b\": [[\"95690.65\", \"0.01\"]], \"a\": [[\"95695.65\", \"0.01\"]]}, \"tick\": {\"u\": 71, \"s\": \"BTCUSDT\", \"b\": \"95690.65\", \"B\": \"0.01\", \"a\": \"95695.65\", \"A\": \"0.01\"}}, \"1768305600000\": {\"open_time_ms\": 1768305600000, \"book\": {\"lastUpdateId\": 72, \"bids\": [[\"95577.67\", \"0.01\"]], \"asks\": [[\"95582.67\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95577.67\", \"askPrice\": \"95582.67\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768305599999, \"s\": \"BTCUSDT\", \"U\": 73, \"u\": 73, \"b\": [[\"95577.67\", \"0.01\"]], \"a\": [[\"95582.67\", \"0.01\"]]}, \"tick\": {\"u\": 73, \"s\": \"BTCUSDT\", \"b\": \"95577.67\", \"B\": \"0.01\", \"a\": \"95582.67\", \"A\": \"0.01\"}}, \"1768309200000\": {\"open_time_ms\": 1768309200000, \"book\": {\"lastUpdateId\": 74, \"bids\": [[\"96264.35\", \"0.01\"]], \"asks\": [[\"96269.35\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"96264.35\", \"askPrice\": \"96269.35\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768309199999, \"s\": \"BTCUSDT\", \"U\": 75, \"u\": 75, \"b\": [[\"96264.35\", \"0.01\"]], \"a\": [[\"96269.35\", \"0.01\"]]}, \"tick\": {\"u\": 75, \"s\": \"BTCUSDT\", \"b\": \"96264.35\", \"B\": \"0.01\", \"a\": \"96269.35\", \"A\": \"0.01\"}}, \"1768312800000\": {\"open_time_ms\": 1768312800000, \"book\": {\"lastUpdateId\": 76, \"bids\": [[\"95833.13\", \"0.01\"]], \"asks\": [[\"95838.13\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95833.13\", \"askPrice\": \"95838.13\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768312799999, \"s\": \"BTCUSDT\", \"U\": 77, \"u\": 77, \"b\": [[\"95833.13\", \"0.01\"]], \"a\": [[\"95838.13\", \"0.01\"]]}, \"tick\": {\"u\": 77, \"s\": \"BTCUSDT\", \"b\": \"95833.13\", \"B\": \"0.01\", \"a\": \"95838.13\", \"A\": \"0.01\"}}, \"1768316400000\": {\"open_time_ms\": 1768316400000, \"book\": {\"lastUpdateId\": 78, \"bids\": [[\"95647.68\", \"0.01\"]], \"asks\": [[\"95652.68\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95647.68\", \"askPrice\": \"95652.68\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768316399999, \"s\": \"BTCUSDT\", \"U\": 79, \"u\": 79, \"b\": [[\"95647.68\", \"0.01\"]], \"a\": [[\"95652.68\", \"0.01\"]]}, \"tick\": {\"u\": 79, \"s\": \"BTCUSDT\", \"b\": \"95647.68\", \"B\": \"0.01\", \"a\": \"95652.68\", \"A\": \"0.01\"}}, \"1768320000000\": {\"open_time_ms\": 1768320000000, \"book\": {\"lastUpdateId\": 80, \"bids\": [[\"96003.61\", \"0.01\"]], \"asks\": [[\"96008.61\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"96003.61\", \"askPrice\": \"96008.61\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768319999999, \"s\": \"BTCUSDT\", \"U\": 81, \"u\": 81, \"b\": [[\"96003.61\", \"0.01\"]], \"a\": [[\"96008.61\", \"0.01\"]]}, \"tick\": {\"u\": 81, \"s\": \"BTCUSDT\", \"b\": \"96003.61\", \"B\": \"0.01\", \"a\": \"96008.61\", \"A\": \"0.01\"}}, \"1768323600000\": {\"open_time_ms\": 1768323600000, \"book\": {\"lastUpdateId\": 82, \"bids\": [[\"95844.03\", \"0.01\"]], \"asks\": [[\"95849.03\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95844.03\", \"askPrice\": \"95849.03\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768323599999, \"s\": \"BTCUSDT\", \"U\": 83, \"u\": 83, \"b\": [[\"95844.03\", \"0.01\"]], \"a\": [[\"95849.03\", \"0.01\"]]}, \"tick\": {\"u\": 83, \"s\": \"BTCUSDT\", \"b\": \"95844.03\", \"B\": \"0.01\", \"a\": \"95849.03\", \"A\": \"0.01\"}}, \"1768327200000\": {\"open_time_ms\": 1768327200000, \"book\": {\"lastUpdateId\": 84, \"bids\": [[\"96131.16\", \"0.01\"]], \"asks\": [[\"96136.16\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"96131.16\", \"askPrice\": \"96136.16\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768327199999, \"s\": \"BTCUSDT\", \"U\": 85, \"u\": 85, \"b\": [[\"96131.16\", \"0.01\"]], \"a\": [[\"96136.16\", \"0.01\"]]}, \"tick\": {\"u\": 85, \"s\": \"BTCUSDT\", \"b\": \"96131.16\", \"B\": \"0.01\", \"a\": \"96136.16\", \"A\": \"0.01\"}}, \"1768330800000\": {\"open_time_ms\": 1768330800000, \"book\": {\"lastUpdateId\": 86, \"bids\": [[\"96005.23\", \"0.01\"]], \"asks\": [[\"96010.23\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"96005.23\", \"askPrice\": \"96010.23\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768330799999, \"s\": \"BTCUSDT\", \"U\": 87, \"u\": 87, \"b\": [[\"96005.23\", \"0.01\"]], \"a\": [[\"96010.23\", \"0.01\"]]}, \"tick\": {\"u\": 87, \"s\": \"BTCUSDT\", \"b\": \"96005.23\", \"B\": \"0.01\", \"a\": \"96010.23\", \"A\": \"0.01\"}}, \"1768334400000\": {\"open_time_ms\": 1768334400000, \"book\": {\"lastUpdateId\": 88, \"bids\": [[\"95710.83\", \"0.01\"]], \"asks\": [[\"95715.83\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95710.83\", \"askPrice\": \"95715.83\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768334399999, \"s\": \"BTCUSDT\", \"U\": 89, \"u\": 89, \"b\": [[\"95710.83\", \"0.01\"]], \"a\": [[\"95715.83\", \"0.01\"]]}, \"tick\": {\"u\": 89, \"s\": \"BTCUSDT\", \"b\": \"95710.83\", \"B\": \"0.01\", \"a\": \"95715.83\", \"A\": \"0.01\"}}, \"1768338000000\": {\"open_time_ms\": 1768338000000, \"book\": {\"lastUpdateId\": 90, \"bids\": [[\"96242.87\", \"0.01\"]], \"asks\": [[\"96247.87\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"96242.87\", \"askPrice\": \"96247.87\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768337999999, \"s\": \"BTCUSDT\", \"U\": 91, \"u\": 91, \"b\": [[\"96242.87\", \"0.01\"]], \"a\": [[\"96247.87\", \"0.01\"]]}, \"tick\": {\"u\": 91, \"s\": \"BTCUSDT\", \"b\": \"96242.87\", \"B\": \"0.01\", \"a\": \"96247.87\", \"A\": \"0.01\"}}, \"1768341600000\": {\"open_time_ms\": 1768341600000, \"book\": {\"lastUpdateId\": 92, \"bids\": [[\"96282.34\", \"0.01\"]], \"asks\": [[\"96287.34\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"96282.34\", \"askPrice\": \"96287.34\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768341599999, \"s\": \"BTCUSDT\", \"U\": 93, \"u\": 93, \"b\": [[\"96282.34\", \"0.01\"]], \"a\": [[\"96287.34\", \"0.01\"]]}, \"tick\": {\"u\": 93, \"s\": \"BTCUSDT\", \"b\": \"96282.34\", \"B\": \"0.01\", \"a\": \"96287.34\", \"A\": \"0.01\"}}, \"1768345200000\": {\"open_time_ms\": 1768345200000, \"book\": {\"lastUpdateId\": 94, \"bids\": [[\"95755.12\", \"0.01\"]], \"asks\": [[\"95760.12\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95755.12\", \"askPrice\": \"95760.12\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768345199999, \"s\": \"BTCUSDT\", \"U\": 95, \"u\": 95, \"b\": [[\"95755.12\", \"0.01\"]], \"a\": [[\"95760.12\", \"0.01\"]]}, \"tick\": {\"u\": 95, \"s\": \"BTCUSDT\", \"b\": \"95755.12\", \"B\": \"0.01\", \"a\": \"95760.12\", \"A\": \"0.01\"}}, \"1768348800000\": {\"open_time_ms\": 1768348800000, \"book\": {\"lastUpdateId\": 96, \"bids\": [[\"95828.13\", \"0.01\"]], \"asks\": [[\"95833.13\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95828.13\", \"askPrice\": \"95833.13\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768348799999, \"s\": \"BTCUSDT\", \"U\": 97, \"u\": 97, \"b\": [[\"95828.13\", \"0.01\"]], \"a\": [[\"95833.13\", \"0.01\"]]}, \"tick\": {\"u\": 97, \"s\": \"BTCUSDT\", \"b\": \"95828.13\", \"B\": \"0.01\", \"a\": \"95833.13\", \"A\": \"0.01\"}}, \"1768352400000\": {\"open_time_ms\": 1768352400000, \"book\": {\"lastUpdateId\": 98, \"bids\": [[\"95457.73\", \"0.01\"]], \"asks\": [[\"95462.73\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95457.73\", \"askPrice\": \"95462.73\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768352399999, \"s\": \"BTCUSDT\", \"U\": 99, \"u\": 99, \"b\": [[\"95457.73\", \"0.01\"]], \"a\": [[\"95462.73\", \"0.01\"]]}, \"tick\": {\"u\": 99, \"s\": \"BTCUSDT\", \"b\": \"95457.73\", \"B\": \"0.01\", \"a\": \"95462.73\", \"A\": \"0.01\"}}, \"1768356000000\": {\"open_time_ms\": 1768356000000, \"book\": {\"lastUpdateId\": 100, \"bids\": [[\"95557.30\", \"0.01\"]], \"asks\": [[\"95562.30\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95557.30\", \"askPrice\": \"95562.30\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768355999999, \"s\": \"BTCUSDT\", \"U\": 101, \"u\": 101, \"b\": [[\"95557.30\", \"0.01\"]], \"a\": [[\"95562.30\", \"0.01\"]]}, \"tick\": {\"u\": 101, \"s\": \"BTCUSDT\", \"b\": \"95557.30\", \"B\": \"0.01\", \"a\": \"95562.30\", \"A\": \"0.01\"}}, \"1768359600000\": {\"open_time_ms\": 1768359600000, \"book\": {\"lastUpdateId\": 102, \"bids\": [[\"95680.55\", \"0.01\"]], \"asks\": [[\"95685.55\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95680.55\", \"askPrice\": \"95685.55\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768359599999, \"s\": \"BTCUSDT\", \"U\": 103, \"u\": 103, \"b\": [[\"95680.55\", \"0.01\"]], \"a\": [[\"95685.55\", \"0.01\"]]}, \"tick\": {\"u\": 103, \"s\": \"BTCUSDT\", \"b\": \"95680.55\", \"B\": \"0.01\", \"a\": \"95685.55\", \"A\": \"0.01\"}}, \"1768363200000\": {\"open_time_ms\": 1768363200000, \"book\": {\"lastUpdateId\": 104, \"bids\": [[\"95436.92\", \"0.01\"]], \"asks\": [[\"95441.92\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95436.92\", \"askPrice\": \"95441.92\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768363199999, \"s\": \"BTCUSDT\", \"U\": 105, \"u\": 105, \"b\": [[\"95436.92\", \"0.01\"]], \"a\": [[\"95441.92\", \"0.01\"]]}, \"tick\": {\"u\": 105, \"s\": \"BTCUSDT\", \"b\": \"95436.92\", \"B\": \"0.01\", \"a\": \"95441.92\", \"A\": \"0.01\"}}, \"1768366800000\": {\"open_time_ms\": 1768366800000, \"book\": {\"lastUpdateId\": 106, \"bids\": [[\"95665.27\", \"0.01\"]], \"asks\": [[\"95670.27\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95665.27\", \"askPrice\": \"95670.27\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768366799999, \"s\": \"BTCUSDT\", \"U\": 107, \"u\": 107, \"b\": [[\"95665.27\", \"0.01\"]], \"a\": [[\"95670.27\", \"0.01\"]]}, \"tick\": {\"u\": 107, \"s\": \"BTCUSDT\", \"b\": \"95665.27\", \"B\": \"0.01\", \"a\": \"95670.27\", \"A\": \"0.01\"}}, \"1768370400000\": {\"open_time_ms\": 1768370400000, \"book\": {\"lastUpdateId\": 108, \"bids\": [[\"95253.68\", \"0.01\"]], \"asks\": [[\"95258.68\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95253.68\", \"askPrice\": \"95258.68\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768370399999, \"s\": \"BTCUSDT\", \"U\": 109, \"u\": 109, \"b\": [[\"95253.68\", \"0.01\"]], \"a\": [[\"95258.68\", \"0.01\"]]}, \"tick\": {\"u\": 109, \"s\": \"BTCUSDT\", \"b\": \"95253.68\", \"B\": \"0.01\", \"a\": \"95258.68\", \"A\": \"0.01\"}}, \"1768374000000\": {\"open_time_ms\": 1768374000000, \"book\": {\"lastUpdateId\": 110, \"bids\": [[\"95550.55\", \"0.01\"]], \"asks\": [[\"95555.55\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95550.55\", \"askPrice\": \"95555.55\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768373999999, \"s\": \"BTCUSDT\", \"U\": 111, \"u\": 111, \"b\": [[\"95550.55\", \"0.01\"]], \"a\": [[\"95555.55\", \"0.01\"]]}, \"tick\": {\"u\": 111, \"s\": \"BTCUSDT\", \"b\": \"95550.55\", \"B\": \"0.01\", \"a\": \"95555.55\", \"A\": \"0.01\"}}, \"1768377600000\": {\"open_time_ms\": 1768377600000, \"book\": {\"lastUpdateId\": 112, \"bids\": [[\"95536.44\", \"0.01\"]], \"asks\": [[\"95541.44\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95536.44\", \"askPrice\": \"95541.44\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768377599999, \"s\": \"BTCUSDT\", \"U\": 113, \"u\": 113, \"b\": [[\"95536.44\", \"0.01\"]], \"a\": [[\"95541.44\", \"0.01\"]]}, \"tick\": {\"u\": 113, \"s\": \"BTCUSDT\", \"b\": \"95536.44\", \"B\": \"0.01\", \"a\": \"95541.44\", \"A\": \"0.01\"}}, \"1768381200000\": {\"open_time_ms\": 1768381200000, \"book\": {\"lastUpdateId\": 114, \"bids\": [[\"95477.29\", \"0.01\"]], \"asks\": [[\"95482.29\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95477.29\", \"askPrice\": \"95482.29\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768381199999, \"s\": \"BTCUSDT\", \"U\": 115, \"u\": 115, \"b\": [[\"95477.29\", \"0.01\"]], \"a\": [[\"95482.29\", \"0.01\"]]}, \"tick\": {\"u\": 115, \"s\": \"BTCUSDT\", \"b\": \"95477.29\", \"B\": \"0.01\", \"a\": \"95482.29\", \"A\": \"0.01\"}}, \"1768384800000\": {\"open_time_ms\": 1768384800000, \"book\": {\"lastUpdateId\": 116, \"bids\": [[\"95494.86\", \"0.01\"]], \"asks\": [[\"95499.86\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95494.86\", \"askPrice\": \"95499.86\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768384799999, \"s\": \"BTCUSDT\", \"U\": 117, \"u\": 117, \"b\": [[\"95494.86\", \"0.01\"]], \"a\": [[\"95499.86\", \"0.01\"]]}, \"tick\": {\"u\": 117, \"s\": \"BTCUSDT\", \"b\": \"95494.86\", \"B\": \"0.01\", \"a\": \"95499.86\", \"A\": \"0.01\"}}, \"1768388400000\": {\"open_time_ms\": 1768388400000, \"book\": {\"lastUpdateId\": 118, \"bids\": [[\"95581.68\", \"0.01\"]], \"asks\": [[\"95586.68\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95581.68\", \"askPrice\": \"95586.68\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768388399999, \"s\": \"BTCUSDT\", \"U\": 119, \"u\": 119, \"b\": [[\"95581.68\", \"0.01\"]], \"a\": [[\"95586.68\", \"0.01\"]]}, \"tick\": {\"u\": 119, \"s\": \"BTCUSDT\", \"b\": \"95581.68\", \"B\": \"0.01\", \"a\": \"95586.68\", \"A\": \"0.01\"}}, \"1768392000000\": {\"open_time_ms\": 1768392000000, \"book\": {\"lastUpdateId\": 120, \"bids\": [[\"95855.47\", \"0.01\"]], \"asks\": [[\"95860.47\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95855.47\", \"askPrice\": \"95860.47\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768391999999, \"s\": \"BTCUSDT\", \"U\": 121, \"u\": 121, \"b\": [[\"95855.47\", \"0.01\"]], \"a\": [[\"95860.47\", \"0.01\"]]}, \"tick\": {\"u\": 121, \"s\": \"BTCUSDT\", \"b\": \"95855.47\", \"B\": \"0.01\", \"a\": \"95860.47\", \"A\": \"0.01\"}}, \"1768395600000\": {\"open_time_ms\": 1768395600000, \"book\": {\"lastUpdateId\": 122, \"bids\": [[\"95563.16\", \"0.01\"]], \"asks\": [[\"95568.16\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95563.16\", \"askPrice\": \"95568.16\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768395599999, \"s\": \"BTCUSDT\", \"U\": 123, \"u\": 123, \"b\": [[\"95563.16\", \"0.01\"]], \"a\": [[\"95568.16\", \"0.01\"]]}, \"tick\": {\"u\": 123, \"s\": \"BTCUSDT\", \"b\": \"95563.16\", \"B\": \"0.01\", \"a\": \"95568.16\", \"A\": \"0.01\"}}, \"1768399200000\": {\"open_time_ms\": 1768399200000, \"book\": {\"lastUpdateId\": 124, \"bids\": [[\"95981.31\", \"0.01\"]], \"asks\": [[\"95986.31\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95981.31\", \"askPrice\": \"95986.31\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768399199999, \"s\": \"BTCUSDT\", \"U\": 125, \"u\": 125, \"b\": [[\"95981.31\", \"0.01\"]], \"a\": [[\"95986.31\", \"0.01\"]]}, \"tick\": {\"u\": 125, \"s\": \"BTCUSDT\", \"b\": \"95981.31\", \"B\": \"0.01\", \"a\": \"95986.31\", \"A\": \"0.01\"}}, \"1768402800000\": {\"open_time_ms\": 1768402800000, \"book\": {\"lastUpdateId\": 126, \"bids\": [[\"95782.79\", \"0.01\"]], \"asks\": [[\"95787.79\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95782.79\", \"askPrice\": \"95787.79\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768402799999, \"s\": \"BTCUSDT\", \"U\": 127, \"u\": 127, \"b\": [[\"95782.79\", \"0.01\"]], \"a\": [[\"95787.79\", \"0.01\"]]}, \"tick\": {\"u\": 127, \"s\": \"BTCUSDT\", \"b\": \"95782.79\", \"B\": \"0.01\", \"a\": \"95787.79\", \"A\": \"0.01\"}}, \"1768406400000\": {\"open_time_ms\": 1768406400000, \"book\": {\"lastUpdateId\": 128, \"bids\": [[\"95839.10\", \"0.01\"]], \"asks\": [[\"95844.10\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95839.10\", \"askPrice\": \"95844.10\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768406399999, \"s\": \"BTCUSDT\", \"U\": 129, \"u\": 129, \"b\": [[\"95839.10\", \"0.01\"]], \"a\": [[\"95844.10\", \"0.01\"]]}, \"tick\": {\"u\": 129, \"s\": \"BTCUSDT\", \"b\": \"95839.10\", \"B\": \"0.01\", \"a\": \"95844.10\", \"A\": \"0.01\"}}, \"1768410000000\": {\"open_time_ms\": 1768410000000, \"book\": {\"lastUpdateId\": 130, \"bids\": [[\"95764.80\", \"0.01\"]], \"asks\": [[\"95769.80\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95764.80\", \"askPrice\": \"95769.80\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768409999999, \"s\": \"BTCUSDT\", \"U\": 131, \"u\": 131, \"b\": [[\"95764.80\", \"0.01\"]], \"a\": [[\"95769.80\", \"0.01\"]]}, \"tick\": {\"u\": 131, \"s\": \"BTCUSDT\", \"b\": \"95764.80\", \"B\": \"0.01\", \"a\": \"95769.80\", \"A\": \"0.01\"}}}"
+    },
+    {
+      "uuid": "a5200220-704e-5069-91bf-39f3a43a3ab7",
+      "id": "arbitrage08-b",
+      "name": "Mercado B",
+      "documentation": "66 observações originais de arbitragem-data-03.json; fonte sintética.",
+      "value": "{\"1768176000000\": {\"open_time_ms\": 1768176000000, \"book\": {\"lastUpdateId\": 0, \"bids\": [[\"95047.99\", \"0.01\"]], \"asks\": [[\"95052.99\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95047.99\", \"askPrice\": \"95052.99\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768175999999, \"s\": \"BTCUSDT\", \"U\": 1, \"u\": 1, \"b\": [[\"95047.99\", \"0.01\"]], \"a\": [[\"95052.99\", \"0.01\"]]}, \"tick\": {\"u\": 1, \"s\": \"BTCUSDT\", \"b\": \"95047.99\", \"B\": \"0.01\", \"a\": \"95052.99\", \"A\": \"0.01\"}}, \"1768179600000\": {\"open_time_ms\": 1768179600000, \"book\": {\"lastUpdateId\": 2, \"bids\": [[\"95169.62\", \"0.01\"]], \"asks\": [[\"95174.62\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95169.62\", \"askPrice\": \"95174.62\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768179599999, \"s\": \"BTCUSDT\", \"U\": 3, \"u\": 3, \"b\": [[\"95169.62\", \"0.01\"]], \"a\": [[\"95174.62\", \"0.01\"]]}, \"tick\": {\"u\": 3, \"s\": \"BTCUSDT\", \"b\": \"95169.62\", \"B\": \"0.01\", \"a\": \"95174.62\", \"A\": \"0.01\"}}, \"1768183200000\": {\"open_time_ms\": 1768183200000, \"book\": {\"lastUpdateId\": 4, \"bids\": [[\"95439.76\", \"0.01\"]], \"asks\": [[\"95444.76\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95439.76\", \"askPrice\": \"95444.76\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768183199999, \"s\": \"BTCUSDT\", \"U\": 5, \"u\": 5, \"b\": [[\"95439.76\", \"0.01\"]], \"a\": [[\"95444.76\", \"0.01\"]]}, \"tick\": {\"u\": 5, \"s\": \"BTCUSDT\", \"b\": \"95439.76\", \"B\": \"0.01\", \"a\": \"95444.76\", \"A\": \"0.01\"}}, \"1768186800000\": {\"open_time_ms\": 1768186800000, \"book\": {\"lastUpdateId\": 6, \"bids\": [[\"94700.72\", \"0.01\"]], \"asks\": [[\"94705.72\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"94700.72\", \"askPrice\": \"94705.72\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768186799999, \"s\": \"BTCUSDT\", \"U\": 7, \"u\": 7, \"b\": [[\"94700.72\", \"0.01\"]], \"a\": [[\"94705.72\", \"0.01\"]]}, \"tick\": {\"u\": 7, \"s\": \"BTCUSDT\", \"b\": \"94700.72\", \"B\": \"0.01\", \"a\": \"94705.72\", \"A\": \"0.01\"}}, \"1768190400000\": {\"open_time_ms\": 1768190400000, \"book\": {\"lastUpdateId\": 8, \"bids\": [[\"95132.22\", \"0.01\"]], \"asks\": [[\"95137.22\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95132.22\", \"askPrice\": \"95137.22\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768190399999, \"s\": \"BTCUSDT\", \"U\": 9, \"u\": 9, \"b\": [[\"95132.22\", \"0.01\"]], \"a\": [[\"95137.22\", \"0.01\"]]}, \"tick\": {\"u\": 9, \"s\": \"BTCUSDT\", \"b\": \"95132.22\", \"B\": \"0.01\", \"a\": \"95137.22\", \"A\": \"0.01\"}}, \"1768194000000\": {\"open_time_ms\": 1768194000000, \"book\": {\"lastUpdateId\": 10, \"bids\": [[\"95236.91\", \"0.01\"]], \"asks\": [[\"95241.91\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95236.91\", \"askPrice\": \"95241.91\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768193999999, \"s\": \"BTCUSDT\", \"U\": 11, \"u\": 11, \"b\": [[\"95236.91\", \"0.01\"]], \"a\": [[\"95241.91\", \"0.01\"]]}, \"tick\": {\"u\": 11, \"s\": \"BTCUSDT\", \"b\": \"95236.91\", \"B\": \"0.01\", \"a\": \"95241.91\", \"A\": \"0.01\"}}, \"1768197600000\": {\"open_time_ms\": 1768197600000, \"book\": {\"lastUpdateId\": 12, \"bids\": [[\"95155.29\", \"0.01\"]], \"asks\": [[\"95160.29\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95155.29\", \"askPrice\": \"95160.29\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768197599999, \"s\": \"BTCUSDT\", \"U\": 13, \"u\": 13, \"b\": [[\"95155.29\", \"0.01\"]], \"a\": [[\"95160.29\", \"0.01\"]]}, \"tick\": {\"u\": 13, \"s\": \"BTCUSDT\", \"b\": \"95155.29\", \"B\": \"0.01\", \"a\": \"95160.29\", \"A\": \"0.01\"}}, \"1768201200000\": {\"open_time_ms\": 1768201200000, \"book\": {\"lastUpdateId\": 14, \"bids\": [[\"95668.51\", \"0.01\"]], \"asks\": [[\"95673.51\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95668.51\", \"askPrice\": \"95673.51\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768201199999, \"s\": \"BTCUSDT\", \"U\": 15, \"u\": 15, \"b\": [[\"95668.51\", \"0.01\"]], \"a\": [[\"95673.51\", \"0.01\"]]}, \"tick\": {\"u\": 15, \"s\": \"BTCUSDT\", \"b\": \"95668.51\", \"B\": \"0.01\", \"a\": \"95673.51\", \"A\": \"0.01\"}}, \"1768204800000\": {\"open_time_ms\": 1768204800000, \"book\": {\"lastUpdateId\": 16, \"bids\": [[\"95408.78\", \"0.01\"]], \"asks\": [[\"95413.78\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95408.78\", \"askPrice\": \"95413.78\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768204799999, \"s\": \"BTCUSDT\", \"U\": 17, \"u\": 17, \"b\": [[\"95408.78\", \"0.01\"]], \"a\": [[\"95413.78\", \"0.01\"]]}, \"tick\": {\"u\": 17, \"s\": \"BTCUSDT\", \"b\": \"95408.78\", \"B\": \"0.01\", \"a\": \"95413.78\", \"A\": \"0.01\"}}, \"1768208400000\": {\"open_time_ms\": 1768208400000, \"book\": {\"lastUpdateId\": 18, \"bids\": [[\"96032.91\", \"0.01\"]], \"asks\": [[\"96037.91\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"96032.91\", \"askPrice\": \"96037.91\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768208399999, \"s\": \"BTCUSDT\", \"U\": 19, \"u\": 19, \"b\": [[\"96032.91\", \"0.01\"]], \"a\": [[\"96037.91\", \"0.01\"]]}, \"tick\": {\"u\": 19, \"s\": \"BTCUSDT\", \"b\": \"96032.91\", \"B\": \"0.01\", \"a\": \"96037.91\", \"A\": \"0.01\"}}, \"1768212000000\": {\"open_time_ms\": 1768212000000, \"book\": {\"lastUpdateId\": 20, \"bids\": [[\"95532.27\", \"0.01\"]], \"asks\": [[\"95537.27\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95532.27\", \"askPrice\": \"95537.27\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768211999999, \"s\": \"BTCUSDT\", \"U\": 21, \"u\": 21, \"b\": [[\"95532.27\", \"0.01\"]], \"a\": [[\"95537.27\", \"0.01\"]]}, \"tick\": {\"u\": 21, \"s\": \"BTCUSDT\", \"b\": \"95532.27\", \"B\": \"0.01\", \"a\": \"95537.27\", \"A\": \"0.01\"}}, \"1768215600000\": {\"open_time_ms\": 1768215600000, \"book\": {\"lastUpdateId\": 22, \"bids\": [[\"95544.76\", \"0.01\"]], \"asks\": [[\"95549.76\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95544.76\", \"askPrice\": \"95549.76\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768215599999, \"s\": \"BTCUSDT\", \"U\": 23, \"u\": 23, \"b\": [[\"95544.76\", \"0.01\"]], \"a\": [[\"95549.76\", \"0.01\"]]}, \"tick\": {\"u\": 23, \"s\": \"BTCUSDT\", \"b\": \"95544.76\", \"B\": \"0.01\", \"a\": \"95549.76\", \"A\": \"0.01\"}}, \"1768219200000\": {\"open_time_ms\": 1768219200000, \"book\": {\"lastUpdateId\": 24, \"bids\": [[\"95449.16\", \"0.01\"]], \"asks\": [[\"95454.16\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95449.16\", \"askPrice\": \"95454.16\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768219199999, \"s\": \"BTCUSDT\", \"U\": 25, \"u\": 25, \"b\": [[\"95449.16\", \"0.01\"]], \"a\": [[\"95454.16\", \"0.01\"]]}, \"tick\": {\"u\": 25, \"s\": \"BTCUSDT\", \"b\": \"95449.16\", \"B\": \"0.01\", \"a\": \"95454.16\", \"A\": \"0.01\"}}, \"1768222800000\": {\"open_time_ms\": 1768222800000, \"book\": {\"lastUpdateId\": 26, \"bids\": [[\"95303.98\", \"0.01\"]], \"asks\": [[\"95308.98\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95303.98\", \"askPrice\": \"95308.98\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768222799999, \"s\": \"BTCUSDT\", \"U\": 27, \"u\": 27, \"b\": [[\"95303.98\", \"0.01\"]], \"a\": [[\"95308.98\", \"0.01\"]]}, \"tick\": {\"u\": 27, \"s\": \"BTCUSDT\", \"b\": \"95303.98\", \"B\": \"0.01\", \"a\": \"95308.98\", \"A\": \"0.01\"}}, \"1768226400000\": {\"open_time_ms\": 1768226400000, \"book\": {\"lastUpdateId\": 28, \"bids\": [[\"95360.22\", \"0.01\"]], \"asks\": [[\"95365.22\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95360.22\", \"askPrice\": \"95365.22\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768226399999, \"s\": \"BTCUSDT\", \"U\": 29, \"u\": 29, \"b\": [[\"95360.22\", \"0.01\"]], \"a\": [[\"95365.22\", \"0.01\"]]}, \"tick\": {\"u\": 29, \"s\": \"BTCUSDT\", \"b\": \"95360.22\", \"B\": \"0.01\", \"a\": \"95365.22\", \"A\": \"0.01\"}}, \"1768230000000\": {\"open_time_ms\": 1768230000000, \"book\": {\"lastUpdateId\": 30, \"bids\": [[\"95399.34\", \"0.01\"]], \"asks\": [[\"95404.34\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95399.34\", \"askPrice\": \"95404.34\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768229999999, \"s\": \"BTCUSDT\", \"U\": 31, \"u\": 31, \"b\": [[\"95399.34\", \"0.01\"]], \"a\": [[\"95404.34\", \"0.01\"]]}, \"tick\": {\"u\": 31, \"s\": \"BTCUSDT\", \"b\": \"95399.34\", \"B\": \"0.01\", \"a\": \"95404.34\", \"A\": \"0.01\"}}, \"1768233600000\": {\"open_time_ms\": 1768233600000, \"book\": {\"lastUpdateId\": 32, \"bids\": [[\"95177.41\", \"0.01\"]], \"asks\": [[\"95182.41\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95177.41\", \"askPrice\": \"95182.41\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768233599999, \"s\": \"BTCUSDT\", \"U\": 33, \"u\": 33, \"b\": [[\"95177.41\", \"0.01\"]], \"a\": [[\"95182.41\", \"0.01\"]]}, \"tick\": {\"u\": 33, \"s\": \"BTCUSDT\", \"b\": \"95177.41\", \"B\": \"0.01\", \"a\": \"95182.41\", \"A\": \"0.01\"}}, \"1768237200000\": {\"open_time_ms\": 1768237200000, \"book\": {\"lastUpdateId\": 34, \"bids\": [[\"95545.55\", \"0.01\"]], \"asks\": [[\"95550.55\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95545.55\", \"askPrice\": \"95550.55\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768237199999, \"s\": \"BTCUSDT\", \"U\": 35, \"u\": 35, \"b\": [[\"95545.55\", \"0.01\"]], \"a\": [[\"95550.55\", \"0.01\"]]}, \"tick\": {\"u\": 35, \"s\": \"BTCUSDT\", \"b\": \"95545.55\", \"B\": \"0.01\", \"a\": \"95550.55\", \"A\": \"0.01\"}}, \"1768240800000\": {\"open_time_ms\": 1768240800000, \"book\": {\"lastUpdateId\": 36, \"bids\": [[\"94774.19\", \"0.01\"]], \"asks\": [[\"94779.19\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"94774.19\", \"askPrice\": \"94779.19\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768240799999, \"s\": \"BTCUSDT\", \"U\": 37, \"u\": 37, \"b\": [[\"94774.19\", \"0.01\"]], \"a\": [[\"94779.19\", \"0.01\"]]}, \"tick\": {\"u\": 37, \"s\": \"BTCUSDT\", \"b\": \"94774.19\", \"B\": \"0.01\", \"a\": \"94779.19\", \"A\": \"0.01\"}}, \"1768244400000\": {\"open_time_ms\": 1768244400000, \"book\": {\"lastUpdateId\": 38, \"bids\": [[\"95103.77\", \"0.01\"]], \"asks\": [[\"95108.77\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95103.77\", \"askPrice\": \"95108.77\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768244399999, \"s\": \"BTCUSDT\", \"U\": 39, \"u\": 39, \"b\": [[\"95103.77\", \"0.01\"]], \"a\": [[\"95108.77\", \"0.01\"]]}, \"tick\": {\"u\": 39, \"s\": \"BTCUSDT\", \"b\": \"95103.77\", \"B\": \"0.01\", \"a\": \"95108.77\", \"A\": \"0.01\"}}, \"1768248000000\": {\"open_time_ms\": 1768248000000, \"book\": {\"lastUpdateId\": 40, \"bids\": [[\"95278.98\", \"0.01\"]], \"asks\": [[\"95283.98\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95278.98\", \"askPrice\": \"95283.98\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768247999999, \"s\": \"BTCUSDT\", \"U\": 41, \"u\": 41, \"b\": [[\"95278.98\", \"0.01\"]], \"a\": [[\"95283.98\", \"0.01\"]]}, \"tick\": {\"u\": 41, \"s\": \"BTCUSDT\", \"b\": \"95278.98\", \"B\": \"0.01\", \"a\": \"95283.98\", \"A\": \"0.01\"}}, \"1768251600000\": {\"open_time_ms\": 1768251600000, \"book\": {\"lastUpdateId\": 42, \"bids\": [[\"95128.04\", \"0.01\"]], \"asks\": [[\"95133.04\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95128.04\", \"askPrice\": \"95133.04\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768251599999, \"s\": \"BTCUSDT\", \"U\": 43, \"u\": 43, \"b\": [[\"95128.04\", \"0.01\"]], \"a\": [[\"95133.04\", \"0.01\"]]}, \"tick\": {\"u\": 43, \"s\": \"BTCUSDT\", \"b\": \"95128.04\", \"B\": \"0.01\", \"a\": \"95133.04\", \"A\": \"0.01\"}}, \"1768255200000\": {\"open_time_ms\": 1768255200000, \"book\": {\"lastUpdateId\": 44, \"bids\": [[\"95291.40\", \"0.01\"]], \"asks\": [[\"95296.40\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95291.40\", \"askPrice\": \"95296.40\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768255199999, \"s\": \"BTCUSDT\", \"U\": 45, \"u\": 45, \"b\": [[\"95291.40\", \"0.01\"]], \"a\": [[\"95296.40\", \"0.01\"]]}, \"tick\": {\"u\": 45, \"s\": \"BTCUSDT\", \"b\": \"95291.40\", \"B\": \"0.01\", \"a\": \"95296.40\", \"A\": \"0.01\"}}, \"1768258800000\": {\"open_time_ms\": 1768258800000, \"book\": {\"lastUpdateId\": 46, \"bids\": [[\"94949.33\", \"0.01\"]], \"asks\": [[\"94954.33\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"94949.33\", \"askPrice\": \"94954.33\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768258799999, \"s\": \"BTCUSDT\", \"U\": 47, \"u\": 47, \"b\": [[\"94949.33\", \"0.01\"]], \"a\": [[\"94954.33\", \"0.01\"]]}, \"tick\": {\"u\": 47, \"s\": \"BTCUSDT\", \"b\": \"94949.33\", \"B\": \"0.01\", \"a\": \"94954.33\", \"A\": \"0.01\"}}, \"1768262400000\": {\"open_time_ms\": 1768262400000, \"book\": {\"lastUpdateId\": 48, \"bids\": [[\"95430.28\", \"0.01\"]], \"asks\": [[\"95435.28\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95430.28\", \"askPrice\": \"95435.28\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768262399999, \"s\": \"BTCUSDT\", \"U\": 49, \"u\": 49, \"b\": [[\"95430.28\", \"0.01\"]], \"a\": [[\"95435.28\", \"0.01\"]]}, \"tick\": {\"u\": 49, \"s\": \"BTCUSDT\", \"b\": \"95430.28\", \"B\": \"0.01\", \"a\": \"95435.28\", \"A\": \"0.01\"}}, \"1768266000000\": {\"open_time_ms\": 1768266000000, \"book\": {\"lastUpdateId\": 50, \"bids\": [[\"95244.25\", \"0.01\"]], \"asks\": [[\"95249.25\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95244.25\", \"askPrice\": \"95249.25\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768265999999, \"s\": \"BTCUSDT\", \"U\": 51, \"u\": 51, \"b\": [[\"95244.25\", \"0.01\"]], \"a\": [[\"95249.25\", \"0.01\"]]}, \"tick\": {\"u\": 51, \"s\": \"BTCUSDT\", \"b\": \"95244.25\", \"B\": \"0.01\", \"a\": \"95249.25\", \"A\": \"0.01\"}}, \"1768269600000\": {\"open_time_ms\": 1768269600000, \"book\": {\"lastUpdateId\": 52, \"bids\": [[\"95244.25\", \"0.01\"]], \"asks\": [[\"95249.25\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95244.25\", \"askPrice\": \"95249.25\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768269599999, \"s\": \"BTCUSDT\", \"U\": 53, \"u\": 53, \"b\": [[\"95244.25\", \"0.01\"]], \"a\": [[\"95249.25\", \"0.01\"]]}, \"tick\": {\"u\": 53, \"s\": \"BTCUSDT\", \"b\": \"95244.25\", \"B\": \"0.01\", \"a\": \"95249.25\", \"A\": \"0.01\"}}, \"1768273200000\": {\"open_time_ms\": 1768273200000, \"book\": {\"lastUpdateId\": 54, \"bids\": [[\"95096.10\", \"0.01\"]], \"asks\": [[\"95101.10\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95096.10\", \"askPrice\": \"95101.10\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768273199999, \"s\": \"BTCUSDT\", \"U\": 55, \"u\": 55, \"b\": [[\"95096.10\", \"0.01\"]], \"a\": [[\"95101.10\", \"0.01\"]]}, \"tick\": {\"u\": 55, \"s\": \"BTCUSDT\", \"b\": \"95096.10\", \"B\": \"0.01\", \"a\": \"95101.10\", \"A\": \"0.01\"}}, \"1768276800000\": {\"open_time_ms\": 1768276800000, \"book\": {\"lastUpdateId\": 56, \"bids\": [[\"95118.70\", \"0.01\"]], \"asks\": [[\"95123.70\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95118.70\", \"askPrice\": \"95123.70\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768276799999, \"s\": \"BTCUSDT\", \"U\": 57, \"u\": 57, \"b\": [[\"95118.70\", \"0.01\"]], \"a\": [[\"95123.70\", \"0.01\"]]}, \"tick\": {\"u\": 57, \"s\": \"BTCUSDT\", \"b\": \"95118.70\", \"B\": \"0.01\", \"a\": \"95123.70\", \"A\": \"0.01\"}}, \"1768280400000\": {\"open_time_ms\": 1768280400000, \"book\": {\"lastUpdateId\": 58, \"bids\": [[\"94983.64\", \"0.01\"]], \"asks\": [[\"94988.64\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"94983.64\", \"askPrice\": \"94988.64\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768280399999, \"s\": \"BTCUSDT\", \"U\": 59, \"u\": 59, \"b\": [[\"94983.64\", \"0.01\"]], \"a\": [[\"94988.64\", \"0.01\"]]}, \"tick\": {\"u\": 59, \"s\": \"BTCUSDT\", \"b\": \"94983.64\", \"B\": \"0.01\", \"a\": \"94988.64\", \"A\": \"0.01\"}}, \"1768284000000\": {\"open_time_ms\": 1768284000000, \"book\": {\"lastUpdateId\": 60, \"bids\": [[\"95409.09\", \"0.01\"]], \"asks\": [[\"95414.09\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95409.09\", \"askPrice\": \"95414.09\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768283999999, \"s\": \"BTCUSDT\", \"U\": 61, \"u\": 61, \"b\": [[\"95409.09\", \"0.01\"]], \"a\": [[\"95414.09\", \"0.01\"]]}, \"tick\": {\"u\": 61, \"s\": \"BTCUSDT\", \"b\": \"95409.09\", \"B\": \"0.01\", \"a\": \"95414.09\", \"A\": \"0.01\"}}, \"1768287600000\": {\"open_time_ms\": 1768287600000, \"book\": {\"lastUpdateId\": 62, \"bids\": [[\"95654.93\", \"0.01\"]], \"asks\": [[\"95659.93\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95654.93\", \"askPrice\": \"95659.93\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768287599999, \"s\": \"BTCUSDT\", \"U\": 63, \"u\": 63, \"b\": [[\"95654.93\", \"0.01\"]], \"a\": [[\"95659.93\", \"0.01\"]]}, \"tick\": {\"u\": 63, \"s\": \"BTCUSDT\", \"b\": \"95654.93\", \"B\": \"0.01\", \"a\": \"95659.93\", \"A\": \"0.01\"}}, \"1768291200000\": {\"open_time_ms\": 1768291200000, \"book\": {\"lastUpdateId\": 64, \"bids\": [[\"95262.10\", \"0.01\"]], \"asks\": [[\"95267.10\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95262.10\", \"askPrice\": \"95267.10\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768291199999, \"s\": \"BTCUSDT\", \"U\": 65, \"u\": 65, \"b\": [[\"95262.10\", \"0.01\"]], \"a\": [[\"95267.10\", \"0.01\"]]}, \"tick\": {\"u\": 65, \"s\": \"BTCUSDT\", \"b\": \"95262.10\", \"B\": \"0.01\", \"a\": \"95267.10\", \"A\": \"0.01\"}}, \"1768294800000\": {\"open_time_ms\": 1768294800000, \"book\": {\"lastUpdateId\": 66, \"bids\": [[\"95566.39\", \"0.01\"]], \"asks\": [[\"95571.39\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95566.39\", \"askPrice\": \"95571.39\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768294799999, \"s\": \"BTCUSDT\", \"U\": 67, \"u\": 67, \"b\": [[\"95566.39\", \"0.01\"]], \"a\": [[\"95571.39\", \"0.01\"]]}, \"tick\": {\"u\": 67, \"s\": \"BTCUSDT\", \"b\": \"95566.39\", \"B\": \"0.01\", \"a\": \"95571.39\", \"A\": \"0.01\"}}, \"1768298400000\": {\"open_time_ms\": 1768298400000, \"book\": {\"lastUpdateId\": 68, \"bids\": [[\"95883.49\", \"0.01\"]], \"asks\": [[\"95888.49\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95883.49\", \"askPrice\": \"95888.49\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768298399999, \"s\": \"BTCUSDT\", \"U\": 69, \"u\": 69, \"b\": [[\"95883.49\", \"0.01\"]], \"a\": [[\"95888.49\", \"0.01\"]]}, \"tick\": {\"u\": 69, \"s\": \"BTCUSDT\", \"b\": \"95883.49\", \"B\": \"0.01\", \"a\": \"95888.49\", \"A\": \"0.01\"}}, \"1768302000000\": {\"open_time_ms\": 1768302000000, \"book\": {\"lastUpdateId\": 70, \"bids\": [[\"95690.65\", \"0.01\"]], \"asks\": [[\"95695.65\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95690.65\", \"askPrice\": \"95695.65\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768301999999, \"s\": \"BTCUSDT\", \"U\": 71, \"u\": 71, \"b\": [[\"95690.65\", \"0.01\"]], \"a\": [[\"95695.65\", \"0.01\"]]}, \"tick\": {\"u\": 71, \"s\": \"BTCUSDT\", \"b\": \"95690.65\", \"B\": \"0.01\", \"a\": \"95695.65\", \"A\": \"0.01\"}}, \"1768305600000\": {\"open_time_ms\": 1768305600000, \"book\": {\"lastUpdateId\": 72, \"bids\": [[\"95577.67\", \"0.01\"]], \"asks\": [[\"95582.67\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95577.67\", \"askPrice\": \"95582.67\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768305599999, \"s\": \"BTCUSDT\", \"U\": 73, \"u\": 73, \"b\": [[\"95577.67\", \"0.01\"]], \"a\": [[\"95582.67\", \"0.01\"]]}, \"tick\": {\"u\": 73, \"s\": \"BTCUSDT\", \"b\": \"95577.67\", \"B\": \"0.01\", \"a\": \"95582.67\", \"A\": \"0.01\"}}, \"1768309200000\": {\"open_time_ms\": 1768309200000, \"book\": {\"lastUpdateId\": 74, \"bids\": [[\"96264.35\", \"0.01\"]], \"asks\": [[\"96269.35\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"96264.35\", \"askPrice\": \"96269.35\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768309199999, \"s\": \"BTCUSDT\", \"U\": 75, \"u\": 75, \"b\": [[\"96264.35\", \"0.01\"]], \"a\": [[\"96269.35\", \"0.01\"]]}, \"tick\": {\"u\": 75, \"s\": \"BTCUSDT\", \"b\": \"96264.35\", \"B\": \"0.01\", \"a\": \"96269.35\", \"A\": \"0.01\"}}, \"1768312800000\": {\"open_time_ms\": 1768312800000, \"book\": {\"lastUpdateId\": 76, \"bids\": [[\"95833.13\", \"0.01\"]], \"asks\": [[\"95838.13\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95833.13\", \"askPrice\": \"95838.13\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768312799999, \"s\": \"BTCUSDT\", \"U\": 77, \"u\": 77, \"b\": [[\"95833.13\", \"0.01\"]], \"a\": [[\"95838.13\", \"0.01\"]]}, \"tick\": {\"u\": 77, \"s\": \"BTCUSDT\", \"b\": \"95833.13\", \"B\": \"0.01\", \"a\": \"95838.13\", \"A\": \"0.01\"}}, \"1768316400000\": {\"open_time_ms\": 1768316400000, \"book\": {\"lastUpdateId\": 78, \"bids\": [[\"95647.68\", \"0.01\"]], \"asks\": [[\"95652.68\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95647.68\", \"askPrice\": \"95652.68\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768316399999, \"s\": \"BTCUSDT\", \"U\": 79, \"u\": 79, \"b\": [[\"95647.68\", \"0.01\"]], \"a\": [[\"95652.68\", \"0.01\"]]}, \"tick\": {\"u\": 79, \"s\": \"BTCUSDT\", \"b\": \"95647.68\", \"B\": \"0.01\", \"a\": \"95652.68\", \"A\": \"0.01\"}}, \"1768320000000\": {\"open_time_ms\": 1768320000000, \"book\": {\"lastUpdateId\": 80, \"bids\": [[\"96003.61\", \"0.01\"]], \"asks\": [[\"96008.61\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"96003.61\", \"askPrice\": \"96008.61\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768319999999, \"s\": \"BTCUSDT\", \"U\": 81, \"u\": 81, \"b\": [[\"96003.61\", \"0.01\"]], \"a\": [[\"96008.61\", \"0.01\"]]}, \"tick\": {\"u\": 81, \"s\": \"BTCUSDT\", \"b\": \"96003.61\", \"B\": \"0.01\", \"a\": \"96008.61\", \"A\": \"0.01\"}}, \"1768323600000\": {\"open_time_ms\": 1768323600000, \"book\": {\"lastUpdateId\": 82, \"bids\": [[\"95844.03\", \"0.01\"]], \"asks\": [[\"95849.03\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95844.03\", \"askPrice\": \"95849.03\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768323599999, \"s\": \"BTCUSDT\", \"U\": 83, \"u\": 83, \"b\": [[\"95844.03\", \"0.01\"]], \"a\": [[\"95849.03\", \"0.01\"]]}, \"tick\": {\"u\": 83, \"s\": \"BTCUSDT\", \"b\": \"95844.03\", \"B\": \"0.01\", \"a\": \"95849.03\", \"A\": \"0.01\"}}, \"1768327200000\": {\"open_time_ms\": 1768327200000, \"book\": {\"lastUpdateId\": 84, \"bids\": [[\"96131.16\", \"0.01\"]], \"asks\": [[\"96136.16\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"96131.16\", \"askPrice\": \"96136.16\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768327199999, \"s\": \"BTCUSDT\", \"U\": 85, \"u\": 85, \"b\": [[\"96131.16\", \"0.01\"]], \"a\": [[\"96136.16\", \"0.01\"]]}, \"tick\": {\"u\": 85, \"s\": \"BTCUSDT\", \"b\": \"96131.16\", \"B\": \"0.01\", \"a\": \"96136.16\", \"A\": \"0.01\"}}, \"1768330800000\": {\"open_time_ms\": 1768330800000, \"book\": {\"lastUpdateId\": 86, \"bids\": [[\"96005.23\", \"0.01\"]], \"asks\": [[\"96010.23\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"96005.23\", \"askPrice\": \"96010.23\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768330799999, \"s\": \"BTCUSDT\", \"U\": 87, \"u\": 87, \"b\": [[\"96005.23\", \"0.01\"]], \"a\": [[\"96010.23\", \"0.01\"]]}, \"tick\": {\"u\": 87, \"s\": \"BTCUSDT\", \"b\": \"96005.23\", \"B\": \"0.01\", \"a\": \"96010.23\", \"A\": \"0.01\"}}, \"1768334400000\": {\"open_time_ms\": 1768334400000, \"book\": {\"lastUpdateId\": 88, \"bids\": [[\"95710.83\", \"0.01\"]], \"asks\": [[\"95715.83\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95710.83\", \"askPrice\": \"95715.83\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768334399999, \"s\": \"BTCUSDT\", \"U\": 89, \"u\": 89, \"b\": [[\"95710.83\", \"0.01\"]], \"a\": [[\"95715.83\", \"0.01\"]]}, \"tick\": {\"u\": 89, \"s\": \"BTCUSDT\", \"b\": \"95710.83\", \"B\": \"0.01\", \"a\": \"95715.83\", \"A\": \"0.01\"}}, \"1768338000000\": {\"open_time_ms\": 1768338000000, \"book\": {\"lastUpdateId\": 90, \"bids\": [[\"96242.87\", \"0.01\"]], \"asks\": [[\"96247.87\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"96242.87\", \"askPrice\": \"96247.87\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768337999999, \"s\": \"BTCUSDT\", \"U\": 91, \"u\": 91, \"b\": [[\"96242.87\", \"0.01\"]], \"a\": [[\"96247.87\", \"0.01\"]]}, \"tick\": {\"u\": 91, \"s\": \"BTCUSDT\", \"b\": \"96242.87\", \"B\": \"0.01\", \"a\": \"96247.87\", \"A\": \"0.01\"}}, \"1768341600000\": {\"open_time_ms\": 1768341600000, \"book\": {\"lastUpdateId\": 92, \"bids\": [[\"96282.34\", \"0.01\"]], \"asks\": [[\"96287.34\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"96282.34\", \"askPrice\": \"96287.34\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768341599999, \"s\": \"BTCUSDT\", \"U\": 93, \"u\": 93, \"b\": [[\"96282.34\", \"0.01\"]], \"a\": [[\"96287.34\", \"0.01\"]]}, \"tick\": {\"u\": 93, \"s\": \"BTCUSDT\", \"b\": \"96282.34\", \"B\": \"0.01\", \"a\": \"96287.34\", \"A\": \"0.01\"}}, \"1768345200000\": {\"open_time_ms\": 1768345200000, \"book\": {\"lastUpdateId\": 94, \"bids\": [[\"95755.12\", \"0.01\"]], \"asks\": [[\"95760.12\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95755.12\", \"askPrice\": \"95760.12\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768345199999, \"s\": \"BTCUSDT\", \"U\": 95, \"u\": 95, \"b\": [[\"95755.12\", \"0.01\"]], \"a\": [[\"95760.12\", \"0.01\"]]}, \"tick\": {\"u\": 95, \"s\": \"BTCUSDT\", \"b\": \"95755.12\", \"B\": \"0.01\", \"a\": \"95760.12\", \"A\": \"0.01\"}}, \"1768348800000\": {\"open_time_ms\": 1768348800000, \"book\": {\"lastUpdateId\": 96, \"bids\": [[\"95828.13\", \"0.01\"]], \"asks\": [[\"95833.13\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95828.13\", \"askPrice\": \"95833.13\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768348799999, \"s\": \"BTCUSDT\", \"U\": 97, \"u\": 97, \"b\": [[\"95828.13\", \"0.01\"]], \"a\": [[\"95833.13\", \"0.01\"]]}, \"tick\": {\"u\": 97, \"s\": \"BTCUSDT\", \"b\": \"95828.13\", \"B\": \"0.01\", \"a\": \"95833.13\", \"A\": \"0.01\"}}, \"1768352400000\": {\"open_time_ms\": 1768352400000, \"book\": {\"lastUpdateId\": 98, \"bids\": [[\"95457.73\", \"0.01\"]], \"asks\": [[\"95462.73\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95457.73\", \"askPrice\": \"95462.73\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768352399999, \"s\": \"BTCUSDT\", \"U\": 99, \"u\": 99, \"b\": [[\"95457.73\", \"0.01\"]], \"a\": [[\"95462.73\", \"0.01\"]]}, \"tick\": {\"u\": 99, \"s\": \"BTCUSDT\", \"b\": \"95457.73\", \"B\": \"0.01\", \"a\": \"95462.73\", \"A\": \"0.01\"}}, \"1768356000000\": {\"open_time_ms\": 1768356000000, \"book\": {\"lastUpdateId\": 100, \"bids\": [[\"95557.30\", \"0.01\"]], \"asks\": [[\"95562.30\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95557.30\", \"askPrice\": \"95562.30\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768355999999, \"s\": \"BTCUSDT\", \"U\": 101, \"u\": 101, \"b\": [[\"95557.30\", \"0.01\"]], \"a\": [[\"95562.30\", \"0.01\"]]}, \"tick\": {\"u\": 101, \"s\": \"BTCUSDT\", \"b\": \"95557.30\", \"B\": \"0.01\", \"a\": \"95562.30\", \"A\": \"0.01\"}}, \"1768359600000\": {\"open_time_ms\": 1768359600000, \"book\": {\"lastUpdateId\": 102, \"bids\": [[\"95680.55\", \"0.01\"]], \"asks\": [[\"95685.55\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95680.55\", \"askPrice\": \"95685.55\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768359599999, \"s\": \"BTCUSDT\", \"U\": 103, \"u\": 103, \"b\": [[\"95680.55\", \"0.01\"]], \"a\": [[\"95685.55\", \"0.01\"]]}, \"tick\": {\"u\": 103, \"s\": \"BTCUSDT\", \"b\": \"95680.55\", \"B\": \"0.01\", \"a\": \"95685.55\", \"A\": \"0.01\"}}, \"1768363200000\": {\"open_time_ms\": 1768363200000, \"book\": {\"lastUpdateId\": 104, \"bids\": [[\"95436.92\", \"0.01\"]], \"asks\": [[\"95441.92\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95436.92\", \"askPrice\": \"95441.92\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768363199999, \"s\": \"BTCUSDT\", \"U\": 105, \"u\": 105, \"b\": [[\"95436.92\", \"0.01\"]], \"a\": [[\"95441.92\", \"0.01\"]]}, \"tick\": {\"u\": 105, \"s\": \"BTCUSDT\", \"b\": \"95436.92\", \"B\": \"0.01\", \"a\": \"95441.92\", \"A\": \"0.01\"}}, \"1768366800000\": {\"open_time_ms\": 1768366800000, \"book\": {\"lastUpdateId\": 106, \"bids\": [[\"95665.27\", \"0.01\"]], \"asks\": [[\"95670.27\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95665.27\", \"askPrice\": \"95670.27\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768366799999, \"s\": \"BTCUSDT\", \"U\": 107, \"u\": 107, \"b\": [[\"95665.27\", \"0.01\"]], \"a\": [[\"95670.27\", \"0.01\"]]}, \"tick\": {\"u\": 107, \"s\": \"BTCUSDT\", \"b\": \"95665.27\", \"B\": \"0.01\", \"a\": \"95670.27\", \"A\": \"0.01\"}}, \"1768370400000\": {\"open_time_ms\": 1768370400000, \"book\": {\"lastUpdateId\": 108, \"bids\": [[\"95253.68\", \"0.01\"]], \"asks\": [[\"95258.68\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95253.68\", \"askPrice\": \"95258.68\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768370399999, \"s\": \"BTCUSDT\", \"U\": 109, \"u\": 109, \"b\": [[\"95253.68\", \"0.01\"]], \"a\": [[\"95258.68\", \"0.01\"]]}, \"tick\": {\"u\": 109, \"s\": \"BTCUSDT\", \"b\": \"95253.68\", \"B\": \"0.01\", \"a\": \"95258.68\", \"A\": \"0.01\"}}, \"1768374000000\": {\"open_time_ms\": 1768374000000, \"book\": {\"lastUpdateId\": 110, \"bids\": [[\"95550.55\", \"0.01\"]], \"asks\": [[\"95555.55\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95550.55\", \"askPrice\": \"95555.55\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768373999999, \"s\": \"BTCUSDT\", \"U\": 111, \"u\": 111, \"b\": [[\"95550.55\", \"0.01\"]], \"a\": [[\"95555.55\", \"0.01\"]]}, \"tick\": {\"u\": 111, \"s\": \"BTCUSDT\", \"b\": \"95550.55\", \"B\": \"0.01\", \"a\": \"95555.55\", \"A\": \"0.01\"}}, \"1768377600000\": {\"open_time_ms\": 1768377600000, \"book\": {\"lastUpdateId\": 112, \"bids\": [[\"95536.44\", \"0.01\"]], \"asks\": [[\"95541.44\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95536.44\", \"askPrice\": \"95541.44\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768377599999, \"s\": \"BTCUSDT\", \"U\": 113, \"u\": 113, \"b\": [[\"95536.44\", \"0.01\"]], \"a\": [[\"95541.44\", \"0.01\"]]}, \"tick\": {\"u\": 113, \"s\": \"BTCUSDT\", \"b\": \"95536.44\", \"B\": \"0.01\", \"a\": \"95541.44\", \"A\": \"0.01\"}}, \"1768381200000\": {\"open_time_ms\": 1768381200000, \"book\": {\"lastUpdateId\": 114, \"bids\": [[\"95477.29\", \"0.01\"]], \"asks\": [[\"95482.29\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95477.29\", \"askPrice\": \"95482.29\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768381199999, \"s\": \"BTCUSDT\", \"U\": 115, \"u\": 115, \"b\": [[\"95477.29\", \"0.01\"]], \"a\": [[\"95482.29\", \"0.01\"]]}, \"tick\": {\"u\": 115, \"s\": \"BTCUSDT\", \"b\": \"95477.29\", \"B\": \"0.01\", \"a\": \"95482.29\", \"A\": \"0.01\"}}, \"1768384800000\": {\"open_time_ms\": 1768384800000, \"book\": {\"lastUpdateId\": 116, \"bids\": [[\"95494.86\", \"0.01\"]], \"asks\": [[\"95499.86\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95494.86\", \"askPrice\": \"95499.86\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768384799999, \"s\": \"BTCUSDT\", \"U\": 117, \"u\": 117, \"b\": [[\"95494.86\", \"0.01\"]], \"a\": [[\"95499.86\", \"0.01\"]]}, \"tick\": {\"u\": 117, \"s\": \"BTCUSDT\", \"b\": \"95494.86\", \"B\": \"0.01\", \"a\": \"95499.86\", \"A\": \"0.01\"}}, \"1768388400000\": {\"open_time_ms\": 1768388400000, \"book\": {\"lastUpdateId\": 118, \"bids\": [[\"95581.68\", \"0.01\"]], \"asks\": [[\"95586.68\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95581.68\", \"askPrice\": \"95586.68\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768388399999, \"s\": \"BTCUSDT\", \"U\": 119, \"u\": 119, \"b\": [[\"95581.68\", \"0.01\"]], \"a\": [[\"95586.68\", \"0.01\"]]}, \"tick\": {\"u\": 119, \"s\": \"BTCUSDT\", \"b\": \"95581.68\", \"B\": \"0.01\", \"a\": \"95586.68\", \"A\": \"0.01\"}}, \"1768392000000\": {\"open_time_ms\": 1768392000000, \"book\": {\"lastUpdateId\": 120, \"bids\": [[\"95855.47\", \"0.01\"]], \"asks\": [[\"95860.47\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95855.47\", \"askPrice\": \"95860.47\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768391999999, \"s\": \"BTCUSDT\", \"U\": 121, \"u\": 121, \"b\": [[\"95855.47\", \"0.01\"]], \"a\": [[\"95860.47\", \"0.01\"]]}, \"tick\": {\"u\": 121, \"s\": \"BTCUSDT\", \"b\": \"95855.47\", \"B\": \"0.01\", \"a\": \"95860.47\", \"A\": \"0.01\"}}, \"1768395600000\": {\"open_time_ms\": 1768395600000, \"book\": {\"lastUpdateId\": 122, \"bids\": [[\"95563.16\", \"0.01\"]], \"asks\": [[\"95568.16\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95563.16\", \"askPrice\": \"95568.16\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768395599999, \"s\": \"BTCUSDT\", \"U\": 123, \"u\": 123, \"b\": [[\"95563.16\", \"0.01\"]], \"a\": [[\"95568.16\", \"0.01\"]]}, \"tick\": {\"u\": 123, \"s\": \"BTCUSDT\", \"b\": \"95563.16\", \"B\": \"0.01\", \"a\": \"95568.16\", \"A\": \"0.01\"}}, \"1768399200000\": {\"open_time_ms\": 1768399200000, \"book\": {\"lastUpdateId\": 124, \"bids\": [[\"95981.31\", \"0.01\"]], \"asks\": [[\"95986.31\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95981.31\", \"askPrice\": \"95986.31\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768399199999, \"s\": \"BTCUSDT\", \"U\": 125, \"u\": 125, \"b\": [[\"95981.31\", \"0.01\"]], \"a\": [[\"95986.31\", \"0.01\"]]}, \"tick\": {\"u\": 125, \"s\": \"BTCUSDT\", \"b\": \"95981.31\", \"B\": \"0.01\", \"a\": \"95986.31\", \"A\": \"0.01\"}}, \"1768402800000\": {\"open_time_ms\": 1768402800000, \"book\": {\"lastUpdateId\": 126, \"bids\": [[\"95782.79\", \"0.01\"]], \"asks\": [[\"95787.79\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95782.79\", \"askPrice\": \"95787.79\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768402799999, \"s\": \"BTCUSDT\", \"U\": 127, \"u\": 127, \"b\": [[\"95782.79\", \"0.01\"]], \"a\": [[\"95787.79\", \"0.01\"]]}, \"tick\": {\"u\": 127, \"s\": \"BTCUSDT\", \"b\": \"95782.79\", \"B\": \"0.01\", \"a\": \"95787.79\", \"A\": \"0.01\"}}, \"1768406400000\": {\"open_time_ms\": 1768406400000, \"book\": {\"lastUpdateId\": 128, \"bids\": [[\"95839.10\", \"0.01\"]], \"asks\": [[\"95844.10\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95839.10\", \"askPrice\": \"95844.10\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768406399999, \"s\": \"BTCUSDT\", \"U\": 129, \"u\": 129, \"b\": [[\"95839.10\", \"0.01\"]], \"a\": [[\"95844.10\", \"0.01\"]]}, \"tick\": {\"u\": 129, \"s\": \"BTCUSDT\", \"b\": \"95839.10\", \"B\": \"0.01\", \"a\": \"95844.10\", \"A\": \"0.01\"}}, \"1768410000000\": {\"open_time_ms\": 1768410000000, \"book\": {\"lastUpdateId\": 130, \"bids\": [[\"95764.80\", \"0.01\"]], \"asks\": [[\"95769.80\", \"0.01\"]]}, \"ticker\": {\"symbol\": \"BTCUSDT\", \"bidPrice\": \"95764.80\", \"askPrice\": \"95769.80\", \"bidQty\": \"0.01\", \"askQty\": \"0.01\"}, \"depth\": {\"e\": \"depthUpdate\", \"E\": 1768409999999, \"s\": \"BTCUSDT\", \"U\": 131, \"u\": 131, \"b\": [[\"95764.80\", \"0.01\"]], \"a\": [[\"95769.80\", \"0.01\"]]}, \"tick\": {\"u\": 131, \"s\": \"BTCUSDT\", \"b\": \"95764.80\", \"B\": \"0.01\", \"a\": \"95769.80\", \"A\": \"0.01\"}}}"
+    }
+  ],
+  "callbacks": []
+}

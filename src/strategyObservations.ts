@@ -1,6 +1,6 @@
 import type { Dataset } from "./types";
 
-export function validateScalpingObservations(raw: string) {
+export function validateStrategyObservations(raw: string, arbitrage = false) {
   if (new TextEncoder().encode(raw).length > 8 * 1024 * 1024)
     throw new Error("Arquivo auxiliar excede 8 MiB.");
   const rows = JSON.parse(raw) as Record<string, unknown>[];
@@ -17,7 +17,9 @@ export function validateScalpingObservations(raw: string) {
     )
       throw new Error("Timestamps devem ser inteiros, únicos e crescentes.");
     previous = Number(row.open_time_ms);
-    for (const key of ["bid", "ask", "flow", "capacity_base"]) {
+    for (const key of arbitrage
+      ? ["bid", "ask", "bid_b", "ask_b", "capacity_base"]
+      : ["bid", "ask", "flow", "capacity_base"]) {
       const value = row[key];
       if (
         typeof value !== "string" ||
@@ -30,12 +32,18 @@ export function validateScalpingObservations(raw: string) {
         );
     }
     if (Number(row.bid) > Number(row.ask)) throw new Error("Exija bid <= ask.");
+    if (arbitrage && Number(row.bid_b) > Number(row.ask_b))
+      throw new Error("Exija bid_b <= ask_b.");
   }
   return rows;
 }
 
-export function validateScalpingCoverage(raw: string, dataset: Dataset) {
-  const rows = validateScalpingObservations(raw);
+export function validateStrategyCoverage(
+  raw: string,
+  dataset: Dataset,
+  arbitrage = false,
+) {
+  const rows = validateStrategyObservations(raw, arbitrage);
   const step = (
     { "1m": 60000, "5m": 300000, "1h": 3600000 } as Record<string, number>
   )[dataset.interval];

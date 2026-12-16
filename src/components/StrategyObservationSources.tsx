@@ -1,5 +1,5 @@
 import { SpotCollectionControls } from "./SpotCollectionControls";
-import { validateScalpingCoverage } from "../scalpingSource";
+import { validateStrategyCoverage } from "../strategyObservations";
 import { useEffect, useRef, useState } from "react";
 import { AuxiliaryObservationSourceDialog } from "./AuxiliaryObservationSourceDialog";
 import type { Dataset } from "../types";
@@ -12,19 +12,24 @@ import {
 } from "../externalSourceApi";
 import { Icon } from "./Icon";
 
-export function ScalpingSources({
+export function StrategyObservationSources({
   dataset,
+  indicatorId = "SCALPING@1",
   value,
   filename,
   onChange,
   onBusyChange,
 }: {
   dataset: Dataset;
+  indicatorId?: "SCALPING@1" | "ARBITRAGE@1";
   value: string;
   filename?: string;
   onChange: (raw: string, name: string) => void;
   onBusyChange: (busy: boolean) => void;
 }) {
+  const arbitrage = indicatorId === "ARBITRAGE@1";
+  const validateCoverage = (raw: string, dataset: Dataset) =>
+    validateStrategyCoverage(raw, dataset, arbitrage);
   const [providerMode, setProviderMode] = useState<"official" | "mock">(
     "official",
   );
@@ -78,12 +83,12 @@ export function ScalpingSources({
   useEffect(refresh, [dataset.id]);
   function useSource(source: ExternalObservationSource) {
     if (
-      source.indicatorId !== "SCALPING@1" ||
+      source.indicatorId !== indicatorId ||
       source.symbol !== dataset.symbol ||
       source.currency !== dataset.quote_asset
     )
       throw new Error("Fonte incompatível com o ativo da sessão.");
-    validateScalpingCoverage(source.snapshot ?? "[]", dataset);
+    validateCoverage(source.snapshot ?? "[]", dataset);
     setSources((items) => [
       ...items.filter((item) => item.id !== source.id),
       source,
@@ -94,17 +99,19 @@ export function ScalpingSources({
   const selected = sources.find((s) => s.snapshot === value);
   let count = 0;
   try {
-    count = validateScalpingCoverage(value, dataset);
+    count = validateCoverage(value, dataset);
   } catch {
     /* An empty/default snapshot is pending. */
   }
   return (
     <section className="breadth-sources">
-      <h3>Fonte de Scalping</h3>
+      <h3>{arbitrage ? `Fonte de ${dataset.symbol}` : "Fonte de Scalping"}</h3>
       <p>
-        Carregue bid, ask, fluxo e capacidade executável para cada abertura do
-        dataset. As fontes são salvas na biblioteca e o snapshot selecionado
-        acompanha o processamento.
+        {arbitrage
+          ? "Carregue bid e ask dos mercados A e B e a menor capacidade executável das duas pernas para cada abertura do dataset."
+          : "Carregue bid, ask, fluxo e capacidade executável para cada abertura do dataset."}{" "}
+        As fontes são salvas na biblioteca e o snapshot selecionado acompanha o
+        processamento.
       </p>
       <button type="button" disabled={busy} onClick={refresh}>
         Atualizar fontes
@@ -113,7 +120,9 @@ export function ScalpingSources({
         <label>
           Fonte de {dataset.symbol}
           <select
-            aria-label="Fonte de Scalping"
+            aria-label={
+              arbitrage ? `Fonte de ${dataset.symbol}` : "Fonte de Scalping"
+            }
             disabled={busy}
             value={selected?.id ?? ""}
             onChange={(e) => {
@@ -136,7 +145,7 @@ export function ScalpingSources({
             {sources
               .filter(
                 (s) =>
-                  s.indicatorId === "SCALPING@1" &&
+                  s.indicatorId === indicatorId &&
                   s.symbol === dataset.symbol &&
                   s.currency === dataset.quote_asset,
               )
@@ -160,6 +169,12 @@ export function ScalpingSources({
             Fonte oficial ativa — dados reais da Binance Spot.
           </p>
         )}
+        {selected?.source.startsWith("BINANCE_OKX_SPOT@1") && (
+          <p role="status">
+            Fontes oficiais ativas — Binance Spot (A) e OKX Spot (B), dados
+            reais.
+          </p>
+        )}
         <button
           type="button"
           disabled={busy}
@@ -174,18 +189,28 @@ export function ScalpingSources({
       {error && !open && <p role="alert">{error}</p>}
       {open && (
         <AuxiliaryObservationSourceDialog
-          sourceName="Scalping"
+          sourceName={arbitrage ? "Arbitragem" : "Scalping"}
           marketLabel="Spot"
           requiredFields={[
             "open_time_ms",
             "bid",
             "ask",
-            "flow",
+            ...(arbitrage ? ["bid_b", "ask_b"] : ["flow"]),
             "capacity_base",
           ]}
           providerOptions={[
-            { id: "official", name: "Binance oficial · Spot" },
-            { id: "mock", name: "Demonstração — APIs Binance Spot" },
+            {
+              id: "official",
+              name: arbitrage
+                ? "Binance + OKX oficiais · Spot"
+                : "Binance oficial · Spot",
+            },
+            {
+              id: "mock",
+              name: arbitrage
+                ? "Demonstração — Mockoon Arbitragem 08"
+                : "Demonstração — APIs Binance Spot",
+            },
           ]}
           providerValue={providerMode}
           onProviderChange={(value) => {
@@ -199,6 +224,7 @@ export function ScalpingSources({
             <SpotCollectionControls
               key={providerMode}
               dataset={dataset}
+              strategy={arbitrage ? "arbitrage" : "scalping"}
               mode={providerMode}
               onCoverageChange={setHasCoverage}
             />
@@ -207,12 +233,20 @@ export function ScalpingSources({
             label: "Consultar fonte",
             name:
               providerMode === "official"
-                ? "Binance oficial · Spot"
-                : "Demonstração — APIs Binance Spot",
+                ? arbitrage
+                  ? "Binance + OKX oficiais · Spot"
+                  : "Binance oficial · Spot"
+                : arbitrage
+                  ? "Demonstração — Mockoon Arbitragem 08"
+                  : "Demonstração — APIs Binance Spot",
             description:
               providerMode === "official"
-                ? "Fonte oficial da Binance Spot: dados reais do livro de ofertas e dos negócios, sem chave de API. Inicie a coleta ou carregue observações oficiais já coletadas."
-                : "Colete dados sintéticos das APIs REST e WebSocket da mesma fonte de demonstração. O servidor de replay Scalping 07 reproduz o tutorial histórico.",
+                ? arbitrage
+                  ? "Fontes oficiais: Binance Spot no mercado A e OKX Spot no mercado B. Livros reais de BTC/USDT via HTTP e WebSocket, sem chave de API. Não são criadas diferenças artificiais entre mercados."
+                  : "Fonte oficial da Binance Spot: dados reais do livro de ofertas e dos negócios, sem chave de API. Inicie a coleta ou carregue observações oficiais já coletadas."
+                : arbitrage
+                  ? "Colete os mercados A e B sintéticos do Mockoon via HTTP e WebSocket. O replay Arbitragem 08 preserva as 66 observações originais do tutorial."
+                  : "Colete dados sintéticos das APIs REST e WebSocket da mesma fonte de demonstração. O servidor de replay Scalping 07 reproduz o tutorial histórico.",
             note: "O carregamento exige cobertura de todas as aberturas do dataset. Períodos históricos sem coleta permanecem indisponíveis.",
             actionLabel: "Carregar observações coletadas",
           }}
@@ -223,7 +257,7 @@ export function ScalpingSources({
           onLoadProvider={() =>
             void perform(async (signal, current) => {
               const source = await acquireExternalSource(
-                "scalping/spot",
+                arbitrage ? "arbitrage/spot" : "scalping/spot",
                 { dataset_id: dataset.id, mode: providerMode },
                 signal,
               );
@@ -236,11 +270,11 @@ export function ScalpingSources({
                 throw new Error("Arquivo auxiliar excede 8 MiB.");
               const raw = await file.text();
               if (!current()) return;
-              const count = validateScalpingCoverage(raw, dataset);
+              const count = validateCoverage(raw, dataset);
               const source = await saveExternalSource(
                 {
                   id: "",
-                  indicatorId: "SCALPING@1",
+                  indicatorId,
                   symbol: dataset.symbol,
                   currency: dataset.quote_asset,
                   name: file.name.slice(0, 200),

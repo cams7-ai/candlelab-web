@@ -113,7 +113,9 @@ it("busca por nome sem acentos, filtra receitas e limita a seleção a uma estra
   expect(
     screen.getByRole("button", { name: "Selecionar estratégia" }),
   ).toHaveTextContent("ARBITRAGE@1");
-  expect(screen.getByLabelText("Dados auxiliares JSON")).toBeInTheDocument();
+  expect(
+    screen.getByRole("combobox", { name: "Fonte de BTCUSDT" }),
+  ).toBeInTheDocument();
 });
 
 it("preserva os parâmetros ao cancelar ou confirmar a mesma estratégia e os redefine ao trocar", async () => {

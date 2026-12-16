@@ -13,7 +13,7 @@ import { apiBase } from "../api";
 import { candles, dataset, runs, session } from "../mocks/fixtures";
 import { server } from "./setup";
 import { selectRunStrategy } from "./helpers/selectRunStrategy";
-import { validateScalpingCoverage } from "../scalpingSource";
+import { validateStrategyCoverage } from "../strategyObservations";
 
 const raw = JSON.stringify(
   candles.map((c) => ({
@@ -112,7 +112,7 @@ it("carrega uma fonte, preserva-a após falha e envia o snapshot com decimais", 
 
 it("rejeita observações fora das aberturas da sessão", () => {
   expect(() =>
-    validateScalpingCoverage(
+    validateStrategyCoverage(
       JSON.stringify([
         {
           open_time_ms: dataset.first_open_time_ms - 3600000,

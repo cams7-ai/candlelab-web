@@ -51,7 +51,11 @@ export const saveExternalSource = async (
     }),
   );
 export const acquireExternalSource = async (
-  kind: "open-interest/binance" | "analyst-mock" | "scalping/spot",
+  kind:
+    | "open-interest/binance"
+    | "analyst-mock"
+    | "scalping/spot"
+    | "arbitrage/spot",
   body: Record<string, string | number>,
   signal: AbortSignal,
 ) =>
@@ -86,18 +90,20 @@ export const spotCoverage = (
   datasetId: string,
   mode: SpotMode,
   signal: AbortSignal,
+  strategy: "scalping" | "arbitrage" = "scalping",
 ) =>
   request<SpotCoverage>(
-    `/external-sources/scalping/coverage?${new URLSearchParams({ dataset_id: datasetId, mode })}`,
+    `/external-sources/${strategy}/coverage?${new URLSearchParams({ dataset_id: datasetId, mode })}`,
     { signal },
   );
 export const spotCollection = (
   symbol: string,
   mode: SpotMode,
   signal: AbortSignal,
+  strategy: "scalping" | "arbitrage" = "scalping",
 ) =>
   request<SpotCollection>(
-    `/external-sources/scalping/collection?${new URLSearchParams({ symbol, mode })}`,
+    `/external-sources/${strategy}/collection?${new URLSearchParams({ symbol, mode })}`,
     { signal },
   );
 export const changeSpotCollection = (
@@ -105,9 +111,10 @@ export const changeSpotCollection = (
   mode: SpotMode,
   stop: boolean,
   signal: AbortSignal,
+  strategy: "scalping" | "arbitrage" = "scalping",
 ) =>
   request<SpotCollection>(
-    `/external-sources/scalping/collection${stop ? "/stop" : ""}`,
+    `/external-sources/${strategy}/collection${stop ? "/stop" : ""}`,
     {
       method: "POST",
       signal,

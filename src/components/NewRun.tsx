@@ -1,5 +1,5 @@
-import { validateScalpingCoverage } from "../scalpingSource";
-import { ScalpingSources } from "./ScalpingSources";
+import { validateStrategyCoverage } from "../strategyObservations";
+import { StrategyObservationSources } from "./StrategyObservationSources";
 import {
   canonicalStrategies,
   strategyDefinitions,
@@ -209,15 +209,20 @@ export function NewRun({
     setImporting(false);
     setError(undefined);
   }
-  let missingScalpingSource = false;
-  if (mode === "strategy" && strategy?.id === "SCALPING@1" && query.data) {
+  let missingObservationSource = false;
+  if (
+    mode === "strategy" &&
+    ["SCALPING@1", "ARBITRAGE@1"].includes(strategy?.id ?? "") &&
+    query.data
+  ) {
     try {
-      validateScalpingCoverage(
+      validateStrategyCoverage(
         values.auxiliary_json ?? "[]",
         query.data.dataset,
+        strategy?.id === "ARBITRAGE@1",
       );
     } catch {
-      missingScalpingSource = true;
+      missingObservationSource = true;
     }
   }
   async function submit(e: FormEvent) {
@@ -227,7 +232,7 @@ export function NewRun({
       existing ||
       busy ||
       importing ||
-      missingScalpingSource ||
+      missingObservationSource ||
       (mode === "analysis"
         ? missingAnalysisSources ||
           !analysisIndicators.length ||
@@ -840,7 +845,7 @@ export function NewRun({
                     </section>
                   )}
                   {!!strategy?.required_data?.length &&
-                    strategy.id !== "SCALPING@1" && (
+                    !["SCALPING@1", "ARBITRAGE@1"].includes(strategy.id) && (
                       <p className="muted">
                         <a href="/auxiliares-sinteticos.json" download>
                           <Icon name="download" />
@@ -851,29 +856,34 @@ export function NewRun({
                         dataset).
                       </p>
                     )}
-                  {strategy?.id === "SCALPING@1" && query.data && (
-                    <ScalpingSources
-                      key={strategy.id + query.data.dataset.id}
-                      dataset={query.data.dataset}
-                      value={values.auxiliary_json ?? "[]"}
-                      filename={auxiliaryFilename}
-                      onBusyChange={setImporting}
-                      onChange={(raw, name) => {
-                        setValues((previous) => ({
-                          ...previous,
-                          auxiliary_json: raw,
-                        }));
-                        setAuxiliaryFilename(name);
-                      }}
-                    />
-                  )}
+                  {["SCALPING@1", "ARBITRAGE@1"].includes(strategy?.id ?? "") &&
+                    query.data && (
+                      <StrategyObservationSources
+                        key={strategy!.id + query.data.dataset.id}
+                        indicatorId={
+                          strategy!.id as "SCALPING@1" | "ARBITRAGE@1"
+                        }
+                        dataset={query.data.dataset}
+                        value={values.auxiliary_json ?? "[]"}
+                        filename={auxiliaryFilename}
+                        onBusyChange={setImporting}
+                        onChange={(raw, name) => {
+                          setValues((previous) => ({
+                            ...previous,
+                            auxiliary_json: raw,
+                          }));
+                          setAuxiliaryFilename(name);
+                        }}
+                      />
+                    )}
                   <div className="field-grid">
                     {strategy &&
                       Object.entries(strategy!.parameters_schema.properties)
                         .filter(
                           ([key]) =>
-                            strategy.id !== "SCALPING@1" ||
-                            key !== "auxiliary_json",
+                            !["SCALPING@1", "ARBITRAGE@1"].includes(
+                              strategy.id,
+                            ) || key !== "auxiliary_json",
                         )
                         .map(([key, schema]) => (
                           <label key={key}>
@@ -1038,7 +1048,7 @@ export function NewRun({
                   disabled={
                     busy ||
                     importing ||
-                    missingScalpingSource ||
+                    missingObservationSource ||
                     (mode === "combination" &&
                       (compatibility.loading || !!compatibility.error)) ||
                     (mode === "analysis"
