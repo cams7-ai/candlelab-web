@@ -6,3 +6,5 @@ dist/
 coverage/
 work/
 output/
+__pycache__/
+.pytest_cache/

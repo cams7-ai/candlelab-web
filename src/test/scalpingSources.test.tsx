@@ -14,7 +14,6 @@ import { candles, dataset, runs, session } from "../mocks/fixtures";
 import { server } from "./setup";
 import { selectRunStrategy } from "./helpers/selectRunStrategy";
 import { validateScalpingCoverage } from "../scalpingSource";
-import tutorial from "../mocks/scalpingTutorial.json";
 
 const raw = JSON.stringify(
   candles.map((c) => ({
@@ -111,62 +110,21 @@ it("carrega uma fonte, preserva-a após falha e envia o snapshot com decimais", 
   expect(sent?.auxiliary_filename).toBe("quotes.json");
 });
 
-it("rejeita os timestamps do tutorial em outra sessão", () => {
+it("rejeita observações fora das aberturas da sessão", () => {
   expect(() =>
-    validateScalpingCoverage(JSON.stringify(tutorial), dataset),
+    validateScalpingCoverage(
+      JSON.stringify([
+        {
+          open_time_ms: dataset.first_open_time_ms - 3600000,
+          bid: "100",
+          ask: "101",
+          flow: "0.2",
+          capacity_base: "0.01",
+        },
+      ]),
+      dataset,
+    ),
   ).toThrow("abertura do dataset");
-});
-
-it("carrega a demonstração sem iniciar o processamento e identifica os dados sintéticos", async () => {
-  server.use(
-    http.post(apiBase + "/external-sources/scalping-mock", () =>
-      HttpResponse.json({
-        id: "scalp-demo",
-        indicator_id: "SCALPING@1",
-        symbol: dataset.symbol,
-        currency: dataset.quote_asset,
-        name: "Demonstração — Scalping 07",
-        source: "MOCK_SCALPING@1",
-        snapshot_json: raw,
-        observation_count: candles.length,
-        synthetic: true,
-      }),
-    ),
-  );
-  const navigate = vi.fn();
-  render(<NewRun id={session.id} navigate={navigate} />);
-  await selectRunStrategy("SCALPING@1");
-  await waitFor(() =>
-    expect(
-      screen.getByRole("button", { name: /Carregar fonte/ }),
-    ).toBeEnabled(),
-  );
-  await userEvent.click(screen.getByRole("button", { name: /Carregar fonte/ }));
-  expect(
-    screen.getByRole("dialog", { name: "Carregar Scalping" }),
-  ).toBeVisible();
-  expect(screen.getByLabelText("Símbolo de Scalping")).toBeDisabled();
-  expect(screen.getByLabelText("Período das observações")).toHaveValue(
-    dataset.interval,
-  );
-  expect(
-    Date.parse(
-      (
-        screen.getByLabelText(
-          "Início das observações (UTC)",
-        ) as HTMLInputElement
-      ).value + "Z",
-    ),
-  ).toBe(dataset.first_open_time_ms);
-  await userEvent.selectOptions(
-    screen.getByLabelText("Fonte da consulta de Scalping"),
-    "tutorial",
-  );
-  await userEvent.click(
-    screen.getByRole("button", { name: "Carregar dados de demonstração" }),
-  );
-  expect(await screen.findByText(/Demonstração ativa/)).toBeVisible();
-  expect(navigate).not.toHaveBeenCalled();
 });
 
 it.each(["official", "mock"] as const)(
@@ -174,6 +132,15 @@ it.each(["official", "mock"] as const)(
   async (mode) => {
     let sentMode: unknown;
     server.use(
+      http.get(apiBase + "/external-sources/scalping/collection", () =>
+        HttpResponse.json({
+          status: "COMPLETED",
+          mode,
+          symbol: dataset.symbol,
+          observation_count: candles.length,
+          replay_fixture: mode === "mock" ? "SCALPING_07" : null,
+        }),
+      ),
       http.get(apiBase + "/external-sources/scalping/coverage", () =>
         HttpResponse.json({
           mode,
@@ -214,21 +181,40 @@ it.each(["official", "mock"] as const)(
       ).toBeEnabled(),
     );
     await userEvent.click(
-      screen.getByRole("button", { name: /Carregar fonte/ }),
+      screen.getByRole("button", {
+        name: /Carregar fonte/,
+      }),
     );
     await userEvent.selectOptions(
       screen.getByLabelText("Fonte da consulta de Scalping"),
       mode,
     );
+    const options = within(
+      screen.getByLabelText("Fonte da consulta de Scalping"),
+    ).getAllByRole("option");
+    expect(options.map((option) => option.getAttribute("value"))).toEqual([
+      "official",
+      "mock",
+    ]);
     const load = screen.getByRole("button", {
       name: "Carregar observações coletadas",
     });
     await waitFor(() => expect(load).toBeEnabled());
+    if (mode === "mock")
+      expect(
+        screen.getByText(/Reprodução histórica Scalping 07/),
+      ).toBeVisible();
     await userEvent.click(load);
     await waitFor(() =>
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
     );
     expect(sentMode).toBe(mode);
+    if (mode === "official") {
+      expect(
+        screen.getByText("Fonte oficial ativa — dados reais da Binance Spot."),
+      ).toBeVisible();
+      expect(screen.queryByText(/Demonstração ativa/)).not.toBeInTheDocument();
+    }
     expect(navigate).not.toHaveBeenCalled();
     expect(
       screen.getByRole("button", { name: "Iniciar processamento" }),
@@ -304,4 +290,58 @@ it("inicia e interrompe a coleta sem inventar cobertura histórica", async () =>
   expect(
     screen.getByRole("button", { name: "Carregar observações coletadas" }),
   ).toBeDisabled();
+});
+
+it("trocar para a Binance oficial descarta a cobertura da demonstração", async () => {
+  server.use(
+    http.get(apiBase + "/external-sources/scalping/coverage", ({ request }) => {
+      const mode = new URL(request.url).searchParams.get("mode");
+      const complete = mode === "mock";
+      return HttpResponse.json({
+        mode,
+        symbol: dataset.symbol,
+        required: candles.length,
+        available: complete ? candles.length : 0,
+        missing: complete ? 0 : candles.length,
+        first_missing_open_time_ms: complete
+          ? null
+          : dataset.first_open_time_ms,
+        method: "SPOT_TOP_BOOK_FLOW60S@1",
+      });
+    }),
+  );
+  render(<NewRun id={session.id} navigate={vi.fn()} />);
+  await selectRunStrategy("SCALPING@1");
+  const load = screen.getByRole("button", { name: /Carregar fonte/ });
+  await waitFor(() => expect(load).toBeEnabled());
+  await userEvent.click(screen.getByRole("button", { name: /Carregar fonte/ }));
+  await userEvent.selectOptions(
+    screen.getByLabelText("Fonte da consulta de Scalping"),
+    "mock",
+  );
+  await waitFor(() =>
+    expect(
+      screen.getByRole("button", { name: "Carregar observações coletadas" }),
+    ).toBeEnabled(),
+  );
+  await userEvent.selectOptions(
+    screen.getByLabelText("Fonte da consulta de Scalping"),
+    "official",
+  );
+  expect(screen.getByLabelText("Fonte da consulta de Scalping")).toHaveValue(
+    "official",
+  );
+  await waitFor(() =>
+    expect(
+      screen.getByText(
+        `Cobertura da sessão: 0 de ${candles.length} aberturas.`,
+      ),
+    ).toBeVisible(),
+  );
+  expect(
+    screen.getByRole("button", { name: "Carregar observações coletadas" }),
+  ).toBeDisabled();
+  expect(
+    screen.getByText(/A Binance oficial fornece dados atuais/),
+  ).toBeVisible();
 });

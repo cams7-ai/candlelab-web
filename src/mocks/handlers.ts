@@ -1,8 +1,4 @@
-import scalpingTutorial from "./scalpingTutorial.json";
-import {
-  validateScalpingObservations,
-  validateScalpingCoverage,
-} from "../scalpingSource";
+import { validateScalpingObservations } from "../scalpingSource";
 import type { StoredSource } from "../externalSourceApi";
 import { validateExternalObservations } from "../externalObservationSources";
 import { priceTargetMock } from "../priceTargetMock";
@@ -377,7 +373,7 @@ export const handlers = [
   http.post(base + "/external-sources/scalping/collection", () =>
     errorResponse(
       503,
-      "A coleta de mercado exige a API do CandleLab em execução. No modo de demonstração, use o tutorial Scalping 07.",
+      "A coleta exige a API do CandleLab em execução. Para demonstração, configure a fonte REST/WebSocket na API ou importe observações JSON.",
     ),
   ),
   http.post(base + "/external-sources/scalping/collection/stop", () =>
@@ -389,32 +385,6 @@ export const handlers = [
       "Não há observações coletadas para todas as aberturas do dataset.",
     ),
   ),
-  http.post(base + "/external-sources/scalping-mock", async ({ request }) => {
-    const body = (await request.json()) as { dataset_id: string };
-    const dataset = store.datasets.find((d) => d.id === body.dataset_id);
-    if (!dataset) return errorResponse(404, "Dataset não encontrado.");
-    try {
-      if (dataset.symbol !== "BTCUSDT" || dataset.interval !== "1h")
-        throw new Error("A demonstração exige BTCUSDT/1h do tutorial 07.");
-      const raw = JSON.stringify(scalpingTutorial);
-      validateScalpingCoverage(raw, dataset);
-      return HttpResponse.json(
-        publishExternalDemo({
-          indicator_id: "SCALPING@1",
-          symbol: "BTCUSDT",
-          currency: "USDT",
-          name: "Demonstração — Scalping 07 · dados sintéticos",
-          source: "MOCK_SCALPING@1 — tutorial 07, dados sintéticos",
-          snapshot_json: raw,
-        }),
-      );
-    } catch (error) {
-      return errorResponse(
-        422,
-        error instanceof Error ? error.message : "Fonte inválida.",
-      );
-    }
-  }),
   http.get(base + "/external-sources", ({ request }) => {
     const url = new URL(request.url);
     const sources = store.externalSources.filter(

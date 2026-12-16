@@ -46,7 +46,7 @@ Conecte diretamente às URLs WebSocket. Não é necessário enviar uma mensagem 
 
 Este ambiente testa recepção e interpretação de mensagens. Não implementa o protocolo completo da Binance: não há `/ws` com `SUBSCRIBE`/`UNSUBSCRIBE`, streams combinados `/stream`, sufixo `@depth@100ms`, restrições de conexão da exchange nem motor de casamento de ordens. A conexão pode ser encerrada e reaberta pelo cliente.
 
-O mock HTTP existente `/v1/scalping` continua separado. O CandleLab agora oferece coleta oficial e mock pelo modal de Scalping, com persistência e cobertura exata. Consulte o [guia do coletor](scalping_mockoon.md#carregar-dados-das-apis-spot-pelo-formulário).
+O CandleLab agora oferece coleta oficial e mock pelo modal de Scalping, com persistência e cobertura exata. Consulte o [guia do coletor](scalping_mockoon.md#carregar-dados-das-apis-spot-pelo-formulário).
 
 ## Validar
 

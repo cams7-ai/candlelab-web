@@ -25,9 +25,9 @@ export function ScalpingSources({
   onChange: (raw: string, name: string) => void;
   onBusyChange: (busy: boolean) => void;
 }) {
-  const [providerMode, setProviderMode] = useState<
-    "official" | "mock" | "tutorial"
-  >("official");
+  const [providerMode, setProviderMode] = useState<"official" | "mock">(
+    "official",
+  );
   const [hasCoverage, setHasCoverage] = useState(false);
   const [sources, setSources] = useState<ExternalObservationSource[]>([]);
   const [open, setOpen] = useState(false);
@@ -155,6 +155,11 @@ export function ScalpingSources({
         {filename?.includes("Demonstração") && (
           <p role="status">Demonstração ativa — dados sintéticos.</p>
         )}
+        {selected?.source.startsWith("BINANCE_SPOT@1") && (
+          <p role="status">
+            Fonte oficial ativa — dados reais da Binance Spot.
+          </p>
+        )}
         <button
           type="button"
           disabled={busy}
@@ -181,50 +186,36 @@ export function ScalpingSources({
           providerOptions={[
             { id: "official", name: "Binance oficial · Spot" },
             { id: "mock", name: "Demonstração — APIs Binance Spot" },
-            { id: "tutorial", name: "Demonstração — Scalping 07" },
           ]}
           providerValue={providerMode}
           onProviderChange={(value) => {
             if (value === providerMode) return;
             setHasCoverage(false);
             setError("");
-            setProviderMode(value as "official" | "mock" | "tutorial");
+            setProviderMode(value as "official" | "mock");
           }}
-          providerDisabled={providerMode !== "tutorial" && !hasCoverage}
+          providerDisabled={!hasCoverage}
           providerContent={
-            providerMode !== "tutorial" ? (
-              <SpotCollectionControls
-                key={providerMode}
-                dataset={dataset}
-                mode={providerMode}
-                onCoverageChange={setHasCoverage}
-              />
-            ) : undefined
+            <SpotCollectionControls
+              key={providerMode}
+              dataset={dataset}
+              mode={providerMode}
+              onCoverageChange={setHasCoverage}
+            />
           }
-          provider={
-            providerMode === "tutorial"
-              ? {
-                  label: "Consultar fonte",
-                  name: "Demonstração — Scalping 07",
-                  description:
-                    "Exemplo 07 — Scalping: 66 observações sintéticas para os candles BTCUSDT/1h do tutorial. A fonte preserva os timestamps originais e exige o dataset correspondente.",
-                  note: "Período da sessão em UTC. A demonstração contém bid, ask, flow e capacity_base sintéticos; datasets incompatíveis são rejeitados.",
-                  actionLabel: "Carregar dados de demonstração",
-                }
-              : {
-                  label: "Consultar fonte",
-                  name:
-                    providerMode === "official"
-                      ? "Binance oficial · Spot"
-                      : "Demonstração — APIs Binance Spot",
-                  description:
-                    providerMode === "official"
-                      ? "Colete dados públicos do livro e dos negócios da Binance Spot ou carregue observações oficiais já coletadas."
-                      : "Colete dados sintéticos das APIs REST e WebSocket do mesmo ambiente Mockoon.",
-                  note: "O carregamento exige cobertura de todas as aberturas do dataset. Períodos históricos sem coleta permanecem indisponíveis.",
-                  actionLabel: "Carregar observações coletadas",
-                }
-          }
+          provider={{
+            label: "Consultar fonte",
+            name:
+              providerMode === "official"
+                ? "Binance oficial · Spot"
+                : "Demonstração — APIs Binance Spot",
+            description:
+              providerMode === "official"
+                ? "Fonte oficial da Binance Spot: dados reais do livro de ofertas e dos negócios, sem chave de API. Inicie a coleta ou carregue observações oficiais já coletadas."
+                : "Colete dados sintéticos das APIs REST e WebSocket da mesma fonte de demonstração. O servidor de replay Scalping 07 reproduz o tutorial histórico.",
+            note: "O carregamento exige cobertura de todas as aberturas do dataset. Períodos históricos sem coleta permanecem indisponíveis.",
+            actionLabel: "Carregar observações coletadas",
+          }}
           dataset={dataset}
           busy={busy}
           error={error}
@@ -232,13 +223,8 @@ export function ScalpingSources({
           onLoadProvider={() =>
             void perform(async (signal, current) => {
               const source = await acquireExternalSource(
-                providerMode === "tutorial" ? "scalping-mock" : "scalping/spot",
-                {
-                  dataset_id: dataset.id,
-                  ...(providerMode === "tutorial"
-                    ? {}
-                    : { mode: providerMode }),
-                },
+                "scalping/spot",
+                { dataset_id: dataset.id, mode: providerMode },
                 signal,
               );
               if (current()) useSource(source);

@@ -159,8 +159,6 @@ const decimal = (value) => assert.match(value, /^\d+(?:\.\d+)?$/);
         assert.equal(response.headers.get("X-CandleLab-Synthetic"), "true");
         return response.json();
       };
-      const original = require("../src/mocks/scalpingTutorial.json");
-      assert.deepEqual(await get("/v1/scalping"), original);
       const before = await get("/api/v3/depth?symbol=BTCUSDT");
       const ticker = await get("/api/v3/ticker/bookTicker?symbol=BTCUSDT");
       const after = await get("/api/v3/depth?symbol=BTCUSDT");

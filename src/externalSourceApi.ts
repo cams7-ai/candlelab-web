@@ -51,11 +51,7 @@ export const saveExternalSource = async (
     }),
   );
 export const acquireExternalSource = async (
-  kind:
-    | "open-interest/binance"
-    | "analyst-mock"
-    | "scalping-mock"
-    | "scalping/spot",
+  kind: "open-interest/binance" | "analyst-mock" | "scalping/spot",
   body: Record<string, string | number>,
   signal: AbortSignal,
 ) =>
@@ -83,6 +79,7 @@ export interface SpotCollection {
   symbol: string;
   observation_count: number;
   last_open_time_ms?: number;
+  replay_fixture?: string | null;
   error?: string | null;
 }
 export const spotCoverage = (
