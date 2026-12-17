@@ -38,7 +38,7 @@ it("rejeita JSON auxiliar inválido, vazio e limites numéricos novos", () => {
   ).toThrow("limites");
 });
 
-it("edita e envia snapshot auxiliar preservando os decimais", async () => {
+it("importa e envia previsões preservando os decimais", async () => {
   let sent:
     | { parameters: { auxiliary_json: string }; strategy_id: string }
     | undefined;
@@ -54,29 +54,47 @@ it("edita e envia snapshot auxiliar preservando os decimais", async () => {
   expect(screen.getByText(/Dados auxiliares obrigatórios/)).toHaveTextContent(
     "trained_until_ms",
   );
-  const raw = JSON.stringify([
-    {
-      open_time_ms: candles[0].open_time_ms,
+  const raw = JSON.stringify(
+    candles.map((c) => ({
+      open_time_ms: c.open_time_ms,
       probability: "0.700000000001",
       trained_until_ms: 0,
       model_id: "validated-model",
-    },
-  ]);
-  fireEvent.change(screen.getByLabelText("Dados auxiliares JSON"), {
-    target: { value: raw },
+    })),
+  );
+  await waitFor(() =>
+    expect(
+      screen.getByRole("button", { name: /Carregar fonte/ }),
+    ).toBeEnabled(),
+  );
+  await userEvent.click(screen.getByRole("button", { name: /Carregar fonte/ }));
+  await userEvent.click(screen.getByRole("button", { name: "Enviar JSON" }));
+  const file = new File([raw], "predictions.json", {
+    type: "application/json",
   });
+  Object.defineProperty(file, "text", { value: async () => raw });
+  await userEvent.upload(
+    screen.getByLabelText("Arquivo de observações JSON"),
+    file,
+  );
+  await userEvent.click(
+    screen.getByRole("button", { name: "Selecionar fonte" }),
+  );
+  await waitFor(() =>
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+  );
   await userEvent.click(
     screen.getByRole("button", { name: /Iniciar processamento/ }),
   );
   await waitFor(() => expect(navigate).toHaveBeenCalled());
   expect(sent?.strategy_id).toBe("MACHINE_LEARNING@1");
   expect(sent?.parameters.auxiliary_json).toBe(raw);
-  expect(sent).not.toHaveProperty("auxiliary_filename");
+  expect(sent).toHaveProperty("auxiliary_filename", "predictions.json");
 });
 
 it("importa arquivo JSON e mostra erro antes de enviar conteúdo inválido", async () => {
   render(<NewRun id="demo-session" navigate={vi.fn()} />);
-  await selectRunStrategy("MACHINE_LEARNING@1");
+  await selectRunStrategy("MOMENTUM_RANKING@2");
   const file = new File(
     ['[{"open_time_ms":1787097600000,"bid":"100"}]'],
     "aux.json",
@@ -106,7 +124,7 @@ it("importa arquivo JSON e mostra erro antes de enviar conteúdo inválido", asy
   expect(
     screen.queryByLabelText("Dados auxiliares JSON"),
   ).not.toBeInTheDocument();
-  await selectRunStrategy("MACHINE_LEARNING@1");
+  await selectRunStrategy("MOMENTUM_RANKING@2");
   expect(
     screen.queryByText("Arquivo carregado: aux.json"),
   ).not.toBeInTheDocument();

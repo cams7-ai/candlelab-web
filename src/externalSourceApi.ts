@@ -58,7 +58,8 @@ export const acquireExternalSource = async (
     | "arbitrage/spot"
     | "market-making/mockoon"
     | "pairs-trading/binance"
-    | "pairs-trading/mockoon",
+    | "pairs-trading/mockoon"
+    | "machine-learning/mockoon",
   body: Record<string, string | number>,
   signal: AbortSignal,
 ) =>

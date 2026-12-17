@@ -346,7 +346,8 @@ function publishExternalDemo(
       source.source.startsWith("MOCK_SCALPING@1") ||
       source.source.startsWith("MOCK_ARBITRAGE@1") ||
       source.source.startsWith("MOCK_MARKET_MAKING@1") ||
-      source.source.startsWith("MOCK_PAIRS_TRADING@1"),
+      source.source.startsWith("MOCK_PAIRS_TRADING@1") ||
+      source.source.startsWith("MOCK_MACHINE_LEARNING@1"),
   };
   store.externalSources.push(saved);
   save();
@@ -443,6 +444,12 @@ export const handlers = [
     errorResponse(
       503,
       "A consulta de ETHUSDT exige a API do CandleLab em execução. Configure o Mockoon Pairs Trading 11 ou consulte a Binance oficial pela API.",
+    ),
+  ),
+  http.post(base + "/external-sources/machine-learning/mockoon", () =>
+    errorResponse(
+      503,
+      "A consulta de previsões exige a API do CandleLab e o Mockoon Machine Learning 12 configurado.",
     ),
   ),
   http.get(base + "/external-sources", ({ request }) => {
