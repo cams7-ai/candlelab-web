@@ -345,7 +345,8 @@ function publishExternalDemo(
       source.source.startsWith("MOCK_OPEN_INTEREST@1") ||
       source.source.startsWith("MOCK_SCALPING@1") ||
       source.source.startsWith("MOCK_ARBITRAGE@1") ||
-      source.source.startsWith("MOCK_MARKET_MAKING@1"),
+      source.source.startsWith("MOCK_MARKET_MAKING@1") ||
+      source.source.startsWith("MOCK_PAIRS_TRADING@1"),
   };
   store.externalSources.push(saved);
   save();
@@ -436,6 +437,12 @@ export const handlers = [
     errorResponse(
       503,
       "A consulta HTTP/WebSocket exige a API do CandleLab com o Mockoon Market Making 10 configurado.",
+    ),
+  ),
+  http.post(base + "/external-sources/pairs-trading/:provider", () =>
+    errorResponse(
+      503,
+      "A consulta de ETHUSDT exige a API do CandleLab em execução. Configure o Mockoon Pairs Trading 11 ou consulte a Binance oficial pela API.",
     ),
   ),
   http.get(base + "/external-sources", ({ request }) => {
