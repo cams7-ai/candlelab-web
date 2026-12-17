@@ -69,14 +69,14 @@ function LoadedDatasets({
     value
       .normalize("NFD")
       .replace(/[\u0300-\u036f]/g, "")
+      .trim()
+      .replace(/\s+/g, " ")
       .toLocaleLowerCase("pt-BR");
-  const term = normalize(search.trim());
+  const term = normalize(search);
   const filtered = datasets.filter(
     (dataset) =>
       (!interval || dataset.interval === interval) &&
-      normalize(
-        `${datasetName(dataset)} ${dataset.id} ${dataset.symbol} ${dataset.base_asset}/${dataset.quote_asset} ${dataset.source}`,
-      ).includes(term),
+      normalize(datasetName(dataset)).includes(term),
   );
   const sorting = useTableSort(
     filtered,
@@ -208,7 +208,7 @@ function LoadedDatasets({
                 <Icon name="search" standalone />
                 <input
                   type="search"
-                  placeholder="Nome, par ou identificador"
+                  placeholder="Nome do conjunto de candles"
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
                 />

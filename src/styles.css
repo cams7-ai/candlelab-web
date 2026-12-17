@@ -336,7 +336,8 @@ label {
   border-bottom: 3px solid transparent;
   color: #b9c9d7;
 }
-.tabs [aria-selected="true"] {
+.tabs [aria-selected="true"],
+.tabs [aria-pressed="true"] {
   background: #113b3e;
   color: #12dfbd;
   border-color: #12dfbd;

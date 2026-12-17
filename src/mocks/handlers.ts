@@ -1,4 +1,7 @@
-import { validateStrategyObservations } from "../strategyObservations";
+import {
+  validateStrategyObservations,
+  hasStrategyObservationSource,
+} from "../strategyObservations";
 import type { StoredSource } from "../externalSourceApi";
 import { validateExternalObservations } from "../externalObservationSources";
 import { priceTargetMock } from "../priceTargetMock";
@@ -311,10 +314,10 @@ function storeDataset(
 function publishExternalDemo(
   source: Omit<StoredSource, "id" | "observation_count" | "synthetic">,
 ) {
-  const count = ["SCALPING@1", "ARBITRAGE@1"].includes(source.indicator_id)
+  const count = hasStrategyObservationSource(source.indicator_id)
     ? validateStrategyObservations(
         source.snapshot_json ?? "[]",
-        source.indicator_id === "ARBITRAGE@1",
+        source.indicator_id,
       ).length
     : validateExternalObservations(
         source.indicator_id,
@@ -341,7 +344,8 @@ function publishExternalDemo(
       source.source.startsWith("MOCK_PRICE_TARGET@1") ||
       source.source.startsWith("MOCK_OPEN_INTEREST@1") ||
       source.source.startsWith("MOCK_SCALPING@1") ||
-      source.source.startsWith("MOCK_ARBITRAGE@1"),
+      source.source.startsWith("MOCK_ARBITRAGE@1") ||
+      source.source.startsWith("MOCK_MARKET_MAKING@1"),
   };
   store.externalSources.push(saved);
   save();
@@ -426,6 +430,12 @@ export const handlers = [
     errorResponse(
       422,
       "Não há observações coletadas para todas as aberturas do dataset.",
+    ),
+  ),
+  http.post(base + "/external-sources/market-making/mockoon", () =>
+    errorResponse(
+      503,
+      "A consulta HTTP/WebSocket exige a API do CandleLab com o Mockoon Market Making 10 configurado.",
     ),
   ),
   http.get(base + "/external-sources", ({ request }) => {

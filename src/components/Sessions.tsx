@@ -97,16 +97,15 @@ export function Sessions({ navigate }: { navigate: (path: string) => void }) {
     text
       .normalize("NFD")
       .replace(/[\u0300-\u036f]/g, "")
+      .trim()
+      .replace(/\s+/g, " ")
       .toLocaleLowerCase("pt-BR");
-  const terms = normalize(search.trim()).split(/\s+/).filter(Boolean);
+  const searchText = normalize(search);
   const sessions = allSessions.filter((s) => {
     const d = datasetFor(s);
-    const text = normalize(
-      `${s.name} ${s.id} ${d ? `${datasetName(d)} ${d.symbol} ${d.base_asset}/${d.quote_asset} ${d.interval}` : ""}`,
-    );
     const count = query.data?.counts.get(s.id) ?? 0;
     return (
-      terms.every((term) => text.includes(term)) &&
+      normalize(s.name).includes(searchText) &&
       (!filters.symbol || d?.symbol === filters.symbol) &&
       (!filters.interval || d?.interval === filters.interval) &&
       (filters.runs === "all" ||
@@ -305,7 +304,7 @@ export function Sessions({ navigate }: { navigate: (path: string) => void }) {
                   <input
                     type="search"
                     aria-label="Buscar sessão"
-                    placeholder="Nome, par ou identificador"
+                    placeholder="Nome da sessão"
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                   />

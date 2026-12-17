@@ -15,6 +15,43 @@ import { Sessions } from "../components/Sessions";
 import { dataset, session, strategies } from "../mocks/fixtures";
 import { server } from "./setup";
 
+it.each(["Candles", "Estratégias"])(
+  "busca a sequência completa apenas no nome em %s",
+  async (label) => {
+    const base = label === "Candles" ? dataset : strategies[0];
+    const items = [
+      { ...base, id: "item-07", name: "Versão - 03 - Mean Reversion" },
+      { ...base, id: "scalping", name: "Versão -  07 - Scalping" },
+      { ...base, id: "reordered", name: "07 - Versão - Outra" },
+      { ...base, id: "versao - 07", name: "Outra" },
+    ].map((item) => ({
+      ...item,
+      rules: "versao - 07",
+      source: "versao - 07",
+    }));
+    server.use(
+      http.get(
+        apiBase + (label === "Candles" ? "/datasets" : "/strategies"),
+        () => HttpResponse.json({ items, next_cursor: null }),
+      ),
+    );
+    if (label === "Candles") render(<Acquisition navigate={vi.fn()} />);
+    else render(<Strategies />);
+    const table = within(await screen.findByRole("table"));
+    const search = screen.getByRole("searchbox", {
+      name:
+        label === "Candles"
+          ? "Buscar conjuntos de candles"
+          : "Buscar estratégias",
+    });
+    await userEvent.type(search, "  VERSAO - 07  ");
+    expect(table.getAllByRole("row")).toHaveLength(2);
+    expect(table.getByText("Versão - 07 - Scalping")).toBeVisible();
+    await userEvent.clear(search);
+    expect(table.getAllByRole("row")).toHaveLength(5);
+  },
+);
+
 it.each(["Candles carregados", "Catálogo", "Sessões"])(
   "pagina %s e reinicia a página ao buscar ou alterar o tamanho",
   async (label) => {

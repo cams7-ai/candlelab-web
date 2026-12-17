@@ -59,7 +59,7 @@ it("lista o catálogo completo e cadastros, com busca sem acentos e filtros", as
     }),
   ).toBeInTheDocument();
   expect(
-    screen.getByText(`1–2 de 2 estratégias · ${catalog.length + 1} no total`),
+    screen.getByText(`1–1 de 1 estratégias · ${catalog.length + 1} no total`),
   ).toBeInTheDocument();
   expect(
     screen.queryByRole("columnheader", { name: "Ações" }),

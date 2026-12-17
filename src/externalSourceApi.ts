@@ -55,7 +55,8 @@ export const acquireExternalSource = async (
     | "open-interest/binance"
     | "analyst-mock"
     | "scalping/spot"
-    | "arbitrage/spot",
+    | "arbitrage/spot"
+    | "market-making/mockoon",
   body: Record<string, string | number>,
   signal: AbortSignal,
 ) =>

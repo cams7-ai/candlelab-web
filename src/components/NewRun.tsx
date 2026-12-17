@@ -1,4 +1,7 @@
-import { validateStrategyCoverage } from "../strategyObservations";
+import {
+  validateStrategyCoverage,
+  hasStrategyObservationSource,
+} from "../strategyObservations";
 import { StrategyObservationSources } from "./StrategyObservationSources";
 import {
   canonicalStrategies,
@@ -212,14 +215,15 @@ export function NewRun({
   let missingObservationSource = false;
   if (
     mode === "strategy" &&
-    ["SCALPING@1", "ARBITRAGE@1"].includes(strategy?.id ?? "") &&
+    strategy &&
+    hasStrategyObservationSource(strategy.id) &&
     query.data
   ) {
     try {
       validateStrategyCoverage(
         values.auxiliary_json ?? "[]",
         query.data.dataset,
-        strategy?.id === "ARBITRAGE@1",
+        strategy.id,
       );
     } catch {
       missingObservationSource = true;
@@ -845,7 +849,7 @@ export function NewRun({
                     </section>
                   )}
                   {!!strategy?.required_data?.length &&
-                    !["SCALPING@1", "ARBITRAGE@1"].includes(strategy.id) && (
+                    !hasStrategyObservationSource(strategy.id) && (
                       <p className="muted">
                         <a href="/auxiliares-sinteticos.json" download>
                           <Icon name="download" />
@@ -856,13 +860,12 @@ export function NewRun({
                         dataset).
                       </p>
                     )}
-                  {["SCALPING@1", "ARBITRAGE@1"].includes(strategy?.id ?? "") &&
+                  {strategy &&
+                    hasStrategyObservationSource(strategy.id) &&
                     query.data && (
                       <StrategyObservationSources
                         key={strategy!.id + query.data.dataset.id}
-                        indicatorId={
-                          strategy!.id as "SCALPING@1" | "ARBITRAGE@1"
-                        }
+                        indicatorId={strategy.id}
                         dataset={query.data.dataset}
                         value={values.auxiliary_json ?? "[]"}
                         filename={auxiliaryFilename}
@@ -881,9 +884,8 @@ export function NewRun({
                       Object.entries(strategy!.parameters_schema.properties)
                         .filter(
                           ([key]) =>
-                            !["SCALPING@1", "ARBITRAGE@1"].includes(
-                              strategy.id,
-                            ) || key !== "auxiliary_json",
+                            !hasStrategyObservationSource(strategy.id) ||
+                            key !== "auxiliary_json",
                         )
                         .map(([key, schema]) => (
                           <label key={key}>

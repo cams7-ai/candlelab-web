@@ -115,7 +115,9 @@ it("carrega uma fonte, preserva-a após falha e envia o snapshot com decimais", 
 });
 
 it("valida quotes dos dois mercados e cobertura da sessão", () => {
-  expect(validateStrategyCoverage(raw, dataset, true)).toBe(candles.length);
+  expect(validateStrategyCoverage(raw, dataset, "ARBITRAGE@1")).toBe(
+    candles.length,
+  );
   for (const change of [
     { bid_b: undefined },
     { bid_b: "104" },
@@ -125,7 +127,7 @@ it("valida quotes dos dois mercados e cobertura da sessão", () => {
     const rows = JSON.parse(raw);
     Object.assign(rows[0], change);
     expect(() =>
-      validateStrategyCoverage(JSON.stringify(rows), dataset, true),
+      validateStrategyCoverage(JSON.stringify(rows), dataset, "ARBITRAGE@1"),
     ).toThrow();
   }
 });

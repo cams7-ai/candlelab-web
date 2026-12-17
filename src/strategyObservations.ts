@@ -1,6 +1,22 @@
 import type { Dataset } from "./types";
 
-export function validateStrategyObservations(raw: string, arbitrage = false) {
+export type ObservationStrategy =
+  | "SCALPING@1"
+  | "ARBITRAGE@1"
+  | "MARKET_MAKING@1";
+
+export function hasStrategyObservationSource(
+  id: string,
+): id is ObservationStrategy {
+  return ["SCALPING@1", "ARBITRAGE@1", "MARKET_MAKING@1"].includes(id);
+}
+
+export function validateStrategyObservations(
+  raw: string,
+  strategy: ObservationStrategy = "SCALPING@1",
+) {
+  const arbitrage = strategy === "ARBITRAGE@1";
+  const marketMaking = strategy === "MARKET_MAKING@1";
   if (new TextEncoder().encode(raw).length > 8 * 1024 * 1024)
     throw new Error("Arquivo auxiliar excede 8 MiB.");
   const rows = JSON.parse(raw) as Record<string, unknown>[];
@@ -19,7 +35,9 @@ export function validateStrategyObservations(raw: string, arbitrage = false) {
     previous = Number(row.open_time_ms);
     for (const key of arbitrage
       ? ["bid", "ask", "bid_b", "ask_b", "capacity_base"]
-      : ["bid", "ask", "flow", "capacity_base"]) {
+      : marketMaking
+        ? ["bid", "ask", "capacity_base"]
+        : ["bid", "ask", "flow", "capacity_base"]) {
       const value = row[key];
       if (
         typeof value !== "string" ||
@@ -31,6 +49,14 @@ export function validateStrategyObservations(raw: string, arbitrage = false) {
           `Campo ${key} inválido: use uma string decimal nos limites da estratégia.`,
         );
     }
+    if (marketMaking) {
+      for (const key of ["maker_buy_filled", "maker_sell_filled"]) {
+        if (typeof row[key] !== "boolean")
+          throw new Error(
+            `Campo ${key} inválido: use true ou false (booleano).`,
+          );
+      }
+    }
     if (Number(row.bid) > Number(row.ask)) throw new Error("Exija bid <= ask.");
     if (arbitrage && Number(row.bid_b) > Number(row.ask_b))
       throw new Error("Exija bid_b <= ask_b.");
@@ -41,9 +67,9 @@ export function validateStrategyObservations(raw: string, arbitrage = false) {
 export function validateStrategyCoverage(
   raw: string,
   dataset: Dataset,
-  arbitrage = false,
+  strategy: ObservationStrategy = "SCALPING@1",
 ) {
-  const rows = validateStrategyObservations(raw, arbitrage);
+  const rows = validateStrategyObservations(raw, strategy);
   const step = (
     { "1m": 60000, "5m": 300000, "1h": 3600000 } as Record<string, number>
   )[dataset.interval];

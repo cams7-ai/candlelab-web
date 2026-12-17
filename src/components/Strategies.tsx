@@ -89,16 +89,14 @@ export function Strategies({
     value
       .normalize("NFD")
       .replace(/[\u0300-\u036f]/g, "")
+      .trim()
+      .replace(/\s+/g, " ")
       .toLocaleLowerCase("pt-BR");
-  const terms = normalize(search.trim()).split(/\s+/).filter(Boolean);
+  const searchText = normalize(search);
   const visible = entries.filter(
     (entry) =>
       (kind === "all" || kind === entry.kind) &&
-      terms.every((term) =>
-        normalize(
-          `${entry.name} ${entry.id} ${entry.role} ${entry.description}`,
-        ).includes(term),
-      ),
+      normalize(entry.name).includes(searchText),
   );
   const showActions = visible.some((entry) => !!entry.combination);
   const usage = (entry: (typeof entries)[number]) =>
@@ -156,7 +154,7 @@ export function Strategies({
                   onChange={(event) =>
                     changeFilters({ search: event.target.value })
                   }
-                  placeholder="Nome, indicador ou identificador"
+                  placeholder="Nome da estratégia"
                 />
               </span>
             </label>

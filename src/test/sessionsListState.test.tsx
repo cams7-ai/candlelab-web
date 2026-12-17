@@ -158,9 +158,41 @@ it("combina busca sem acentos com par, intervalo e presença de processamentos",
   expect(within(screen.getByRole("table")).getAllByRole("row")).toHaveLength(5);
   expect(screen.getByLabelText("Par de negociação")).toHaveValue("");
   expect(screen.getByLabelText("Processamentos vinculados")).toHaveValue("all");
-  await userEvent.type(screen.getByLabelText("Buscar sessão"), "ETH/USDT");
+  await userEvent.type(screen.getByLabelText("Buscar sessão"), "sessao eth");
   expect(screen.getByRole("link", { name: "Sessão ETH" })).toBeVisible();
   expect(within(screen.getByRole("table")).getAllByRole("row")).toHaveLength(2);
+});
+
+it("exige a sequência completa no nome sem combinar termos com IDs ou candles", async () => {
+  const items = [
+    { ...session, id: "session-07", name: "v3 - 03 - Mean Reversion" },
+    { ...session, id: "scalping", name: "v3 -  07 - Scalping" },
+    { ...session, id: "reordered", name: "07 - v3 - Outra sessão" },
+    { ...session, id: "v3 - 07", name: "Outra sessão" },
+  ];
+  server.use(
+    http.get(apiBase + "/sessions", () =>
+      HttpResponse.json({ items, next_cursor: null }),
+    ),
+    http.get(apiBase + "/datasets", () =>
+      HttpResponse.json({
+        items: [{ ...dataset, name: "v3 - 07" }],
+        next_cursor: null,
+      }),
+    ),
+    http.get(apiBase + "/sessions/:id/runs", () =>
+      HttpResponse.json({ items: [], next_cursor: null }),
+    ),
+  );
+  render(<Sessions navigate={vi.fn()} />);
+  await screen.findByRole("table");
+  await userEvent.type(screen.getByLabelText("Buscar sessão"), "  V3 - 07  ");
+  expect(
+    screen.getByRole("link", { name: "v3 - 07 - Scalping" }),
+  ).toBeVisible();
+  expect(within(screen.getByRole("table")).getAllByRole("row")).toHaveLength(2);
+  await userEvent.clear(screen.getByLabelText("Buscar sessão"));
+  expect(within(screen.getByRole("table")).getAllByRole("row")).toHaveLength(5);
 });
 
 it("restaura filtros e página e volta à primeira página quando um filtro muda", async () => {

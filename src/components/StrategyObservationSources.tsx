@@ -1,5 +1,8 @@
 import { SpotCollectionControls } from "./SpotCollectionControls";
-import { validateStrategyCoverage } from "../strategyObservations";
+import {
+  validateStrategyCoverage,
+  type ObservationStrategy,
+} from "../strategyObservations";
 import { useEffect, useRef, useState } from "react";
 import { AuxiliaryObservationSourceDialog } from "./AuxiliaryObservationSourceDialog";
 import type { Dataset } from "../types";
@@ -21,17 +24,18 @@ export function StrategyObservationSources({
   onBusyChange,
 }: {
   dataset: Dataset;
-  indicatorId?: "SCALPING@1" | "ARBITRAGE@1";
+  indicatorId?: ObservationStrategy;
   value: string;
   filename?: string;
   onChange: (raw: string, name: string) => void;
   onBusyChange: (busy: boolean) => void;
 }) {
+  const marketMaking = indicatorId === "MARKET_MAKING@1";
   const arbitrage = indicatorId === "ARBITRAGE@1";
   const validateCoverage = (raw: string, dataset: Dataset) =>
-    validateStrategyCoverage(raw, dataset, arbitrage);
+    validateStrategyCoverage(raw, dataset, indicatorId);
   const [providerMode, setProviderMode] = useState<"official" | "mock">(
-    "official",
+    marketMaking ? "mock" : "official",
   );
   const [hasCoverage, setHasCoverage] = useState(false);
   const [sources, setSources] = useState<ExternalObservationSource[]>([]);
@@ -96,7 +100,13 @@ export function StrategyObservationSources({
     onChange(source.snapshot!, source.name);
     setOpen(false);
   }
-  const selected = sources.find((s) => s.snapshot === value);
+  const selected = sources.find(
+    (s) =>
+      s.indicatorId === indicatorId &&
+      s.symbol === dataset.symbol &&
+      s.currency === dataset.quote_asset &&
+      s.snapshot === value,
+  );
   let count = 0;
   try {
     count = validateCoverage(value, dataset);
@@ -105,11 +115,19 @@ export function StrategyObservationSources({
   }
   return (
     <section className="breadth-sources">
-      <h3>{arbitrage ? `Fonte de ${dataset.symbol}` : "Fonte de Scalping"}</h3>
+      <h3>
+        {marketMaking
+          ? "Fonte de Market Making"
+          : arbitrage
+            ? "Fonte de Arbitragem"
+            : "Fonte de Scalping"}
+      </h3>
       <p>
-        {arbitrage
-          ? "Carregue bid e ask dos mercados A e B e a menor capacidade executável das duas pernas para cada abertura do dataset."
-          : "Carregue bid, ask, fluxo e capacidade executável para cada abertura do dataset."}{" "}
+        {marketMaking
+          ? "Carregue bid, ask, capacidade e confirmações de preenchimento passivo para cada abertura do dataset. As flags confirmam as ordens cotadas no fechamento anterior; cotações públicas não comprovam preenchimentos."
+          : arbitrage
+            ? "Carregue bid e ask dos mercados A e B e a menor capacidade executável das duas pernas para cada abertura do dataset."
+            : "Carregue bid, ask, fluxo e capacidade executável para cada abertura do dataset."}{" "}
         As fontes são salvas na biblioteca e o snapshot selecionado acompanha o
         processamento.
       </p>
@@ -121,7 +139,9 @@ export function StrategyObservationSources({
           Fonte de {dataset.symbol}
           <select
             aria-label={
-              arbitrage ? `Fonte de ${dataset.symbol}` : "Fonte de Scalping"
+              arbitrage || marketMaking
+                ? `Fonte de ${dataset.symbol}`
+                : "Fonte de Scalping"
             }
             disabled={busy}
             value={selected?.id ?? ""}
@@ -189,29 +209,49 @@ export function StrategyObservationSources({
       {error && !open && <p role="alert">{error}</p>}
       {open && (
         <AuxiliaryObservationSourceDialog
-          sourceName={arbitrage ? "Arbitragem" : "Scalping"}
+          sourceName={
+            marketMaking
+              ? "Market Making"
+              : arbitrage
+                ? "Arbitragem"
+                : "Scalping"
+          }
           marketLabel="Spot"
           requiredFields={[
             "open_time_ms",
             "bid",
             "ask",
-            ...(arbitrage ? ["bid_b", "ask_b"] : ["flow"]),
+            ...(arbitrage
+              ? ["bid_b", "ask_b"]
+              : marketMaking
+                ? ["maker_buy_filled", "maker_sell_filled"]
+                : ["flow"]),
             "capacity_base",
           ]}
-          providerOptions={[
-            {
-              id: "official",
-              name: arbitrage
-                ? "Binance + OKX oficiais · Spot"
-                : "Binance oficial · Spot",
-            },
-            {
-              id: "mock",
-              name: arbitrage
-                ? "Demonstração — Mockoon Arbitragem 08"
-                : "Demonstração — APIs Binance Spot",
-            },
-          ]}
+          providerOptions={
+            marketMaking
+              ? [
+                  { id: "official", name: "Binance oficial · Spot (conta)" },
+                  {
+                    id: "mock",
+                    name: "Demonstração — Mockoon Market Making 10",
+                  },
+                ]
+              : [
+                  {
+                    id: "official",
+                    name: arbitrage
+                      ? "Binance + OKX oficiais · Spot"
+                      : "Binance oficial · Spot",
+                  },
+                  {
+                    id: "mock",
+                    name: arbitrage
+                      ? "Demonstração — Mockoon Arbitragem 08"
+                      : "Demonstração — APIs Binance Spot",
+                  },
+                ]
+          }
           providerValue={providerMode}
           onProviderChange={(value) => {
             if (value === providerMode) return;
@@ -219,28 +259,47 @@ export function StrategyObservationSources({
             setError("");
             setProviderMode(value as "official" | "mock");
           }}
-          providerDisabled={!hasCoverage}
+          providerDisabled={
+            marketMaking ? providerMode === "official" : !hasCoverage
+          }
           providerContent={
-            <SpotCollectionControls
-              key={providerMode}
-              dataset={dataset}
-              strategy={arbitrage ? "arbitrage" : "scalping"}
-              mode={providerMode}
-              onCoverageChange={setHasCoverage}
-            />
+            marketMaking ? (
+              <p
+                className="muted"
+                role={providerMode === "official" ? "status" : undefined}
+              >
+                {providerMode === "official"
+                  ? "Consulta oficial indisponível nesta etapa. Requer acesso autenticado à conta Binance em modo somente leitura, quotes previamente coletados e confirmações maker correlacionadas às ordens e aos timestamps da sessão."
+                  : "A consulta usa HTTP e WebSocket do Mockoon para validar as duas execuções e reconstruir as 66 observações do tutorial. Cenário: 1000 USDT, taxa 0.001, passo 0.000001 e stop 3%."}
+              </p>
+            ) : (
+              <SpotCollectionControls
+                key={providerMode}
+                dataset={dataset}
+                strategy={arbitrage ? "arbitrage" : "scalping"}
+                mode={providerMode}
+                onCoverageChange={setHasCoverage}
+              />
+            )
           }
           provider={{
             label: "Consultar fonte",
-            name:
-              providerMode === "official"
+            name: marketMaking
+              ? providerMode === "official"
+                ? "Binance oficial · Spot (conta)"
+                : "Demonstração — Mockoon Market Making 10"
+              : providerMode === "official"
                 ? arbitrage
                   ? "Binance + OKX oficiais · Spot"
                   : "Binance oficial · Spot"
                 : arbitrage
                   ? "Demonstração — Mockoon Arbitragem 08"
                   : "Demonstração — APIs Binance Spot",
-            description:
-              providerMode === "official"
+            description: marketMaking
+              ? providerMode === "official"
+                ? "Cotações oficiais e execuções passivas da conta Binance. Esta opção apresenta os requisitos; a conexão autenticada ainda não está habilitada."
+                : "Consulte os quotes, o histórico de negociações maker e os eventos de execução sintéticos do exemplo 10. A fonte é validada e salva na biblioteca; carregar a fonte não inicia o processamento."
+              : providerMode === "official"
                 ? arbitrage
                   ? "Fontes oficiais: Binance Spot no mercado A e OKX Spot no mercado B. Livros reais de BTC/USDT via HTTP e WebSocket, sem chave de API. Não são criadas diferenças artificiais entre mercados."
                   : "Fonte oficial da Binance Spot: dados reais do livro de ofertas e dos negócios, sem chave de API. Inicie a coleta ou carregue observações oficiais já coletadas."
@@ -248,22 +307,33 @@ export function StrategyObservationSources({
                   ? "Colete os mercados A e B sintéticos do Mockoon via HTTP e WebSocket. O replay Arbitragem 08 preserva as 66 observações originais do tutorial."
                   : "Colete dados sintéticos das APIs REST e WebSocket da mesma fonte de demonstração. O servidor de replay Scalping 07 reproduz o tutorial histórico.",
             note: "O carregamento exige cobertura de todas as aberturas do dataset. Períodos históricos sem coleta permanecem indisponíveis.",
-            actionLabel: "Carregar observações coletadas",
+            actionLabel: marketMaking
+              ? providerMode === "official"
+                ? "Consulta oficial indisponível"
+                : "Consultar e carregar fonte"
+              : "Carregar observações coletadas",
           }}
           dataset={dataset}
           busy={busy}
           error={error}
           onClose={() => setOpen(false)}
-          onLoadProvider={() =>
+          onLoadProvider={() => {
+            if (marketMaking && providerMode === "official") return;
             void perform(async (signal, current) => {
               const source = await acquireExternalSource(
-                arbitrage ? "arbitrage/spot" : "scalping/spot",
-                { dataset_id: dataset.id, mode: providerMode },
+                marketMaking
+                  ? "market-making/mockoon"
+                  : arbitrage
+                    ? "arbitrage/spot"
+                    : "scalping/spot",
+                marketMaking
+                  ? { dataset_id: dataset.id }
+                  : { dataset_id: dataset.id, mode: providerMode },
                 signal,
               );
               if (current()) useSource(source);
-            })
-          }
+            });
+          }}
           onFile={(file, origin) =>
             void perform(async (signal, current) => {
               if (file.size > 8 * 1024 * 1024)

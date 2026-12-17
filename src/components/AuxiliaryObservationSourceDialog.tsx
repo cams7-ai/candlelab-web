@@ -4,6 +4,7 @@ import type { Dataset } from "../types";
 
 export interface AuxiliaryObservationSourceDialogProps {
   sourceName: string;
+  jsonOnly?: boolean;
   dataset: Dataset;
   marketLabel?: string;
   requiredFields: readonly string[];
@@ -29,6 +30,7 @@ export interface AuxiliaryObservationSourceDialogProps {
 // The caller owns acquisition, validation and persistence for each observation source.
 export function AuxiliaryObservationSourceDialog({
   sourceName,
+  jsonOnly = false,
   dataset,
   marketLabel,
   requiredFields,
@@ -46,15 +48,21 @@ export function AuxiliaryObservationSourceDialog({
 }: AuxiliaryObservationSourceDialogProps) {
   const [file, setFile] = useState<File>();
   const [origin, setOrigin] = useState("Snapshot fornecido pelo usuário");
-  const [tab, setTab] = useState<"provider" | "json">("provider");
+  const [tab, setTab] = useState<"provider" | "json">(
+    jsonOnly ? "json" : "provider",
+  );
   return (
     <SourceDialog
       title={<>Carregar {sourceName}</>}
-      description="Consulte o provedor ou envie um JSON e declare sua origem. O carregamento seleciona a fonte sem iniciar o processamento."
+      description={
+        jsonOnly
+          ? "Envie um JSON e declare sua origem. A fonte fica salva na biblioteca para reutilização, sem iniciar o processamento."
+          : "Consulte o provedor ou envie um JSON e declare sua origem. O carregamento seleciona a fonte sem iniciar o processamento."
+      }
       busy={busy}
       onClose={onClose}
       tabs={[
-        { id: "provider", label: provider.label },
+        ...(!jsonOnly ? [{ id: "provider", label: provider.label }] : []),
         { id: "json", label: "Enviar JSON" },
       ]}
       activeTab={tab}
