@@ -18,6 +18,8 @@ import { Icon } from "./Icon";
 export function StrategyObservationSources({
   dataset,
   indicatorId = "SCALPING@1",
+  rankingRocPeriod = 5,
+  rankingLiquidityPeriod = 20,
   value,
   filename,
   onChange,
@@ -25,11 +27,14 @@ export function StrategyObservationSources({
 }: {
   dataset: Dataset;
   indicatorId?: ObservationStrategy;
+  rankingRocPeriod?: number;
+  rankingLiquidityPeriod?: number;
   value: string;
   filename?: string;
   onChange: (raw: string, name: string) => void;
   onBusyChange: (busy: boolean) => void;
 }) {
+  const ranking = indicatorId === "MOMENTUM_RANKING@2";
   const ml = indicatorId === "MACHINE_LEARNING@1";
   const pairs = indicatorId === "PAIRS_TRADING@1";
   const marketMaking = indicatorId === "MARKET_MAKING@1";
@@ -118,26 +123,30 @@ export function StrategyObservationSources({
   return (
     <section className="breadth-sources">
       <h3>
-        {ml
-          ? "Fonte de Machine Learning"
-          : pairs
-            ? "Fonte de Pairs Trading"
-            : marketMaking
-              ? "Fonte de Market Making"
-              : arbitrage
-                ? "Fonte de Arbitragem"
-                : "Fonte de Scalping"}
+        {ranking
+          ? "Fonte de Momentum + Ranking de moedas"
+          : ml
+            ? "Fonte de Machine Learning"
+            : pairs
+              ? "Fonte de Pairs Trading"
+              : marketMaking
+                ? "Fonte de Market Making"
+                : arbitrage
+                  ? "Fonte de Arbitragem"
+                  : "Fonte de Scalping"}
       </h3>
       <p>
-        {ml
-          ? "Carregue previsões por abertura, com probabilidade, identificação do modelo e data limite do treinamento anterior à observação. O modelo, treino e calibração são externos."
-          : pairs
-            ? "Carregue a abertura e o fechamento de ETHUSDT para cada candle da sessão BTCUSDT. A abertura de ETH é usada na execução; o fechamento fica disponível ao encerrar o candle."
-            : marketMaking
-              ? "Carregue bid, ask, capacidade e confirmações de preenchimento passivo para cada abertura do dataset. As flags confirmam as ordens cotadas no fechamento anterior; cotações públicas não comprovam preenchimentos."
-              : arbitrage
-                ? "Carregue bid e ask dos mercados A e B e a menor capacidade executável das duas pernas para cada abertura do dataset."
-                : "Carregue bid, ask, fluxo e capacidade executável para cada abertura do dataset."}{" "}
+        {ranking
+          ? "Carregue ROC e liquidez por ativo do universo, disponíveis antes de cada abertura. A consulta usa BTCUSDT e ETHUSDT; importe JSON para outros universos."
+          : ml
+            ? "Carregue previsões por abertura, com probabilidade, identificação do modelo e data limite do treinamento anterior à observação. O modelo, treino e calibração são externos."
+            : pairs
+              ? "Carregue a abertura e o fechamento de ETHUSDT para cada candle da sessão BTCUSDT. A abertura de ETH é usada na execução; o fechamento fica disponível ao encerrar o candle."
+              : marketMaking
+                ? "Carregue bid, ask, capacidade e confirmações de preenchimento passivo para cada abertura do dataset. As flags confirmam as ordens cotadas no fechamento anterior; cotações públicas não comprovam preenchimentos."
+                : arbitrage
+                  ? "Carregue bid e ask dos mercados A e B e a menor capacidade executável das duas pernas para cada abertura do dataset."
+                  : "Carregue bid, ask, fluxo e capacidade executável para cada abertura do dataset."}{" "}
         As fontes são salvas na biblioteca e o snapshot selecionado acompanha o
         processamento.
       </p>
@@ -149,7 +158,7 @@ export function StrategyObservationSources({
           Fonte de {dataset.symbol}
           <select
             aria-label={
-              arbitrage || marketMaking || pairs || ml
+              arbitrage || marketMaking || pairs || ml || ranking
                 ? `Fonte de ${dataset.symbol}`
                 : "Fonte de Scalping"
             }
@@ -199,6 +208,12 @@ export function StrategyObservationSources({
             Fonte oficial ativa — dados reais da Binance Spot.
           </p>
         )}
+        {selected?.source.startsWith("BINANCE_MOMENTUM_RANKING@2") && (
+          <p role="status">
+            Fonte oficial ativa — ranking calculado com candles reais BTCUSDT e
+            ETHUSDT da Binance.
+          </p>
+        )}
         {selected?.source.startsWith("BINANCE_PAIRS_TRADING@1") && (
           <p role="status">
             Fonte oficial ativa — candles reais de ETHUSDT da Binance.
@@ -225,76 +240,96 @@ export function StrategyObservationSources({
       {open && (
         <AuxiliaryObservationSourceDialog
           sourceName={
-            ml
-              ? "Machine Learning"
-              : pairs
-                ? "Pairs Trading"
-                : marketMaking
-                  ? "Market Making"
-                  : arbitrage
-                    ? "Arbitragem"
-                    : "Scalping"
+            ranking
+              ? "Momentum + Ranking de moedas"
+              : ml
+                ? "Machine Learning"
+                : pairs
+                  ? "Pairs Trading"
+                  : marketMaking
+                    ? "Market Making"
+                    : arbitrage
+                      ? "Arbitragem"
+                      : "Scalping"
           }
           marketLabel="Spot"
           requiredFields={
-            ml
-              ? ["open_time_ms", "probability", "trained_until_ms", "model_id"]
-              : pairs
-                ? ["open_time_ms", "eth_price", "eth_close"]
-                : [
+            ranking
+              ? ["open_time_ms", "universe (roc e liquidity por ativo)"]
+              : ml
+                ? [
                     "open_time_ms",
-                    "bid",
-                    "ask",
-                    ...(arbitrage
-                      ? ["bid_b", "ask_b"]
-                      : marketMaking
-                        ? ["maker_buy_filled", "maker_sell_filled"]
-                        : ["flow"]),
-                    "capacity_base",
+                    "probability",
+                    "trained_until_ms",
+                    "model_id",
                   ]
+                : pairs
+                  ? ["open_time_ms", "eth_price", "eth_close"]
+                  : [
+                      "open_time_ms",
+                      "bid",
+                      "ask",
+                      ...(arbitrage
+                        ? ["bid_b", "ask_b"]
+                        : marketMaking
+                          ? ["maker_buy_filled", "maker_sell_filled"]
+                          : ["flow"]),
+                      "capacity_base",
+                    ]
           }
           providerOptions={
-            ml
+            ranking
               ? [
-                  { id: "official", name: "Provedor oficial de previsões" },
+                  {
+                    id: "official",
+                    name: "Binance oficial · BTCUSDT + ETHUSDT",
+                  },
                   {
                     id: "mock",
-                    name: "Demonstração — Mockoon Machine Learning 12",
+                    name: "Demonstração — Mockoon Momentum Ranking 18",
                   },
                 ]
-              : pairs
+              : ml
                 ? [
-                    { id: "official", name: "Binance oficial · ETHUSDT" },
+                    { id: "official", name: "Provedor oficial de previsões" },
                     {
                       id: "mock",
-                      name: "Demonstração — Mockoon Pairs Trading 11",
+                      name: "Demonstração — Mockoon Machine Learning 12",
                     },
                   ]
-                : marketMaking
+                : pairs
                   ? [
-                      {
-                        id: "official",
-                        name: "Binance oficial · Spot (conta)",
-                      },
+                      { id: "official", name: "Binance oficial · ETHUSDT" },
                       {
                         id: "mock",
-                        name: "Demonstração — Mockoon Market Making 10",
+                        name: "Demonstração — Mockoon Pairs Trading 11",
                       },
                     ]
-                  : [
-                      {
-                        id: "official",
-                        name: arbitrage
-                          ? "Binance + OKX oficiais · Spot"
-                          : "Binance oficial · Spot",
-                      },
-                      {
-                        id: "mock",
-                        name: arbitrage
-                          ? "Demonstração — Mockoon Arbitragem 08"
-                          : "Demonstração — APIs Binance Spot",
-                      },
-                    ]
+                  : marketMaking
+                    ? [
+                        {
+                          id: "official",
+                          name: "Binance oficial · Spot (conta)",
+                        },
+                        {
+                          id: "mock",
+                          name: "Demonstração — Mockoon Market Making 10",
+                        },
+                      ]
+                    : [
+                        {
+                          id: "official",
+                          name: arbitrage
+                            ? "Binance + OKX oficiais · Spot"
+                            : "Binance oficial · Spot",
+                        },
+                        {
+                          id: "mock",
+                          name: arbitrage
+                            ? "Demonstração — Mockoon Arbitragem 08"
+                            : "Demonstração — APIs Binance Spot",
+                        },
+                      ]
           }
           providerValue={providerMode}
           onProviderChange={(value) => {
@@ -304,16 +339,30 @@ export function StrategyObservationSources({
             setProviderMode(value as "official" | "mock");
           }}
           providerDisabled={
-            ml
-              ? providerMode === "official"
-              : pairs
-                ? false
-                : marketMaking
-                  ? providerMode === "official"
-                  : !hasCoverage
+            ranking
+              ? providerMode === "official" &&
+                (!Number.isInteger(rankingRocPeriod) ||
+                  rankingRocPeriod < 1 ||
+                  rankingRocPeriod > 10000 ||
+                  !Number.isInteger(rankingLiquidityPeriod) ||
+                  rankingLiquidityPeriod < 1 ||
+                  rankingLiquidityPeriod > 10000)
+              : ml
+                ? providerMode === "official"
+                : pairs
+                  ? false
+                  : marketMaking
+                    ? providerMode === "official"
+                    : !hasCoverage
           }
           providerContent={
-            ml ? (
+            ranking ? (
+              <p className="muted">
+                {providerMode === "official"
+                  ? `Universo fixo BTCUSDT/ETHUSDT. ROC de ${rankingRocPeriod} candles; liquidez pela soma do volume em USDT dos ${rankingLiquidityPeriod} candles anteriores. Usa histórico encerrado antes de cada abertura, com aquecimento completo. As janelas acompanham roc_period e volume_period do formulário.`
+                  : "Replay sintético do exemplo 18: 66 observações do universo BTC/ETH, preservadas por HTTP/WebSocket. O auxiliar permanece fixo ao alterar parâmetros; use os padrões para reproduzir o exemplo."}
+              </p>
+            ) : ml ? (
               <p
                 className="muted"
                 role={providerMode === "official" ? "status" : undefined}
@@ -350,60 +399,72 @@ export function StrategyObservationSources({
           }
           provider={{
             label: "Consultar fonte",
-            name: ml
+            name: ranking
               ? providerMode === "official"
-                ? "Provedor oficial de previsões"
-                : "Demonstração — Mockoon Machine Learning 12"
-              : pairs
+                ? "Binance oficial · BTCUSDT + ETHUSDT"
+                : "Demonstração — Mockoon Momentum Ranking 18"
+              : ml
                 ? providerMode === "official"
-                  ? "Binance oficial · ETHUSDT"
-                  : "Demonstração — Mockoon Pairs Trading 11"
-                : marketMaking
+                  ? "Provedor oficial de previsões"
+                  : "Demonstração — Mockoon Machine Learning 12"
+                : pairs
                   ? providerMode === "official"
-                    ? "Binance oficial · Spot (conta)"
-                    : "Demonstração — Mockoon Market Making 10"
-                  : providerMode === "official"
-                    ? arbitrage
-                      ? "Binance + OKX oficiais · Spot"
-                      : "Binance oficial · Spot"
-                    : arbitrage
-                      ? "Demonstração — Mockoon Arbitragem 08"
-                      : "Demonstração — APIs Binance Spot",
-            description: ml
+                    ? "Binance oficial · ETHUSDT"
+                    : "Demonstração — Mockoon Pairs Trading 11"
+                  : marketMaking
+                    ? providerMode === "official"
+                      ? "Binance oficial · Spot (conta)"
+                      : "Demonstração — Mockoon Market Making 10"
+                    : providerMode === "official"
+                      ? arbitrage
+                        ? "Binance + OKX oficiais · Spot"
+                        : "Binance oficial · Spot"
+                      : arbitrage
+                        ? "Demonstração — Mockoon Arbitragem 08"
+                        : "Demonstração — APIs Binance Spot",
+            description: ranking
               ? providerMode === "official"
-                ? "A opção oficial apresenta os requisitos de integração de um serviço externo de previsões. A consulta fica desativada até existir um provedor integrado."
-                : "Consulte as probabilidades sintéticas do exemplo 12. As observações HTTP e WebSocket devem coincidir antes de salvar a fonte na biblioteca."
-              : pairs
+                ? "Consulta histórica pela API pública da Binance, sem chave. O CandleLab calcula o universo a partir dos candles reais dos dois pares, com paginação e cobertura completa."
+                : "Consulte o universo sintético do exemplo 18 e confira as mesmas observações em eventos WebSocket antes de salvar na biblioteca."
+              : ml
                 ? providerMode === "official"
-                  ? "Consulte candles reais de ETHUSDT na API pública da Binance, sem chave de API. A fonte auxiliar é alinhada às aberturas e aos fechamentos dos candles BTCUSDT da sessão."
-                  : "Consulte o replay ETHUSDT do exemplo 11 via HTTP e WebSocket do Mockoon. Os dados são sintéticos e os timestamps originais são preservados."
-                : marketMaking
+                  ? "A opção oficial apresenta os requisitos de integração de um serviço externo de previsões. A consulta fica desativada até existir um provedor integrado."
+                  : "Consulte as probabilidades sintéticas do exemplo 12. As observações HTTP e WebSocket devem coincidir antes de salvar a fonte na biblioteca."
+                : pairs
                   ? providerMode === "official"
-                    ? "Cotações oficiais e execuções passivas da conta Binance. Esta opção apresenta os requisitos; a conexão autenticada ainda não está habilitada."
-                    : "Consulte os quotes, o histórico de negociações maker e os eventos de execução sintéticos do exemplo 10. A fonte é validada e salva na biblioteca; carregar a fonte não inicia o processamento."
-                  : providerMode === "official"
-                    ? arbitrage
-                      ? "Fontes oficiais: Binance Spot no mercado A e OKX Spot no mercado B. Livros reais de BTC/USDT via HTTP e WebSocket, sem chave de API. Não são criadas diferenças artificiais entre mercados."
-                      : "Fonte oficial da Binance Spot: dados reais do livro de ofertas e dos negócios, sem chave de API. Inicie a coleta ou carregue observações oficiais já coletadas."
-                    : arbitrage
-                      ? "Colete os mercados A e B sintéticos do Mockoon via HTTP e WebSocket. O replay Arbitragem 08 preserva as 66 observações originais do tutorial."
-                      : "Colete dados sintéticos das APIs REST e WebSocket da mesma fonte de demonstração. O servidor de replay Scalping 07 reproduz o tutorial histórico.",
-            note: ml
-              ? "Exige cobertura completa, probabilidade entre 0 e 1 e trained_until_ms anterior a open_time_ms. Os limiares de compra e venda usam comparações estritas."
-              : pairs
-                ? "A fonte deve cobrir todas as aberturas da sessão. Candles de ETH ainda abertos são rejeitados. O retorno ilustrado de BTC isolado não é o retorno da carteira BTC/ETH."
-                : "O carregamento exige cobertura de todas as aberturas do dataset. Períodos históricos sem coleta permanecem indisponíveis.",
-            actionLabel: ml
-              ? providerMode === "official"
-                ? "Fonte oficial não configurada"
-                : "Consultar e carregar fonte"
-              : pairs
-                ? "Consultar e carregar fonte"
-                : marketMaking
-                  ? providerMode === "official"
-                    ? "Consulta oficial indisponível"
-                    : "Consultar e carregar fonte"
-                  : "Carregar observações coletadas",
+                    ? "Consulte candles reais de ETHUSDT na API pública da Binance, sem chave de API. A fonte auxiliar é alinhada às aberturas e aos fechamentos dos candles BTCUSDT da sessão."
+                    : "Consulte o replay ETHUSDT do exemplo 11 via HTTP e WebSocket do Mockoon. Os dados são sintéticos e os timestamps originais são preservados."
+                  : marketMaking
+                    ? providerMode === "official"
+                      ? "Cotações oficiais e execuções passivas da conta Binance. Esta opção apresenta os requisitos; a conexão autenticada ainda não está habilitada."
+                      : "Consulte os quotes, o histórico de negociações maker e os eventos de execução sintéticos do exemplo 10. A fonte é validada e salva na biblioteca; carregar a fonte não inicia o processamento."
+                    : providerMode === "official"
+                      ? arbitrage
+                        ? "Fontes oficiais: Binance Spot no mercado A e OKX Spot no mercado B. Livros reais de BTC/USDT via HTTP e WebSocket, sem chave de API. Não são criadas diferenças artificiais entre mercados."
+                        : "Fonte oficial da Binance Spot: dados reais do livro de ofertas e dos negócios, sem chave de API. Inicie a coleta ou carregue observações oficiais já coletadas."
+                      : arbitrage
+                        ? "Colete os mercados A e B sintéticos do Mockoon via HTTP e WebSocket. O replay Arbitragem 08 preserva as 66 observações originais do tutorial."
+                        : "Colete dados sintéticos das APIs REST e WebSocket da mesma fonte de demonstração. O servidor de replay Scalping 07 reproduz o tutorial histórico.",
+            note: ranking
+              ? "O ranking é limitado ao universo informado. A fonte oficial pode produzir resultados diferentes dos dados sintéticos do tutorial."
+              : ml
+                ? "Exige cobertura completa, probabilidade entre 0 e 1 e trained_until_ms anterior a open_time_ms. Os limiares de compra e venda usam comparações estritas."
+                : pairs
+                  ? "A fonte deve cobrir todas as aberturas da sessão. Candles de ETH ainda abertos são rejeitados. O retorno ilustrado de BTC isolado não é o retorno da carteira BTC/ETH."
+                  : "O carregamento exige cobertura de todas as aberturas do dataset. Períodos históricos sem coleta permanecem indisponíveis.",
+            actionLabel: ranking
+              ? "Consultar e carregar fonte"
+              : ml
+                ? providerMode === "official"
+                  ? "Fonte oficial não configurada"
+                  : "Consultar e carregar fonte"
+                : pairs
+                  ? "Consultar e carregar fonte"
+                  : marketMaking
+                    ? providerMode === "official"
+                      ? "Consulta oficial indisponível"
+                      : "Consultar e carregar fonte"
+                    : "Carregar observações coletadas",
           }}
           dataset={dataset}
           busy={busy}
@@ -413,20 +474,32 @@ export function StrategyObservationSources({
             if ((marketMaking || ml) && providerMode === "official") return;
             void perform(async (signal, current) => {
               const source = await acquireExternalSource(
-                ml
-                  ? "machine-learning/mockoon"
-                  : pairs
-                    ? providerMode === "official"
-                      ? "pairs-trading/binance"
-                      : "pairs-trading/mockoon"
-                    : marketMaking
-                      ? "market-making/mockoon"
-                      : arbitrage
-                        ? "arbitrage/spot"
-                        : "scalping/spot",
-                marketMaking || pairs || ml
-                  ? { dataset_id: dataset.id }
-                  : { dataset_id: dataset.id, mode: providerMode },
+                ranking
+                  ? providerMode === "official"
+                    ? "momentum-ranking/binance"
+                    : "momentum-ranking/mockoon"
+                  : ml
+                    ? "machine-learning/mockoon"
+                    : pairs
+                      ? providerMode === "official"
+                        ? "pairs-trading/binance"
+                        : "pairs-trading/mockoon"
+                      : marketMaking
+                        ? "market-making/mockoon"
+                        : arbitrage
+                          ? "arbitrage/spot"
+                          : "scalping/spot",
+                ranking
+                  ? providerMode === "official"
+                    ? {
+                        dataset_id: dataset.id,
+                        roc_period: rankingRocPeriod,
+                        liquidity_period: rankingLiquidityPeriod,
+                      }
+                    : { dataset_id: dataset.id }
+                  : marketMaking || pairs || ml
+                    ? { dataset_id: dataset.id }
+                    : { dataset_id: dataset.id, mode: providerMode },
                 signal,
               );
               if (current()) useSource(source);

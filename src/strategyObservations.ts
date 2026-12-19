@@ -5,7 +5,8 @@ export type ObservationStrategy =
   | "ARBITRAGE@1"
   | "MARKET_MAKING@1"
   | "PAIRS_TRADING@1"
-  | "MACHINE_LEARNING@1";
+  | "MACHINE_LEARNING@1"
+  | "MOMENTUM_RANKING@2";
 
 export function hasStrategyObservationSource(
   id: string,
@@ -16,6 +17,7 @@ export function hasStrategyObservationSource(
     "MARKET_MAKING@1",
     "PAIRS_TRADING@1",
     "MACHINE_LEARNING@1",
+    "MOMENTUM_RANKING@2",
   ].includes(id);
 }
 
@@ -23,6 +25,7 @@ export function validateStrategyObservations(
   raw: string,
   strategy: ObservationStrategy = "SCALPING@1",
 ) {
+  const ranking = strategy === "MOMENTUM_RANKING@2";
   const ml = strategy === "MACHINE_LEARNING@1";
   const pairs = strategy === "PAIRS_TRADING@1";
   const arbitrage = strategy === "ARBITRAGE@1";
@@ -43,15 +46,53 @@ export function validateStrategyObservations(
     )
       throw new Error("Timestamps devem ser inteiros, únicos e crescentes.");
     previous = Number(row.open_time_ms);
-    for (const key of ml
-      ? ["probability"]
-      : pairs
-        ? ["eth_price", "eth_close"]
-        : arbitrage
-          ? ["bid", "ask", "bid_b", "ask_b", "capacity_base"]
-          : marketMaking
-            ? ["bid", "ask", "capacity_base"]
-            : ["bid", "ask", "flow", "capacity_base"]) {
+    if (ranking) {
+      const universe = row.universe;
+      if (
+        !universe ||
+        typeof universe !== "object" ||
+        Array.isArray(universe) ||
+        !("BTCUSDT" in universe) ||
+        Object.keys(universe).length < 2
+      )
+        throw new Error(
+          "Ranking exige BTCUSDT e pelo menos outro ativo no universo.",
+        );
+      for (const [symbol, item] of Object.entries(universe)) {
+        if (
+          !/^[A-Z0-9]{2,30}$/.test(symbol) ||
+          !item ||
+          typeof item !== "object" ||
+          Array.isArray(item)
+        )
+          throw new Error("Ativo inválido no universo.");
+        for (const key of ["roc", "liquidity"]) {
+          const value = (item as Record<string, unknown>)[key];
+          if (
+            typeof value !== "string" ||
+            !/^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/.test(value) ||
+            Math.abs(Number(value)) > 1e12 ||
+            value.replace(/[-.]/g, "").length > 24 ||
+            (value.split(".")[1]?.length ?? 0) > 12 ||
+            (key === "liquidity" && Number(value) < 0)
+          )
+            throw new Error(
+              `Campo ${key} inválido no universo: use string decimal; liquidez não negativa.`,
+            );
+        }
+      }
+    }
+    for (const key of ranking
+      ? []
+      : ml
+        ? ["probability"]
+        : pairs
+          ? ["eth_price", "eth_close"]
+          : arbitrage
+            ? ["bid", "ask", "bid_b", "ask_b", "capacity_base"]
+            : marketMaking
+              ? ["bid", "ask", "capacity_base"]
+              : ["bid", "ask", "flow", "capacity_base"]) {
       const value = row[key];
       if (
         typeof value !== "string" ||
@@ -91,7 +132,7 @@ export function validateStrategyObservations(
           );
       }
     }
-    if (!pairs && !ml && Number(row.bid) > Number(row.ask))
+    if (!pairs && !ml && !ranking && Number(row.bid) > Number(row.ask))
       throw new Error("Exija bid <= ask.");
     if (arbitrage && Number(row.bid_b) > Number(row.ask_b))
       throw new Error("Exija bid_b <= ask_b.");
@@ -105,12 +146,10 @@ export function validateStrategyCoverage(
   strategy: ObservationStrategy = "SCALPING@1",
 ) {
   if (
-    strategy === "PAIRS_TRADING@1" &&
+    (strategy === "PAIRS_TRADING@1" || strategy === "MOMENTUM_RANKING@2") &&
     (dataset.symbol !== "BTCUSDT" || dataset.quote_asset !== "USDT")
   )
-    throw new Error(
-      "Pairs Trading exige dataset BTCUSDT e fonte auxiliar ETHUSDT.",
-    );
+    throw new Error("A estratégia relativa exige dataset BTCUSDT em USDT.");
   const rows = validateStrategyObservations(raw, strategy);
   const step = (
     { "1m": 60000, "5m": 300000, "1h": 3600000 } as Record<string, number>

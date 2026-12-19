@@ -347,7 +347,8 @@ function publishExternalDemo(
       source.source.startsWith("MOCK_ARBITRAGE@1") ||
       source.source.startsWith("MOCK_MARKET_MAKING@1") ||
       source.source.startsWith("MOCK_PAIRS_TRADING@1") ||
-      source.source.startsWith("MOCK_MACHINE_LEARNING@1"),
+      source.source.startsWith("MOCK_MACHINE_LEARNING@1") ||
+      source.source.startsWith("MOCK_MOMENTUM_RANKING@2"),
   };
   store.externalSources.push(saved);
   save();
@@ -444,6 +445,12 @@ export const handlers = [
     errorResponse(
       503,
       "A consulta de ETHUSDT exige a API do CandleLab em execução. Configure o Mockoon Pairs Trading 11 ou consulte a Binance oficial pela API.",
+    ),
+  ),
+  http.post(base + "/external-sources/momentum-ranking/:provider", () =>
+    errorResponse(
+      503,
+      "A consulta de ranking exige a API do CandleLab. Configure o Mockoon Momentum Ranking 18 ou consulte a Binance oficial pela API.",
     ),
   ),
   http.post(base + "/external-sources/machine-learning/mockoon", () =>

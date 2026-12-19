@@ -9,6 +9,7 @@ import { apiBase } from "../api";
 import { candles, runs, strategies } from "../mocks/fixtures";
 import { parameterValue } from "../utils";
 import { server } from "./setup";
+import { tutorialCatalog } from "../mocks/tutorialCatalog";
 
 vi.mock("../components/Chart", () => ({ Chart: () => <div /> }));
 
@@ -92,9 +93,21 @@ it("importa e envia previsões preservando os decimais", async () => {
   expect(sent).toHaveProperty("auxiliary_filename", "predictions.json");
 });
 
-it("importa arquivo JSON e mostra erro antes de enviar conteúdo inválido", async () => {
+it("preserva o editor JSON em catálogos históricos e mostra erro de conteúdo inválido", async () => {
+  server.use(
+    http.get(apiBase + "/strategies", () =>
+      HttpResponse.json({
+        items: [
+          ...strategies.filter((s) => s.id !== "MOMENTUM_RANKING@2"),
+          tutorialCatalog.find((s) => s.id === "MOMENTUM_RANKING@1")!,
+        ],
+        aliases: [],
+        next_cursor: null,
+      }),
+    ),
+  );
   render(<NewRun id="demo-session" navigate={vi.fn()} />);
-  await selectRunStrategy("MOMENTUM_RANKING@2");
+  await selectRunStrategy("MOMENTUM_RANKING@1");
   const file = new File(
     ['[{"open_time_ms":1787097600000,"bid":"100"}]'],
     "aux.json",
@@ -124,7 +137,7 @@ it("importa arquivo JSON e mostra erro antes de enviar conteúdo inválido", asy
   expect(
     screen.queryByLabelText("Dados auxiliares JSON"),
   ).not.toBeInTheDocument();
-  await selectRunStrategy("MOMENTUM_RANKING@2");
+  await selectRunStrategy("MOMENTUM_RANKING@1");
   expect(
     screen.queryByText("Arquivo carregado: aux.json"),
   ).not.toBeInTheDocument();

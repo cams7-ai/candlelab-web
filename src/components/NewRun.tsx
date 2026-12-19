@@ -866,6 +866,10 @@ export function NewRun({
                       <StrategyObservationSources
                         key={strategy!.id + query.data.dataset.id}
                         indicatorId={strategy.id}
+                        rankingRocPeriod={Number(values.roc_period ?? 5)}
+                        rankingLiquidityPeriod={Number(
+                          values.volume_period ?? 20,
+                        )}
                         dataset={query.data.dataset}
                         value={values.auxiliary_json ?? "[]"}
                         filename={auxiliaryFilename}
