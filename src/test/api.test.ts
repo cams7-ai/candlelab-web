@@ -155,6 +155,30 @@ describe("fronteira HTTP e decimais", () => {
     expect(result).toEqual(candles.slice(0, 3));
     expect(calls).toBe(2);
   });
+  it("consulta todas as páginas de combinações sem reutilizar o cache HTTP", async () => {
+    const cacheModes: RequestCache[] = [];
+    const cursors: (string | null)[] = [];
+    server.use(
+      http.get(apiBase + "/strategy-combinations", ({ request }) => {
+        cacheModes.push(request.cache);
+        const cursor = new URL(request.url).searchParams.get("cursor");
+        cursors.push(cursor);
+        return HttpResponse.json({
+          items: [],
+          next_cursor: cursor ? null : "next",
+        });
+      }),
+    );
+    await api.combinations();
+    await api.combinations();
+    expect(cursors).toEqual([null, "next", null, "next"]);
+    expect(cacheModes).toEqual([
+      "no-store",
+      "no-store",
+      "no-store",
+      "no-store",
+    ]);
+  });
   it("detecta cursores repetidos", async () => {
     server.use(
       http.get(apiBase + "/example", () =>

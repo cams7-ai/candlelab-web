@@ -110,6 +110,7 @@ export function StrategiesWorkspace({
             navigate={navigate}
             editId={editId}
             returnTo={returnTo}
+            listReturnTo={strategyWorkspacePath({ filters, returnTo })}
           />
         )}
       </section>

@@ -364,6 +364,52 @@ it("preserva busca e tipo ao voltar dos detalhes pelo link Voltar à lista de es
   ).not.toBeInTheDocument();
 });
 
+it("preserva busca e tipo ao editar uma combinação e voltar dos detalhes à lista", async () => {
+  const saved = await api.saveCombination(definition("Combinação filtrada"));
+  location.hash = "/strategies";
+  render(<App />);
+  await screen.findByLabelText("Tipo de estratégia");
+  await userEvent.selectOptions(
+    screen.getByLabelText("Tipo de estratégia"),
+    "saved",
+  );
+  await userEvent.type(screen.getByLabelText("Buscar estratégias"), "filtrada");
+  const filteredHash = location.hash;
+  await userEvent.click(
+    screen.getByRole("link", { name: "Combinação filtrada" }),
+  );
+  await userEvent.click(
+    await screen.findByRole("link", { name: "Editar combinação" }),
+  );
+  await screen.findByRole("heading", { name: "Editar combinação" });
+  await userEvent.type(screen.getByLabelText("Nome da combinação"), " editada");
+  await userEvent.click(
+    screen.getByRole("button", { name: "Salvar combinação" }),
+  );
+  await screen.findByRole("heading", {
+    level: 1,
+    name: "Combinação filtrada editada",
+  });
+  expect(location.hash).toContain(`/strategies/combinations/${saved.id}?`);
+  expect(
+    screen.getByRole("link", { name: /Voltar à lista de estratégias/ }),
+  ).toHaveAttribute("href", filteredHash);
+  await userEvent.click(
+    screen.getByRole("link", { name: /Voltar à lista de estratégias/ }),
+  );
+  expect(await screen.findByLabelText("Buscar estratégias")).toHaveValue(
+    "filtrada",
+  );
+  expect(screen.getByLabelText("Tipo de estratégia")).toHaveValue("saved");
+  expect(location.hash).toBe(filteredHash);
+  expect(
+    await screen.findByRole("link", { name: "Combinação filtrada editada" }),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole("link", { name: "Momentum" }),
+  ).not.toBeInTheDocument();
+});
+
 it("preserva filtros após reabrir o detalhe por URL e navegar pelos seus componentes", async () => {
   const name = "RSI + EMA & confirmação";
   await api.saveCombination(definition(name));

@@ -17,6 +17,7 @@ import {
   type StrategyOrigin,
   combinationPath,
   strategyWorkspacePath,
+  readStrategyFilters,
 } from "../strategies";
 import { Empty, ErrorNotice, Loading } from "./common";
 import { useCombinationDeletion } from "./CombinationDeletion";
@@ -192,6 +193,7 @@ export function StrategyDetail({
         )
       : undefined);
   const backPath = strategyListReturn(returnTo);
+  const listUrl = new URL(backPath, "http://local");
   function originName(origin: StrategyOrigin) {
     return origin.source === "catalog"
       ? query.data?.definitions.find((item) => item.id === origin.id)?.name
@@ -270,7 +272,12 @@ export function StrategyDetail({
                 {combination.kind !== "strategy" && (
                   <a
                     className="button-link"
-                    href={`#${strategyWorkspacePath({ tab: "combinations", editId: combination.id })}`}
+                    href={`#${strategyWorkspacePath({
+                      tab: "combinations",
+                      editId: combination.id,
+                      filters: readStrategyFilters(listUrl.searchParams),
+                      returnTo: listUrl.searchParams.get("returnTo"),
+                    })}`}
                   >
                     <Icon name="edit" />
                     Editar combinação

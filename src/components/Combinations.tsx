@@ -31,7 +31,11 @@ import {
 } from "../combinations";
 import { ErrorNotice, Loading } from "./common";
 import { StrategyPicker } from "./StrategyPicker";
-import { combinationPath, strategyRole } from "../strategies";
+import {
+  combinationPath,
+  strategyRole,
+  withStrategyReturn,
+} from "../strategies";
 
 const empty = (): CombinationDefinition => ({
   name: "",
@@ -46,6 +50,7 @@ const empty = (): CombinationDefinition => ({
 export function Combinations({
   navigate,
   returnTo,
+  listReturnTo = "/strategies",
   editId,
   embedded = false,
   active: tabActive = true,
@@ -54,6 +59,7 @@ export function Combinations({
   embedded?: boolean;
   active?: boolean;
   returnTo?: string | null;
+  listReturnTo?: string;
   editId?: string | null;
 }) {
   const query = useQuery(async (signal) => {
@@ -371,7 +377,8 @@ export function Combinations({
       query.retry();
       if (returnTo?.startsWith("/sessions/") && returnTo.endsWith("/runs/new"))
         navigate(`${returnTo}?combination=${encodeURIComponent(saved.id)}`);
-      else if (editing) navigate(combinationPath(saved.id));
+      else if (editing)
+        navigate(withStrategyReturn(combinationPath(saved.id), listReturnTo));
     } catch (err) {
       if (!controller.signal.aborted) setError(err);
     } finally {

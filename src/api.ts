@@ -71,6 +71,7 @@ export async function allPages<T>(
   path: string,
   signal?: AbortSignal,
   key?: (item: T) => string,
+  options: Pick<RequestInit, "cache"> = {},
 ): Promise<T[]> {
   const items: T[] = [];
   let cursor: string | null = null;
@@ -80,7 +81,7 @@ export async function allPages<T>(
     if (cursor) query.set("cursor", cursor);
     const page: Page<T> = await request(
       path + (path.includes("?") ? "&" : "?") + query,
-      { signal },
+      { ...options, signal },
     );
     items.push(...page.items);
     cursor = page.next_cursor;
@@ -125,7 +126,9 @@ export const api = {
       },
     ),
   combinations: (signal?: AbortSignal) =>
-    allPages<StrategyCombination>("/strategy-combinations", signal),
+    allPages<StrategyCombination>("/strategy-combinations", signal, undefined, {
+      cache: "no-store",
+    }),
   configurationUsage: async (
     target: StrategyCombination,
     signal?: AbortSignal,
