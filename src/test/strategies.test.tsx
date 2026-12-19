@@ -199,6 +199,22 @@ it("mostra grupos e parâmetros preservados e abre a combinação para editar", 
   await screen.findByRole("heading", { name: "Editar combinação" });
   expect(screen.getByLabelText("Nome da combinação")).toHaveValue("Derivada");
   expect(screen.getByLabelText("Regra de venda")).toHaveValue("all");
+  await userEvent.clear(screen.getByLabelText("Nome da combinação"));
+  await userEvent.type(
+    screen.getByLabelText("Nome da combinação"),
+    "Derivada editada",
+  );
+  await userEvent.click(
+    screen.getByRole("button", { name: "Salvar combinação" }),
+  );
+  await screen.findByRole("heading", { level: 1, name: "Derivada editada" });
+  expect(location.hash).toBe(`#/strategies/combinations/${saved.id}`);
+  expect(
+    screen.getByRole("region", { name: "Composição e parâmetros" }),
+  ).toHaveTextContent("Qualquer uma");
+  expect(
+    screen.queryByRole("heading", { name: "Nova combinação" }),
+  ).not.toBeInTheDocument();
 });
 
 it("cancela e bloqueia exclusão na lista quando há processamento vinculado", async () => {

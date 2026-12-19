@@ -371,6 +371,7 @@ export function Combinations({
       query.retry();
       if (returnTo?.startsWith("/sessions/") && returnTo.endsWith("/runs/new"))
         navigate(`${returnTo}?combination=${encodeURIComponent(saved.id)}`);
+      else if (editing) navigate(combinationPath(saved.id));
     } catch (err) {
       if (!controller.signal.aborted) setError(err);
     } finally {
