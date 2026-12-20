@@ -48,7 +48,8 @@ import {
   rateToPercent,
   utc,
 } from "../utils";
-import { normalizeCombination } from "../combinations";
+import { normalizeCombination, missingRankingSource } from "../combinations";
+import { useSourceActivity } from "../hooks";
 import { RunCombinationParameters } from "./RunCombinationParameters";
 import { CombinationSummary } from "./CombinationSummary";
 import { StrategyPicker } from "./StrategyPicker";
@@ -184,6 +185,7 @@ export function NewRun({
   const [quarterly, setQuarterly] = useState(false);
   const quarterRequest = useRef({ signature: "", key: crypto.randomUUID() });
   const [importing, setImporting] = useState(false);
+  const combinationSourceActivity = useSourceActivity();
   const [error, setError] = useState<unknown>();
   const [busy, setBusy] = useState(false);
   const active = useRef<AbortController>();
@@ -229,6 +231,13 @@ export function NewRun({
       missingObservationSource = true;
     }
   }
+  const missingCombinationSource =
+    mode === "combination" && query.data && combination
+      ? missingRankingSource(
+          combinationDraft ?? combination,
+          query.data.dataset,
+        )
+      : false;
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (
@@ -236,7 +245,9 @@ export function NewRun({
       existing ||
       busy ||
       importing ||
+      combinationSourceActivity.busy ||
       missingObservationSource ||
+      missingCombinationSource ||
       (mode === "analysis"
         ? missingAnalysisSources ||
           !analysisIndicators.length ||
@@ -712,10 +723,14 @@ export function NewRun({
                           {combinationDraft ? (
                             <fieldset
                               className="combination-fields"
-                              disabled={busy}
+                              disabled={busy || combinationSourceActivity.busy}
                             >
                               <RunCombinationParameters
                                 definition={combinationDraft}
+                                dataset={query.data.dataset}
+                                onSourceBusyChange={
+                                  combinationSourceActivity.onBusyChange
+                                }
                                 strategies={definitions}
                                 onChange={setCombinationDraft}
                               />
@@ -1038,6 +1053,13 @@ export function NewRun({
                   symbol={query.data.dataset.symbol}
                 />
               )}
+              {missingCombinationSource && (
+                <p role="status">
+                  A fonte de seleção por ranking deve cobrir todos os candles
+                  desta sessão. Edite os parâmetros para selecionar uma fonte
+                  compatível.
+                </p>
+              )}
               <footer className="actions">
                 <button
                   type="button"
@@ -1050,11 +1072,15 @@ export function NewRun({
                 </button>
                 <button
                   className="primary"
-                  aria-busy={busy || importing}
+                  aria-busy={
+                    busy || importing || combinationSourceActivity.busy
+                  }
                   disabled={
                     busy ||
                     importing ||
+                    combinationSourceActivity.busy ||
                     missingObservationSource ||
+                    missingCombinationSource ||
                     (mode === "combination" &&
                       (compatibility.loading || !!compatibility.error)) ||
                     (mode === "analysis"

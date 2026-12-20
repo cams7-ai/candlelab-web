@@ -6,17 +6,17 @@ import {
 } from "../strategyDefinitions";
 import { IconButton } from "./IconButton";
 import { JsonParameterInput } from "./JsonParameterInput";
-import {
-  CombinationParameters,
-  appendCombinationMembers,
-} from "./CombinationParameters";
+import { appendCombinationMembers } from "./CombinationParameters";
+import { RunCombinationParameters } from "./RunCombinationParameters";
 import { CombinationSummary } from "./CombinationSummary";
 import { ParameterSelect } from "./ParameterSelect";
 import { Icon } from "./Icon";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api, request } from "../api";
-import { useQuery, useRefreshOnActivate } from "../hooks";
+import { useQuery, useRefreshOnActivate, useSourceActivity } from "../hooks";
 import type {
+  Dataset,
+  Session,
   CombinationDefinition,
   CombinationMember,
   Strategy,
@@ -80,10 +80,25 @@ export function Combinations({
     };
   }, []);
   useRefreshOnActivate(tabActive, query.retry);
+  const reference = useQuery(
+    async (signal) => {
+      const match = returnTo?.match(/^\/sessions\/([^/]+)\/runs\/new$/);
+      if (!match) return undefined;
+      const session = await request<Session>(`/sessions/${match[1]}`, {
+        signal,
+      });
+      return request<Dataset>(
+        `/datasets/${encodeURIComponent(session.dataset_id)}`,
+        { signal },
+      );
+    },
+    [returnTo],
+  );
   const [pickerOpen, setPickerOpen] = useState(false);
   const [draft, setDraft] = useState<CombinationDefinition>(empty);
   const [editing, setEditing] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const sourceActivity = useSourceActivity();
   const [error, setError] = useState<unknown>();
   const [notice, setNotice] = useState("");
   useEffect(() => {
@@ -342,7 +357,7 @@ export function Combinations({
   }
   async function save(e: FormEvent) {
     e.preventDefault();
-    if (busy) return;
+    if (busy || sourceActivity.busy) return;
     const controller = new AbortController();
     active.current = controller;
     setBusy(true);
@@ -412,7 +427,7 @@ export function Combinations({
           <form className="panel form" onSubmit={save}>
             <h2>{editing ? "Editar combinação" : "Nova combinação"}</h2>
             <fieldset
-              disabled={busy}
+              disabled={busy || sourceActivity.busy}
               className="combination-fields"
               onInvalid={(event) => {
                 const details = (event.target as HTMLElement).closest(
@@ -623,10 +638,13 @@ export function Combinations({
                       </p>
                     )}
                   </section>
-                  <CombinationParameters
-                    members={draft.members}
+                  <RunCombinationParameters
+                    definition={draft}
                     strategies={strategies}
-                    onChange={(members) => setDraft({ ...draft, members })}
+                    onChange={setDraft}
+                    path="combination"
+                    dataset={reference.data}
+                    onSourceBusyChange={sourceActivity.onBusyChange}
                   />
                   <details className="combination-import">
                     <summary>
@@ -707,7 +725,10 @@ export function Combinations({
                 <Icon name="clear" />
                 Limpar formulário
               </button>
-              <button className="primary" disabled={busy}>
+              <button
+                className="primary"
+                disabled={busy || sourceActivity.busy}
+              >
                 <Icon name={busy ? "loading" : "save"} spin={busy} />
                 {busy ? "Salvando…" : "Salvar combinação"}
               </button>

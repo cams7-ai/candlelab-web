@@ -1,4 +1,4 @@
-import type { CombinationDefinition, Strategy } from "../types";
+import type { CombinationDefinition, Dataset, Strategy } from "../types";
 import { CombinationParameters } from "./CombinationParameters";
 
 export function RunCombinationParameters({
@@ -6,11 +6,15 @@ export function RunCombinationParameters({
   strategies,
   onChange,
   path = "run",
+  dataset,
+  onSourceBusyChange,
 }: {
   definition: CombinationDefinition;
   strategies: Strategy[];
   onChange: (definition: CombinationDefinition) => void;
   path?: string;
+  dataset?: Dataset;
+  onSourceBusyChange?: (id: string, busy: boolean) => void;
 }) {
   const members =
     definition.kind === "custom"
@@ -26,6 +30,8 @@ export function RunCombinationParameters({
     <>
       <CombinationParameters
         idPrefix={path}
+        dataset={dataset}
+        onSourceBusyChange={onSourceBusyChange}
         members={members}
         strategies={strategies}
         onChange={(updated) =>
@@ -53,6 +59,8 @@ export function RunCombinationParameters({
                 definition={member.combination}
                 strategies={strategies}
                 path={`${path}-${index}`}
+                dataset={dataset}
+                onSourceBusyChange={onSourceBusyChange}
                 onChange={(combination) =>
                   onChange({
                     ...definition,

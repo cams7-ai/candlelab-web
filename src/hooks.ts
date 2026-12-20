@@ -30,3 +30,14 @@ export function useRefreshOnActivate(active: boolean, refresh: () => void) {
     previous.current = active;
   }, [active, refresh]);
 }
+
+export function useSourceActivity() {
+  const activities = useRef(new Set<string>());
+  const [busy, setBusy] = useState(false);
+  const onBusyChange = useCallback((id: string, active: boolean) => {
+    if (active) activities.current.add(id);
+    else activities.current.delete(id);
+    setBusy(activities.current.size > 0);
+  }, []);
+  return { busy, onBusyChange };
+}

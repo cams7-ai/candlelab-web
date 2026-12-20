@@ -1,5 +1,11 @@
+import { RankingCombinationSource } from "./RankingCombinationSource";
 import { JsonParameterInput } from "./JsonParameterInput";
-import type { CombinationMember, ParameterSchema, Strategy } from "../types";
+import type {
+  CombinationMember,
+  Dataset,
+  ParameterSchema,
+  Strategy,
+} from "../types";
 import { ParameterSelect } from "./ParameterSelect";
 import { parameterLabel } from "../utils";
 
@@ -27,7 +33,8 @@ function fieldsFor(members: CombinationMember[], strategies: Strategy[]) {
       ([key, schema]) => {
         const label = parameterLabel(key, strategy);
         // Generic names do not identify which indicator the parameter controls.
-        const scope = label === "Período" ? strategy.id : "";
+        const scope =
+          label === "Período" || key === "auxiliary_json" ? strategy.id : "";
         const id = JSON.stringify([
           key,
           label,
@@ -103,8 +110,12 @@ export function CombinationParameters({
   strategies,
   onChange,
   idPrefix = "combination",
+  dataset,
+  onSourceBusyChange,
 }: {
   idPrefix?: string;
+  dataset?: Dataset;
+  onSourceBusyChange?: (id: string, busy: boolean) => void;
   members: CombinationMember[];
   strategies: Strategy[];
   onChange: (members: CombinationMember[]) => void;
@@ -123,8 +134,7 @@ export function CombinationParameters({
       </p>
       {fields.some((field) =>
         field.targets.some(
-          (target) =>
-            target.strategy.id.split("@")[0] === "RANKING_CONFIRMATION",
+          (target) => target.strategy.id === "RANKING_CONFIRMATION@1",
         ),
       ) && (
         <p className="muted">
@@ -135,7 +145,9 @@ export function CombinationParameters({
           venda.
         </p>
       )}
-      <div className="field-grid">
+      <div
+        className={`field-grid ${fields.some((field) => field.targets[0].strategy.id === "RANKING_CONFIRMATION@2") ? "combination-ranking-grid" : ""}`}
+      >
         {fields.map((field, index) => {
           const { schema, targets } = field;
           const FieldLabel =
@@ -164,7 +176,15 @@ export function CombinationParameters({
             );
           };
           return (
-            <div key={field.id}>
+            <div
+              key={field.id}
+              className={
+                targets[0].strategy.id === "RANKING_CONFIRMATION@2" &&
+                targets[0].key === "auxiliary_json"
+                  ? "combination-source-field"
+                  : undefined
+              }
+            >
               <FieldLabel>
                 {schema.contentMediaType !== "application/json" && field.label}
                 {schema.enum ? (
@@ -174,6 +194,21 @@ export function CombinationParameters({
                     value={value}
                     onChange={change}
                     describedBy={helpId}
+                  />
+                ) : targets[0].strategy.id === "RANKING_CONFIRMATION@2" &&
+                  targets[0].key === "auxiliary_json" ? (
+                  <RankingCombinationSource
+                    dataset={dataset}
+                    value={value}
+                    filename={
+                      conflict
+                        ? undefined
+                        : members[targets[0].index].auxiliary_filename
+                    }
+                    onChange={change}
+                    onBusyChange={(busy) =>
+                      onSourceBusyChange?.(`${idPrefix}-${field.id}`, busy)
+                    }
                   />
                 ) : schema.contentMediaType === "application/json" ? (
                   <JsonParameterInput
@@ -202,7 +237,15 @@ export function CombinationParameters({
                   />
                 )}
               </FieldLabel>
-              <div id={helpId} className="muted">
+              <div
+                id={helpId}
+                className="muted"
+                hidden={
+                  targets[0].strategy.id === "RANKING_CONFIRMATION@2" &&
+                  targets[0].key === "auxiliary_json" &&
+                  !conflict
+                }
+              >
                 <small>
                   {schema.description ??
                     (schema.type === "integer"

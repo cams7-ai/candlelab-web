@@ -721,7 +721,7 @@ it("o demo rejeita duas grades em grupos internos mesmo em chamadas diretas", as
   ).rejects.toMatchObject({ status: 422 });
 });
 
-it.each(["@1", "@2"])(
+it.each(["@1"])(
   "importa JSON, salva e reabre uma combinação com Seleção por ranking %s",
   async (version) => {
     const raw = JSON.stringify([

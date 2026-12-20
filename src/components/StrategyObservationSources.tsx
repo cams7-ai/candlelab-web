@@ -18,6 +18,7 @@ import { Icon } from "./Icon";
 export function StrategyObservationSources({
   dataset,
   indicatorId = "SCALPING@1",
+  compact = false,
   rankingRocPeriod = 5,
   rankingLiquidityPeriod = 20,
   value,
@@ -27,6 +28,7 @@ export function StrategyObservationSources({
 }: {
   dataset: Dataset;
   indicatorId?: ObservationStrategy;
+  compact?: boolean;
   rankingRocPeriod?: number;
   rankingLiquidityPeriod?: number;
   value: string;
@@ -137,7 +139,9 @@ export function StrategyObservationSources({
       </h3>
       <p>
         {ranking
-          ? "Carregue ROC e liquidez por ativo do universo, disponíveis antes de cada abertura. A consulta usa BTCUSDT e ETHUSDT; importe JSON para outros universos."
+          ? compact
+            ? "Escolha uma fonte oficial, consulte a demonstração ou importe seu universo de moedas."
+            : "Carregue ROC e liquidez por ativo do universo, disponíveis antes de cada abertura. A consulta usa BTCUSDT e ETHUSDT; importe JSON para outros universos."
           : ml
             ? "Carregue previsões por abertura, com probabilidade, identificação do modelo e data limite do treinamento anterior à observação. O modelo, treino e calibração são externos."
             : pairs
@@ -147,8 +151,12 @@ export function StrategyObservationSources({
                 : arbitrage
                   ? "Carregue bid e ask dos mercados A e B e a menor capacidade executável das duas pernas para cada abertura do dataset."
                   : "Carregue bid, ask, fluxo e capacidade executável para cada abertura do dataset."}{" "}
-        As fontes são salvas na biblioteca e o snapshot selecionado acompanha o
-        processamento.
+        {!compact && (
+          <>
+            As fontes são salvas na biblioteca e o snapshot selecionado
+            acompanha o processamento.
+          </>
+        )}
       </p>
       <button type="button" disabled={busy} onClick={refresh}>
         Atualizar fontes

@@ -1,3 +1,4 @@
+import { validateStrategyCoverage } from "./strategyObservations";
 import { isAnalysis, analysisParameters } from "./analysis";
 import {
   parameterDisplayValue,
@@ -5,6 +6,7 @@ import {
   strategyParameters,
 } from "./utils";
 import type {
+  Dataset,
   CombinationDefinition,
   CombinationMember,
   Run,
@@ -315,4 +317,38 @@ export function indicatorContext(run: Run | undefined, key: string) {
     prefix: key.slice(0, key.length - indicatorKey.length),
     parameters,
   };
+}
+
+export function missingRankingSource(
+  definition: CombinationDefinition,
+  dataset: Dataset,
+): boolean {
+  if (definition.kind === "custom")
+    return definition.members.some((member) =>
+      member.combination
+        ? missingRankingSource(member.combination, dataset)
+        : missingRankingLeaf(member.strategy_id, member.parameters, dataset),
+    );
+  return missingRankingLeaf(
+    definition.strategy_id ?? "",
+    definition.parameters,
+    dataset,
+  );
+}
+function missingRankingLeaf(
+  id: string,
+  parameters: Record<string, string | number>,
+  dataset: Dataset,
+) {
+  if (id !== "RANKING_CONFIRMATION@2") return false;
+  try {
+    validateStrategyCoverage(
+      String(parameters.auxiliary_json ?? "[]"),
+      dataset,
+      "MOMENTUM_RANKING@2",
+    );
+    return false;
+  } catch {
+    return true;
+  }
 }

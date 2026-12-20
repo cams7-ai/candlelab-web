@@ -3090,3 +3090,99 @@ details[open] > .details-toggle .icon {
     margin: 16px;
   }
 }
+
+/* Ranking sources occupy their own row, ahead of the strategy thresholds. */
+.combination-ranking-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+}
+.combination-source-field {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.ranking-combination-source {
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid #3b5667;
+  border-radius: 9px;
+  background: #0b1b25;
+}
+.ranking-combination-source .breadth-sources {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px 20px;
+  align-items: center;
+}
+.ranking-combination-source .breadth-sources > h3 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+.ranking-combination-source .breadth-sources > p,
+.ranking-combination-source .breadth-source-card {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.ranking-combination-source .breadth-sources > button {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: end;
+}
+.ranking-combination-source .breadth-source-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 16px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.ranking-combination-source .breadth-source-card > label {
+  grid-column: 1;
+  grid-row: 1;
+}
+.ranking-combination-source .breadth-source-card > small {
+  grid-column: 1;
+  grid-row: 2;
+}
+.ranking-combination-source .breadth-source-card > button {
+  grid-column: 2;
+  grid-row: 1;
+  width: auto;
+  align-self: end;
+  white-space: nowrap;
+}
+.ranking-combination-source .breadth-source-card > p {
+  grid-column: 1 / -1;
+}
+.ranking-query-options {
+  padding-top: 12px;
+  border-top: 1px solid #2e4453;
+}
+.ranking-query-options > summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.ranking-query-options .field-grid {
+  margin-top: 12px;
+}
+.ranking-source-note {
+  font-size: 0.875rem;
+}
+@media (max-width: 800px) {
+  .combination-ranking-grid {
+    grid-template-columns: 1fr;
+  }
+  .ranking-combination-source .breadth-sources,
+  .ranking-combination-source .breadth-source-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ranking-combination-source .breadth-sources > button,
+  .ranking-combination-source .breadth-source-card > button {
+    grid-column: 1;
+    grid-row: auto;
+    width: 100%;
+  }
+  .ranking-combination-source .breadth-source-card > small {
+    grid-row: auto;
+  }
+}
