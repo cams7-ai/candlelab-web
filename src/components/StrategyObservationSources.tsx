@@ -3,7 +3,7 @@ import {
   validateStrategyCoverage,
   type ObservationStrategy,
 } from "../strategyObservations";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AuxiliaryObservationSourceDialog } from "./AuxiliaryObservationSourceDialog";
 import type { Dataset } from "../types";
 import type { ExternalObservationSource } from "../externalObservationSources";
@@ -19,6 +19,9 @@ export function StrategyObservationSources({
   dataset,
   indicatorId = "SCALPING@1",
   compact = false,
+  referenceControl,
+  observationContext,
+  onProviderModeChange,
   rankingRocPeriod = 5,
   rankingLiquidityPeriod = 20,
   value,
@@ -26,9 +29,15 @@ export function StrategyObservationSources({
   onChange,
   onBusyChange,
 }: {
-  dataset: Dataset;
+  dataset?: Dataset;
   indicatorId?: ObservationStrategy;
   compact?: boolean;
+  referenceControl?: ReactNode;
+  observationContext?: Pick<
+    Dataset,
+    "symbol" | "interval" | "first_open_time_ms" | "last_open_time_ms"
+  >;
+  onProviderModeChange?: (mode: "official" | "mock") => void;
   rankingRocPeriod?: number;
   rankingLiquidityPeriod?: number;
   value: string;
@@ -93,9 +102,13 @@ export function StrategyObservationSources({
       if (current()) setSources(items);
     });
   }
-  useEffect(refresh, [dataset.id]);
+  useEffect(() => {
+    setHasCoverage(false);
+    refresh();
+  }, [dataset?.id]);
   function useSource(source: ExternalObservationSource) {
     if (
+      !dataset ||
       source.indicatorId !== indicatorId ||
       source.symbol !== dataset.symbol ||
       source.currency !== dataset.quote_asset
@@ -112,13 +125,13 @@ export function StrategyObservationSources({
   const selected = sources.find(
     (s) =>
       s.indicatorId === indicatorId &&
-      s.symbol === dataset.symbol &&
-      s.currency === dataset.quote_asset &&
+      s.symbol === dataset?.symbol &&
+      s.currency === dataset?.quote_asset &&
       s.snapshot === value,
   );
   let count = 0;
   try {
-    count = validateCoverage(value, dataset);
+    if (dataset) count = validateCoverage(value, dataset);
   } catch {
     /* An empty/default snapshot is pending. */
   }
@@ -163,14 +176,16 @@ export function StrategyObservationSources({
       </button>
       <div className="breadth-source-card">
         <label>
-          Fonte de {dataset.symbol}
+          {dataset
+            ? `Fonte de ${dataset?.symbol ?? "Scalping"}`
+            : "Fonte de Scalping"}
           <select
             aria-label={
               arbitrage || marketMaking || pairs || ml || ranking
-                ? `Fonte de ${dataset.symbol}`
+                ? `Fonte de ${dataset?.symbol ?? "Scalping"}`
                 : "Fonte de Scalping"
             }
-            disabled={busy}
+            disabled={busy || !dataset}
             value={selected?.id ?? ""}
             onChange={(e) => {
               const source = sources.find((s) => s.id === e.target.value);
@@ -185,7 +200,7 @@ export function StrategyObservationSources({
             }}
           >
             <option value="">
-              {count
+              {count || (!dataset && filename)
                 ? (filename ?? "Observações fornecidas")
                 : "Selecione uma fonte de observações"}
             </option>
@@ -193,8 +208,8 @@ export function StrategyObservationSources({
               .filter(
                 (s) =>
                   s.indicatorId === indicatorId &&
-                  s.symbol === dataset.symbol &&
-                  s.currency === dataset.quote_asset,
+                  s.symbol === dataset?.symbol &&
+                  s.currency === dataset?.quote_asset,
               )
               .map((s) => (
                 <option key={s.id} value={s.id}>
@@ -206,7 +221,9 @@ export function StrategyObservationSources({
         <small className="muted">
           {count
             ? `${count} observações selecionadas · ${filename ?? "snapshot"}`
-            : "Fonte pendente"}
+            : !dataset && filename
+              ? `Fonte salva: ${filename}`
+              : "Fonte pendente"}
         </small>
         {filename?.includes("Demonstração") && (
           <p role="status">Demonstração ativa — dados sintéticos.</p>
@@ -345,9 +362,11 @@ export function StrategyObservationSources({
             setHasCoverage(false);
             setError("");
             setProviderMode(value as "official" | "mock");
+            onProviderModeChange?.(value as "official" | "mock");
           }}
           providerDisabled={
-            ranking
+            !dataset ||
+            (ranking
               ? providerMode === "official" &&
                 (!Number.isInteger(rankingRocPeriod) ||
                   rankingRocPeriod < 1 ||
@@ -361,7 +380,7 @@ export function StrategyObservationSources({
                   ? false
                   : marketMaking
                     ? providerMode === "official"
-                    : !hasCoverage
+                    : !hasCoverage)
           }
           providerContent={
             ranking ? (
@@ -395,7 +414,7 @@ export function StrategyObservationSources({
                   ? "Consulta oficial indisponível nesta etapa. Requer acesso autenticado à conta Binance em modo somente leitura, quotes previamente coletados e confirmações maker correlacionadas às ordens e aos timestamps da sessão."
                   : "A consulta usa HTTP e WebSocket do Mockoon para validar as duas execuções e reconstruir as 66 observações do tutorial. Cenário: 1000 USDT, taxa 0.001, passo 0.000001 e stop 3%."}
               </p>
-            ) : (
+            ) : dataset ? (
               <SpotCollectionControls
                 key={providerMode}
                 dataset={dataset}
@@ -403,7 +422,7 @@ export function StrategyObservationSources({
                 mode={providerMode}
                 onCoverageChange={setHasCoverage}
               />
-            )
+            ) : null
           }
           provider={{
             label: "Consultar fonte",
@@ -475,10 +494,13 @@ export function StrategyObservationSources({
                     : "Carregar observações coletadas",
           }}
           dataset={dataset}
+          referenceControl={referenceControl}
+          observationContext={observationContext}
           busy={busy}
           error={error}
           onClose={() => setOpen(false)}
           onLoadProvider={() => {
+            if (!dataset) return;
             if ((marketMaking || ml) && providerMode === "official") return;
             void perform(async (signal, current) => {
               const source = await acquireExternalSource(
@@ -513,7 +535,8 @@ export function StrategyObservationSources({
               if (current()) useSource(source);
             });
           }}
-          onFile={(file, origin) =>
+          onFile={(file, origin) => {
+            if (!dataset) return;
             void perform(async (signal, current) => {
               if (file.size > 8 * 1024 * 1024)
                 throw new Error("Arquivo auxiliar excede 8 MiB.");
@@ -534,8 +557,8 @@ export function StrategyObservationSources({
                 signal,
               );
               if (current()) useSource(source);
-            })
-          }
+            });
+          }}
         />
       )}
     </section>

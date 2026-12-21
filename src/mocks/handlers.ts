@@ -355,6 +355,9 @@ function publishExternalDemo(
   return saved;
 }
 export const handlers = [
+  http.get(base + "/external-sources/scalping/replay-context", () =>
+    HttpResponse.json({ available: false, reason: "DEMO_REQUIRES_API" }),
+  ),
   http.get(base + "/external-sources/scalping/coverage", ({ request }) => {
     const params = new URL(request.url).searchParams;
     const dataset = store.datasets.find(

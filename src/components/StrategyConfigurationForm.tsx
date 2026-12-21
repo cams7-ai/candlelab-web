@@ -1,18 +1,25 @@
+import { ScalpingConfigurationSource } from "./ScalpingConfigurationSource";
+import {
+  validateStrategyCoverage,
+  validateStrategyObservations,
+} from "../strategyObservations";
 import { ParameterSelect } from "./ParameterSelect";
 import { Icon } from "./Icon";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api } from "../api";
-import type { Strategy, StrategyCombination } from "../types";
+import type { Dataset, Strategy, StrategyCombination } from "../types";
 import { parameterLabel, parameterValue, strategyParameters } from "../utils";
 import { ErrorNotice } from "./common";
 
 export function StrategyConfigurationForm({
   strategy,
   existing,
+  processingReturnTo,
   onCancel,
   onSaved,
 }: {
   strategy: Strategy;
+  processingReturnTo?: string | null;
   existing?: StrategyCombination;
   onCancel: () => void;
   onSaved: (saved: StrategyCombination) => void;
@@ -27,6 +34,12 @@ export function StrategyConfigurationForm({
   const [auxiliaryFilename, setAuxiliaryFilename] = useState(
     existing?.auxiliary_filename,
   );
+  const scalping = strategy.id === "SCALPING@1";
+  const sessionMatch = processingReturnTo?.match(
+    /^\/sessions\/([^/]+)\/runs\/new$/,
+  );
+  const [referenceDataset, setReferenceDataset] = useState<Dataset>();
+  const [sourceBusy, setSourceBusy] = useState(false);
   const [busy, setBusy] = useState(false);
   const [importing, setImporting] = useState(false);
   const [error, setError] = useState<unknown>();
@@ -40,9 +53,27 @@ export function StrategyConfigurationForm({
       revision.current++;
     };
   }, []);
+  let missingSource = false;
+  if (scalping) {
+    try {
+      const raw = String(values.auxiliary_json ?? "[]");
+      if (sessionMatch && !referenceDataset)
+        throw new Error("Aguarde a referência da sessão.");
+      if (
+        referenceDataset?.quote_asset &&
+        referenceDataset.quote_asset !== "USDT"
+      )
+        throw new Error("Use candles em USDT.");
+      if (referenceDataset)
+        validateStrategyCoverage(raw, referenceDataset, "SCALPING@1");
+      else validateStrategyObservations(raw, "SCALPING@1");
+    } catch {
+      missingSource = true;
+    }
+  }
   async function save(event: FormEvent) {
     event.preventDefault();
-    if (busy || importing) return;
+    if (busy || importing || sourceBusy || missingSource) return;
     const controller = new AbortController();
     active.current = controller;
     setBusy(true);
@@ -85,7 +116,7 @@ export function StrategyConfigurationForm({
         processamentos anteriores serão preservados.
       </p>
       <form className="form" onSubmit={save}>
-        <fieldset className="combination-fields" disabled={busy}>
+        <fieldset className="combination-fields" disabled={busy || sourceBusy}>
           <label>
             Nome da configuração
             <input
@@ -96,16 +127,33 @@ export function StrategyConfigurationForm({
               onChange={(event) => setName(event.target.value)}
             />
           </label>
-          {!!strategy.required_data?.length && (
+          {!scalping && !!strategy.required_data?.length && (
             <p className="muted">
               Os dados auxiliares JSON são específicos do conjunto de candles.
               Reutilize esta configuração com um dataset que tenha os mesmos
               timestamps.
             </p>
           )}
+          {scalping && (
+            <ScalpingConfigurationSource
+              sessionId={
+                sessionMatch ? decodeURIComponent(sessionMatch[1]) : undefined
+              }
+              value={String(values.auxiliary_json ?? "[]")}
+              filename={auxiliaryFilename}
+              onReferenceChange={setReferenceDataset}
+              onBusyChange={setSourceBusy}
+              onChange={(raw, name) => {
+                setValues((previous) => ({ ...previous, auxiliary_json: raw }));
+                setAuxiliaryFilename(name);
+                setError(undefined);
+              }}
+            />
+          )}
           <div className="field-grid">
-            {Object.entries(strategy.parameters_schema.properties).map(
-              ([key, schema]) => (
+            {Object.entries(strategy.parameters_schema.properties)
+              .filter(([key]) => !scalping || key !== "auxiliary_json")
+              .map(([key, schema]) => (
                 <label key={key}>
                   {parameterLabel(key, strategy)}
                   {schema.enum ? (
@@ -182,8 +230,7 @@ export function StrategyConfigurationForm({
                           : "Decimal")}
                   </small>
                 </label>
-              ),
-            )}
+              ))}
           </div>
           {!Object.keys(strategy.parameters_schema.properties).length && (
             <p className="muted">
@@ -196,20 +243,28 @@ export function StrategyConfigurationForm({
         <footer className="actions configuration-editor-actions">
           <button
             type="button"
-            disabled={busy || importing}
+            disabled={busy || importing || sourceBusy}
             onClick={() => {
               setValues({ ...strategy.defaults });
+              if (scalping) setAuxiliaryFilename(undefined);
               setError(undefined);
             }}
           >
             <Icon name="reset" />
             Restaurar padrões
           </button>
-          <button type="button" disabled={busy} onClick={onCancel}>
+          <button
+            type="button"
+            disabled={busy || sourceBusy}
+            onClick={onCancel}
+          >
             <Icon name="cancel" />
             Cancelar edição
           </button>
-          <button className="primary" disabled={busy || importing}>
+          <button
+            className="primary"
+            disabled={busy || importing || sourceBusy || missingSource}
+          >
             <Icon name={busy ? "loading" : "save"} spin={busy} />
             {busy ? "Salvando…" : "Salvar configuração"}
           </button>

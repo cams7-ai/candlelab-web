@@ -5,7 +5,12 @@ import type { Dataset } from "../types";
 export interface AuxiliaryObservationSourceDialogProps {
   sourceName: string;
   jsonOnly?: boolean;
-  dataset: Dataset;
+  dataset?: Dataset;
+  referenceControl?: ReactNode;
+  observationContext?: Pick<
+    Dataset,
+    "symbol" | "interval" | "first_open_time_ms" | "last_open_time_ms"
+  >;
   marketLabel?: string;
   requiredFields: readonly string[];
   provider: {
@@ -32,6 +37,8 @@ export function AuxiliaryObservationSourceDialog({
   sourceName,
   jsonOnly = false,
   dataset,
+  referenceControl,
+  observationContext,
   marketLabel,
   requiredFields,
   provider,
@@ -46,6 +53,7 @@ export function AuxiliaryObservationSourceDialog({
   onLoadProvider,
   onFile,
 }: AuxiliaryObservationSourceDialogProps) {
+  const context = dataset ?? observationContext;
   const [file, setFile] = useState<File>();
   const [origin, setOrigin] = useState("Snapshot fornecido pelo usuário");
   const [tab, setTab] = useState<"provider" | "json">(
@@ -77,6 +85,7 @@ export function AuxiliaryObservationSourceDialog({
             className="primary"
             disabled={
               busy ||
+              !dataset ||
               (tab === "provider" && providerDisabled) ||
               (tab === "json" && (!file || !origin.trim()))
             }
@@ -112,16 +121,17 @@ export function AuxiliaryObservationSourceDialog({
               )}
             </select>
           </label>
+          {referenceControl}
           <label>
             Símbolo
             <select
               aria-label={`Símbolo de ${sourceName}`}
-              value={dataset.symbol}
+              value={context?.symbol ?? ""}
               disabled
             >
-              <option value={dataset.symbol}>
-                {dataset.symbol}
-                {marketLabel ? ` · ${marketLabel}` : ""}
+              <option value={context?.symbol ?? ""}>
+                {context?.symbol ?? "Selecione os candles de referência"}
+                {context && marketLabel ? ` · ${marketLabel}` : ""}
               </option>
             </select>
           </label>
@@ -132,10 +142,12 @@ export function AuxiliaryObservationSourceDialog({
             Intervalo das observações
             <select
               aria-label="Período das observações"
-              value={dataset.interval}
+              value={context?.interval ?? ""}
               disabled
             >
-              <option value={dataset.interval}>{dataset.interval}</option>
+              <option value={context?.interval ?? ""}>
+                {context?.interval ?? "Selecione a referência"}
+              </option>
             </select>
           </label>
           <div className="field-grid">
@@ -145,9 +157,13 @@ export function AuxiliaryObservationSourceDialog({
                 type="datetime-local"
                 step="0.001"
                 aria-label="Início das observações (UTC)"
-                value={new Date(dataset.first_open_time_ms)
-                  .toISOString()
-                  .slice(0, 23)}
+                value={
+                  context
+                    ? new Date(context.first_open_time_ms)
+                        .toISOString()
+                        .slice(0, 23)
+                    : ""
+                }
                 readOnly
               />
             </label>
@@ -157,9 +173,13 @@ export function AuxiliaryObservationSourceDialog({
                 type="datetime-local"
                 step="0.001"
                 aria-label="Fim das observações (UTC)"
-                value={new Date(dataset.last_open_time_ms)
-                  .toISOString()
-                  .slice(0, 23)}
+                value={
+                  context
+                    ? new Date(context.last_open_time_ms)
+                        .toISOString()
+                        .slice(0, 23)
+                    : ""
+                }
                 readOnly
               />
             </label>
@@ -169,6 +189,7 @@ export function AuxiliaryObservationSourceDialog({
         </fieldset>
       ) : (
         <fieldset className="panel form" disabled={busy}>
+          {referenceControl}
           <label>
             Origem das observações
             <input

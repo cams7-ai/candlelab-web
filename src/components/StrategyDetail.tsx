@@ -1,3 +1,4 @@
+import { AuxiliaryData } from "./AuxiliaryData";
 import { Icon } from "./Icon";
 import { useState } from "react";
 import type {
@@ -26,25 +27,46 @@ import { StrategyConfigurationForm } from "./StrategyConfigurationForm";
 function ParameterValues({
   values,
   strategy,
+  auxiliaryFilename,
 }: {
+  auxiliaryFilename?: string | null;
   values: Record<string, string | number>;
   strategy?: Strategy;
 }) {
   return Object.keys(values).length ? (
     <dl className="strategy-parameter-values">
-      {Object.entries(values).map(([key, value]) => (
-        <div key={key}>
-          <dt>{parameterLabel(key, strategy)}</dt>
-          <dd className="combination-value">
-            {String(
-              parameterDisplayValue(
-                value,
-                strategy?.parameters_schema.properties[key],
-              ),
-            )}
-          </dd>
-        </div>
-      ))}
+      {Object.entries(values).map(([key, value]) => {
+        const scalpingSource =
+          strategy?.id === "SCALPING@1" && key === "auxiliary_json";
+        return (
+          <div key={key}>
+            <dt>
+              {scalpingSource
+                ? "Fonte de Scalping"
+                : parameterLabel(key, strategy)}
+            </dt>
+            <dd
+              className={
+                scalpingSource ? "auxiliary-data-summary" : "combination-value"
+              }
+            >
+              {scalpingSource ? (
+                <>
+                  <span>{auxiliaryFilename ?? "Observações salvas"}</span>
+                  <AuxiliaryData value={value} summaryOnly />
+                </>
+              ) : (
+                String(
+                  parameterDisplayValue(
+                    value,
+                    strategy?.parameters_schema.properties[key],
+                  ),
+                )
+              )}
+            </dd>
+          </div>
+        );
+      })}
     </dl>
   ) : (
     <p className="muted">Sem parâmetros adicionais.</p>
@@ -72,7 +94,11 @@ function Composition({
             {strategy?.name ?? definition.strategy_id}
           </a>
         </p>
-        <ParameterValues values={definition.parameters} strategy={strategy} />
+        <ParameterValues
+          values={definition.parameters}
+          strategy={strategy}
+          auxiliaryFilename={definition.auxiliary_filename}
+        />
       </>
     );
   }
@@ -126,6 +152,7 @@ function Composition({
                   <ParameterValues
                     values={member.parameters}
                     strategy={strategy}
+                    auxiliaryFilename={member.auxiliary_filename}
                   />
                 </>
               )}
@@ -311,6 +338,7 @@ export function StrategyDetail({
             <StrategyConfigurationForm
               key={combination?.id ?? configurableStrategy.id}
               strategy={configurableStrategy}
+              processingReturnTo={listUrl.searchParams.get("returnTo")}
               existing={combination}
               onCancel={() => setConfiguring(false)}
               onSaved={(saved) => {

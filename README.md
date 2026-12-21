@@ -294,3 +294,6 @@ Em **Novo processamento → MOMENTUM_RANKING@2**, use **Fonte de Momentum + Rank
 
 
 No cadastro de **Combinações**, o componente `RANKING_CONFIRMATION@2` oferece o mesmo seletor e a biblioteca de fontes de Momentum + Ranking de moedas. Use os candles da sessão de origem ou selecione **Candles de referência do ranking** no cadastro independente. A fonte oficial permite configurar as janelas de ROC/liquidez; Mockoon e JSON usam o mesmo fluxo de importação. O snapshot e o nome da fonte são salvos no membro, inclusive em grupos internos. Em Novo processamento, a fonte deve cobrir exatamente os candles da sessão e os ajustes não alteram o cadastro original. Não há novas variáveis ou rotas; o [guia de fontes de ranking](../candlelab-docs/docs/momentum_ranking_mockoon.md#seleção-por-ranking-nas-combinações) detalha o fluxo.
+
+
+Em **Nova configuração personalizada → SCALPING@1**, use **Fonte de Scalping** para consultar a Binance oficial, a demonstração REST/WebSocket, importar JSON ou reutilizar a biblioteca. Os candles da sessão de origem são usados como referência; sem sessão, selecione um dataset em USDT. O snapshot e o nome da fonte são preservados no cadastro e nas execuções. As rotas e variáveis de Scalping existentes são reutilizadas. Veja o [guia da configuração personalizada](../candlelab-docs/docs/scalping_mockoon.md#nova-configuração-personalizada).
