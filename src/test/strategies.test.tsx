@@ -138,6 +138,88 @@ it("abre URL direta com versão e exibe regras, limites e dados auxiliares", asy
   ).not.toBeInTheDocument();
 });
 
+it.each([
+  [
+    "SCALPING@1",
+    "Scalping",
+    "Binance oficial · Spot",
+    "Demonstração — APIs Binance Spot",
+  ],
+  [
+    "ARBITRAGE@1",
+    "Arbitragem",
+    "Binance + OKX oficiais · Spot",
+    "Demonstração — Mockoon Arbitragem 08",
+  ],
+  [
+    "MARKET_MAKING@1",
+    "Market Making",
+    "Binance oficial · Spot (conta)",
+    "Demonstração — Mockoon Market Making 10",
+  ],
+  [
+    "PAIRS_TRADING@1",
+    "Pairs Trading",
+    "Binance oficial · ETHUSDT",
+    "Demonstração — Mockoon Pairs Trading 11",
+  ],
+  [
+    "MACHINE_LEARNING@1",
+    "Machine Learning",
+    "Provedor oficial de previsões",
+    "Demonstração — Mockoon Machine Learning 12",
+  ],
+])(
+  "apresenta fontes atuais nos detalhes de %s sem o parâmetro JSON obsoleto",
+  async (id, name, official, demonstration) => {
+    render(<StrategyDetail id={id} source="catalog" navigate={vi.fn()} />);
+    await screen.findByRole("heading", { level: 1, name });
+    const parameters = within(
+      screen.getByRole("region", { name: "Parâmetros padrão" }),
+    );
+    expect(
+      parameters.queryByText("Dados auxiliares JSON"),
+    ).not.toBeInTheDocument();
+    expect(parameters.queryByText("auxiliary_json")).not.toBeInTheDocument();
+    const strategy = catalog.find((item) => item.id === id)!;
+    for (const key of Object.keys(strategy.parameters_schema.properties).filter(
+      (key) => key !== "auxiliary_json",
+    ))
+      expect(parameters.getByText(key)).toBeInTheDocument();
+    const source = within(
+      screen.getByRole("region", { name: `Fonte de ${name}` }),
+    );
+    expect(source.getByText(official)).toBeVisible();
+    expect(source.getByText(demonstration)).toBeVisible();
+    expect(source.getByText("Candles de referência")).toBeVisible();
+    expect(source.getByText(/Sem fonte padrão/)).toBeVisible();
+    if (id === "MARKET_MAKING@1" || id === "MACHINE_LEARNING@1")
+      expect(
+        source.getByText(/A consulta oficial está desativada/),
+      ).toBeVisible();
+    const data = within(
+      screen.getByRole("region", { name: "Dados necessários" }),
+    );
+    for (const field of strategy.required_data ?? [])
+      expect(data.getByText(field)).toBeInTheDocument();
+  },
+);
+
+it("preserva o parâmetro JSON dos demais contratos do catálogo", async () => {
+  render(
+    <StrategyDetail
+      id="MOMENTUM_RANKING@2"
+      source="catalog"
+      navigate={vi.fn()}
+    />,
+  );
+  await screen.findByRole("heading", { level: 1, name: /Momentum/ });
+  const parameters = within(
+    screen.getByRole("region", { name: "Parâmetros padrão" }),
+  );
+  expect(parameters.getByText("auxiliary_json")).toBeInTheDocument();
+});
+
 it("informa estratégia ausente e permite voltar à lista", async () => {
   render(<StrategyDetail id="missing@1" source="catalog" navigate={vi.fn()} />);
   await screen.findByRole("heading", { name: "Estratégia não encontrada" });

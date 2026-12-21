@@ -1,3 +1,7 @@
+import {
+  StrategySourceInformation,
+  sourceInformation,
+} from "./StrategySourceInformation";
 import { AuxiliaryData } from "./AuxiliaryData";
 import { Icon } from "./Icon";
 import { useState } from "react";
@@ -36,26 +40,13 @@ function ParameterValues({
   return Object.keys(values).length ? (
     <dl className="strategy-parameter-values">
       {Object.entries(values).map(([key, value]) => {
-        const spotSource =
-          (strategy?.id === "SCALPING@1" ||
-            strategy?.id === "ARBITRAGE@1" ||
-            strategy?.id === "MARKET_MAKING@1" ||
-            strategy?.id === "PAIRS_TRADING@1" ||
-            strategy?.id === "MACHINE_LEARNING@1") &&
-          key === "auxiliary_json";
+        const source = strategy ? sourceInformation(strategy.id) : undefined;
+        const spotSource = !!source && key === "auxiliary_json";
         return (
           <div key={key}>
             <dt>
               {spotSource
-                ? strategy?.id === "MACHINE_LEARNING@1"
-                  ? "Fonte de Machine Learning"
-                  : strategy?.id === "PAIRS_TRADING@1"
-                    ? "Fonte de Pairs Trading"
-                    : strategy?.id === "MARKET_MAKING@1"
-                      ? "Fonte de Market Making"
-                      : strategy?.id === "ARBITRAGE@1"
-                        ? "Fonte de Arbitragem"
-                        : "Fonte de Scalping"
+                ? `Fonte de ${source?.name}`
                 : parameterLabel(key, strategy)}
             </dt>
             <dd
@@ -232,6 +223,12 @@ export function StrategyDetail({
           (item) => item.id === combination?.strategy_id,
         )
       : undefined);
+  const defaultParameters = Object.entries(
+    strategy?.parameters_schema.properties ?? {},
+  ).filter(
+    ([key]) =>
+      !strategy || !sourceInformation(strategy.id) || key !== "auxiliary_json",
+  );
   const backPath = strategyListReturn(returnTo);
   const listUrl = new URL(backPath, "http://local");
   function originName(origin: StrategyOrigin) {
@@ -453,7 +450,7 @@ export function StrategyDetail({
                 aria-labelledby="strategy-parameters-title"
               >
                 <h2 id="strategy-parameters-title">Parâmetros padrão</h2>
-                {Object.keys(strategy.parameters_schema.properties).length ? (
+                {defaultParameters.length ? (
                   <div className="table-wrap">
                     <table className="strategy-parameters-table">
                       <caption className="sr-only">
@@ -468,9 +465,7 @@ export function StrategyDetail({
                         </tr>
                       </thead>
                       <tbody>
-                        {Object.entries(
-                          strategy.parameters_schema.properties,
-                        ).map(([key, schema]) => (
+                        {defaultParameters.map(([key, schema]) => (
                           <tr key={key}>
                             <td>
                               <strong>{parameterLabel(key, strategy)}</strong>
@@ -524,6 +519,9 @@ export function StrategyDetail({
                   </p>
                 )}
               </section>
+              {!configuring && (
+                <StrategySourceInformation strategyId={strategy.id} />
+              )}
               <section className="panel" aria-labelledby="strategy-data-title">
                 <h2 id="strategy-data-title">Dados necessários</h2>
                 {strategy.required_data?.length ? (
