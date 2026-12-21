@@ -39,7 +39,9 @@ export function StrategyConfigurationForm({
       ? "SCALPING@1"
       : strategy.id === "ARBITRAGE@1"
         ? "ARBITRAGE@1"
-        : undefined;
+        : strategy.id === "MARKET_MAKING@1"
+          ? "MARKET_MAKING@1"
+          : undefined;
   const sessionMatch = processingReturnTo?.match(
     /^\/sessions\/([^/]+)\/runs\/new$/,
   );

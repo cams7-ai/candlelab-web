@@ -26,7 +26,7 @@ export function SpotConfigurationSource({
   onReferenceChange,
   onBusyChange,
 }: {
-  strategyId: "SCALPING@1" | "ARBITRAGE@1";
+  strategyId: "SCALPING@1" | "ARBITRAGE@1" | "MARKET_MAKING@1";
   sessionId?: string;
   value: string;
   filename?: string | null;
@@ -35,12 +35,27 @@ export function SpotConfigurationSource({
   onBusyChange: (busy: boolean) => void;
 }) {
   const arbitrage = strategyId === "ARBITRAGE@1";
-  const sourceName = arbitrage ? "Arbitragem" : "Scalping";
-  const referenceLabel = arbitrage
-    ? "Candles de referência da Arbitragem"
-    : "Candles de referência do Scalping";
-  const replayName = arbitrage ? "Arbitragem 08" : "Scalping 07";
-  const endpoint = arbitrage ? "arbitrage" : "scalping";
+  const marketMaking = strategyId === "MARKET_MAKING@1";
+  const sourceName = marketMaking
+    ? "Market Making"
+    : arbitrage
+      ? "Arbitragem"
+      : "Scalping";
+  const referenceLabel = marketMaking
+    ? "Candles de referência do Market Making"
+    : arbitrage
+      ? "Candles de referência da Arbitragem"
+      : "Candles de referência do Scalping";
+  const replayName = marketMaking
+    ? "Market Making 10"
+    : arbitrage
+      ? "Arbitragem 08"
+      : "Scalping 07";
+  const endpoint = marketMaking
+    ? "market-making"
+    : arbitrage
+      ? "arbitrage"
+      : "scalping";
   const candidates = useQuery(
     async (signal) => {
       if (sessionId) {
@@ -60,7 +75,9 @@ export function SpotConfigurationSource({
     [sessionId],
   );
   const [referenceId, setReferenceId] = useState<string>();
-  const [mode, setMode] = useState<"official" | "mock">("official");
+  const [mode, setMode] = useState<"official" | "mock">(
+    marketMaking ? "mock" : "official",
+  );
   const replay = useQuery(
     (signal) =>
       !sessionId && mode === "mock"

@@ -355,6 +355,9 @@ function publishExternalDemo(
   return saved;
 }
 export const handlers = [
+  http.get(base + "/external-sources/market-making/replay-context", () =>
+    HttpResponse.json({ available: false, reason: "DEMO_REQUIRES_API" }),
+  ),
   http.get(base + "/external-sources/arbitrage/replay-context", () =>
     HttpResponse.json({ available: false, reason: "DEMO_REQUIRES_API" }),
   ),
