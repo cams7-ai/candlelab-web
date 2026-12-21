@@ -26,7 +26,11 @@ export function SpotConfigurationSource({
   onReferenceChange,
   onBusyChange,
 }: {
-  strategyId: "SCALPING@1" | "ARBITRAGE@1" | "MARKET_MAKING@1";
+  strategyId:
+    | "SCALPING@1"
+    | "ARBITRAGE@1"
+    | "MARKET_MAKING@1"
+    | "PAIRS_TRADING@1";
   sessionId?: string;
   value: string;
   filename?: string | null;
@@ -34,28 +38,37 @@ export function SpotConfigurationSource({
   onReferenceChange: (dataset: Dataset | undefined) => void;
   onBusyChange: (busy: boolean) => void;
 }) {
+  const pairs = strategyId === "PAIRS_TRADING@1";
   const arbitrage = strategyId === "ARBITRAGE@1";
   const marketMaking = strategyId === "MARKET_MAKING@1";
-  const sourceName = marketMaking
-    ? "Market Making"
-    : arbitrage
-      ? "Arbitragem"
-      : "Scalping";
-  const referenceLabel = marketMaking
-    ? "Candles de referência do Market Making"
-    : arbitrage
-      ? "Candles de referência da Arbitragem"
-      : "Candles de referência do Scalping";
-  const replayName = marketMaking
-    ? "Market Making 10"
-    : arbitrage
-      ? "Arbitragem 08"
-      : "Scalping 07";
-  const endpoint = marketMaking
-    ? "market-making"
-    : arbitrage
-      ? "arbitrage"
-      : "scalping";
+  const sourceName = pairs
+    ? "Pairs Trading"
+    : marketMaking
+      ? "Market Making"
+      : arbitrage
+        ? "Arbitragem"
+        : "Scalping";
+  const referenceLabel = pairs
+    ? "Candles de referência do Pairs Trading"
+    : marketMaking
+      ? "Candles de referência do Market Making"
+      : arbitrage
+        ? "Candles de referência da Arbitragem"
+        : "Candles de referência do Scalping";
+  const replayName = pairs
+    ? "Pairs Trading 11"
+    : marketMaking
+      ? "Market Making 10"
+      : arbitrage
+        ? "Arbitragem 08"
+        : "Scalping 07";
+  const endpoint = pairs
+    ? "pairs-trading"
+    : marketMaking
+      ? "market-making"
+      : arbitrage
+        ? "arbitrage"
+        : "scalping";
   const candidates = useQuery(
     async (signal) => {
       if (sessionId) {
