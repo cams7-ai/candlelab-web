@@ -1,4 +1,4 @@
-import { ScalpingConfigurationSource } from "./ScalpingConfigurationSource";
+import { SpotConfigurationSource } from "./SpotConfigurationSource";
 import {
   validateStrategyCoverage,
   validateStrategyObservations,
@@ -34,7 +34,12 @@ export function StrategyConfigurationForm({
   const [auxiliaryFilename, setAuxiliaryFilename] = useState(
     existing?.auxiliary_filename,
   );
-  const scalping = strategy.id === "SCALPING@1";
+  const sourceStrategy =
+    strategy.id === "SCALPING@1"
+      ? "SCALPING@1"
+      : strategy.id === "ARBITRAGE@1"
+        ? "ARBITRAGE@1"
+        : undefined;
   const sessionMatch = processingReturnTo?.match(
     /^\/sessions\/([^/]+)\/runs\/new$/,
   );
@@ -54,7 +59,7 @@ export function StrategyConfigurationForm({
     };
   }, []);
   let missingSource = false;
-  if (scalping) {
+  if (sourceStrategy) {
     try {
       const raw = String(values.auxiliary_json ?? "[]");
       if (sessionMatch && !referenceDataset)
@@ -65,8 +70,8 @@ export function StrategyConfigurationForm({
       )
         throw new Error("Use candles em USDT.");
       if (referenceDataset)
-        validateStrategyCoverage(raw, referenceDataset, "SCALPING@1");
-      else validateStrategyObservations(raw, "SCALPING@1");
+        validateStrategyCoverage(raw, referenceDataset, sourceStrategy);
+      else validateStrategyObservations(raw, sourceStrategy);
     } catch {
       missingSource = true;
     }
@@ -127,15 +132,16 @@ export function StrategyConfigurationForm({
               onChange={(event) => setName(event.target.value)}
             />
           </label>
-          {!scalping && !!strategy.required_data?.length && (
+          {!sourceStrategy && !!strategy.required_data?.length && (
             <p className="muted">
               Os dados auxiliares JSON são específicos do conjunto de candles.
               Reutilize esta configuração com um dataset que tenha os mesmos
               timestamps.
             </p>
           )}
-          {scalping && (
-            <ScalpingConfigurationSource
+          {sourceStrategy && (
+            <SpotConfigurationSource
+              strategyId={sourceStrategy}
               sessionId={
                 sessionMatch ? decodeURIComponent(sessionMatch[1]) : undefined
               }
@@ -152,7 +158,7 @@ export function StrategyConfigurationForm({
           )}
           <div className="field-grid">
             {Object.entries(strategy.parameters_schema.properties)
-              .filter(([key]) => !scalping || key !== "auxiliary_json")
+              .filter(([key]) => !sourceStrategy || key !== "auxiliary_json")
               .map(([key, schema]) => (
                 <label key={key}>
                   {parameterLabel(key, strategy)}
@@ -246,7 +252,7 @@ export function StrategyConfigurationForm({
             disabled={busy || importing || sourceBusy}
             onClick={() => {
               setValues({ ...strategy.defaults });
-              if (scalping) setAuxiliaryFilename(undefined);
+              if (sourceStrategy) setAuxiliaryFilename(undefined);
               setError(undefined);
             }}
           >

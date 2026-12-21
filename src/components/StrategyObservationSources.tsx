@@ -50,6 +50,17 @@ export function StrategyObservationSources({
   const pairs = indicatorId === "PAIRS_TRADING@1";
   const marketMaking = indicatorId === "MARKET_MAKING@1";
   const arbitrage = indicatorId === "ARBITRAGE@1";
+  const sourceName = ranking
+    ? "Momentum + Ranking de moedas"
+    : ml
+      ? "Machine Learning"
+      : pairs
+        ? "Pairs Trading"
+        : marketMaking
+          ? "Market Making"
+          : arbitrage
+            ? "Arbitragem"
+            : "Scalping";
   const validateCoverage = (raw: string, dataset: Dataset) =>
     validateStrategyCoverage(raw, dataset, indicatorId);
   const [providerMode, setProviderMode] = useState<"official" | "mock">(
@@ -137,19 +148,7 @@ export function StrategyObservationSources({
   }
   return (
     <section className="breadth-sources">
-      <h3>
-        {ranking
-          ? "Fonte de Momentum + Ranking de moedas"
-          : ml
-            ? "Fonte de Machine Learning"
-            : pairs
-              ? "Fonte de Pairs Trading"
-              : marketMaking
-                ? "Fonte de Market Making"
-                : arbitrage
-                  ? "Fonte de Arbitragem"
-                  : "Fonte de Scalping"}
-      </h3>
+      <h3>Fonte de {sourceName}</h3>
       <p>
         {ranking
           ? compact
@@ -177,12 +176,12 @@ export function StrategyObservationSources({
       <div className="breadth-source-card">
         <label>
           {dataset
-            ? `Fonte de ${dataset?.symbol ?? "Scalping"}`
-            : "Fonte de Scalping"}
+            ? `Fonte de ${dataset?.symbol ?? sourceName}`
+            : `Fonte de ${sourceName}`}
           <select
             aria-label={
               arbitrage || marketMaking || pairs || ml || ranking
-                ? `Fonte de ${dataset?.symbol ?? "Scalping"}`
+                ? `Fonte de ${dataset?.symbol ?? sourceName}`
                 : "Fonte de Scalping"
             }
             disabled={busy || !dataset}
@@ -264,19 +263,7 @@ export function StrategyObservationSources({
       {error && !open && <p role="alert">{error}</p>}
       {open && (
         <AuxiliaryObservationSourceDialog
-          sourceName={
-            ranking
-              ? "Momentum + Ranking de moedas"
-              : ml
-                ? "Machine Learning"
-                : pairs
-                  ? "Pairs Trading"
-                  : marketMaking
-                    ? "Market Making"
-                    : arbitrage
-                      ? "Arbitragem"
-                      : "Scalping"
-          }
+          sourceName={sourceName}
           marketLabel="Spot"
           requiredFields={
             ranking

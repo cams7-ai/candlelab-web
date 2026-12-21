@@ -17,7 +17,8 @@ type ReplayContext =
       candle_count: number;
     };
 
-export function ScalpingConfigurationSource({
+export function SpotConfigurationSource({
+  strategyId,
   sessionId,
   value,
   filename,
@@ -25,6 +26,7 @@ export function ScalpingConfigurationSource({
   onReferenceChange,
   onBusyChange,
 }: {
+  strategyId: "SCALPING@1" | "ARBITRAGE@1";
   sessionId?: string;
   value: string;
   filename?: string | null;
@@ -32,6 +34,13 @@ export function ScalpingConfigurationSource({
   onReferenceChange: (dataset: Dataset | undefined) => void;
   onBusyChange: (busy: boolean) => void;
 }) {
+  const arbitrage = strategyId === "ARBITRAGE@1";
+  const sourceName = arbitrage ? "Arbitragem" : "Scalping";
+  const referenceLabel = arbitrage
+    ? "Candles de referência da Arbitragem"
+    : "Candles de referência do Scalping";
+  const replayName = arbitrage ? "Arbitragem 08" : "Scalping 07";
+  const endpoint = arbitrage ? "arbitrage" : "scalping";
   const candidates = useQuery(
     async (signal) => {
       if (sessionId) {
@@ -55,11 +64,14 @@ export function ScalpingConfigurationSource({
   const replay = useQuery(
     (signal) =>
       !sessionId && mode === "mock"
-        ? request<ReplayContext>("/external-sources/scalping/replay-context", {
-            signal,
-          })
+        ? request<ReplayContext>(
+            `/external-sources/${endpoint}/replay-context`,
+            {
+              signal,
+            },
+          )
         : Promise.resolve(undefined),
-    [sessionId, mode],
+    [sessionId, mode, endpoint],
   );
   const context =
     mode === "mock" && replay.data?.available ? replay.data : undefined;
@@ -82,10 +94,10 @@ export function ScalpingConfigurationSource({
       : automatic;
   useEffect(() => onReferenceChange(reference), [reference, onReferenceChange]);
   return (
-    <div className="scalping-configuration-source">
+    <div className="spot-configuration-source">
       <StrategyObservationSources
         dataset={reference?.quote_asset === "USDT" ? reference : undefined}
-        indicatorId="SCALPING@1"
+        indicatorId={strategyId}
         onProviderModeChange={setMode}
         observationContext={context}
         value={value}
@@ -96,7 +108,7 @@ export function ScalpingConfigurationSource({
           !sessionId ? (
             <>
               <label>
-                Candles de referência do Scalping
+                {referenceLabel}
                 <select
                   value={reference?.id ?? referenceId ?? ""}
                   onChange={(event) => setReferenceId(event.target.value)}
@@ -128,7 +140,7 @@ export function ScalpingConfigurationSource({
               )}
               {context && (
                 <p role="status">
-                  Replay Scalping 07 identificado: {context.candle_count}{" "}
+                  Replay {replayName} identificado: {context.candle_count}{" "}
                   observações de {utc(context.first_open_time_ms)} a{" "}
                   {utc(context.last_open_time_ms)} UTC.
                 </p>
@@ -144,7 +156,7 @@ export function ScalpingConfigurationSource({
                 <small className="muted">
                   A demonstração configurada não informa um replay histórico.
                   Selecione os candles de referência ou configure o replay
-                  Scalping 07.
+                  {replayName}.
                 </small>
               )}
               {!context && (
@@ -161,7 +173,9 @@ export function ScalpingConfigurationSource({
         <ErrorNotice error={candidates.error} retry={candidates.retry} />
       )}
       {reference && reference.quote_asset !== "USDT" && (
-        <p role="alert">A fonte de Scalping exige candles cotados em USDT.</p>
+        <p role="alert">
+          A fonte de {sourceName} exige candles cotados em USDT.
+        </p>
       )}
     </div>
   );

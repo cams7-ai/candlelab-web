@@ -297,3 +297,6 @@ No cadastro de **Combinações**, o componente `RANKING_CONFIRMATION@2` oferece 
 
 
 Em **Nova configuração personalizada → SCALPING@1**, use **Fonte de Scalping** para consultar a Binance oficial, a demonstração REST/WebSocket, importar JSON ou reutilizar a biblioteca. Os candles da sessão de origem são usados como referência; sem sessão, selecione um dataset em USDT. O snapshot e o nome da fonte são preservados no cadastro e nas execuções. As rotas e variáveis de Scalping existentes são reutilizadas. Veja o [guia da configuração personalizada](../candlelab-docs/docs/scalping_mockoon.md#nova-configuração-personalizada).
+
+
+Em **Nova configuração personalizada → ARBITRAGE@1**, use **Fonte de Arbitragem** e o modal padrão **Carregar Arbitragem**, com Binance + OKX oficiais, Mockoon Arbitragem 08, importação JSON e biblioteca. O replay preenche o período pelos metadados do provedor; as referências ficam dentro do modal e os snapshots são preservados ao salvar e editar. A fonte de Arbitragem compartilha o componente de configurações Spot com Scalping. Veja o [guia](../candlelab-docs/docs/arbitragem_mockoon.md#nova-configuração-personalizada).

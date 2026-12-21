@@ -36,21 +36,24 @@ function ParameterValues({
   return Object.keys(values).length ? (
     <dl className="strategy-parameter-values">
       {Object.entries(values).map(([key, value]) => {
-        const scalpingSource =
-          strategy?.id === "SCALPING@1" && key === "auxiliary_json";
+        const spotSource =
+          (strategy?.id === "SCALPING@1" || strategy?.id === "ARBITRAGE@1") &&
+          key === "auxiliary_json";
         return (
           <div key={key}>
             <dt>
-              {scalpingSource
-                ? "Fonte de Scalping"
+              {spotSource
+                ? strategy?.id === "ARBITRAGE@1"
+                  ? "Fonte de Arbitragem"
+                  : "Fonte de Scalping"
                 : parameterLabel(key, strategy)}
             </dt>
             <dd
               className={
-                scalpingSource ? "auxiliary-data-summary" : "combination-value"
+                spotSource ? "auxiliary-data-summary" : "combination-value"
               }
             >
-              {scalpingSource ? (
+              {spotSource ? (
                 <>
                   <span>{auxiliaryFilename ?? "Observações salvas"}</span>
                   <AuxiliaryData value={value} summaryOnly />
