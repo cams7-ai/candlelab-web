@@ -30,7 +30,8 @@ export function SpotConfigurationSource({
     | "SCALPING@1"
     | "ARBITRAGE@1"
     | "MARKET_MAKING@1"
-    | "PAIRS_TRADING@1";
+    | "PAIRS_TRADING@1"
+    | "MACHINE_LEARNING@1";
   sessionId?: string;
   value: string;
   filename?: string | null;
@@ -38,37 +39,46 @@ export function SpotConfigurationSource({
   onReferenceChange: (dataset: Dataset | undefined) => void;
   onBusyChange: (busy: boolean) => void;
 }) {
+  const ml = strategyId === "MACHINE_LEARNING@1";
   const pairs = strategyId === "PAIRS_TRADING@1";
   const arbitrage = strategyId === "ARBITRAGE@1";
   const marketMaking = strategyId === "MARKET_MAKING@1";
-  const sourceName = pairs
-    ? "Pairs Trading"
-    : marketMaking
-      ? "Market Making"
-      : arbitrage
-        ? "Arbitragem"
-        : "Scalping";
-  const referenceLabel = pairs
-    ? "Candles de referência do Pairs Trading"
-    : marketMaking
-      ? "Candles de referência do Market Making"
-      : arbitrage
-        ? "Candles de referência da Arbitragem"
-        : "Candles de referência do Scalping";
-  const replayName = pairs
-    ? "Pairs Trading 11"
-    : marketMaking
-      ? "Market Making 10"
-      : arbitrage
-        ? "Arbitragem 08"
-        : "Scalping 07";
-  const endpoint = pairs
-    ? "pairs-trading"
-    : marketMaking
-      ? "market-making"
-      : arbitrage
-        ? "arbitrage"
-        : "scalping";
+  const sourceName = ml
+    ? "Machine Learning"
+    : pairs
+      ? "Pairs Trading"
+      : marketMaking
+        ? "Market Making"
+        : arbitrage
+          ? "Arbitragem"
+          : "Scalping";
+  const referenceLabel = ml
+    ? "Candles de referência do Machine Learning"
+    : pairs
+      ? "Candles de referência do Pairs Trading"
+      : marketMaking
+        ? "Candles de referência do Market Making"
+        : arbitrage
+          ? "Candles de referência da Arbitragem"
+          : "Candles de referência do Scalping";
+  const replayName = ml
+    ? "Machine Learning 12"
+    : pairs
+      ? "Pairs Trading 11"
+      : marketMaking
+        ? "Market Making 10"
+        : arbitrage
+          ? "Arbitragem 08"
+          : "Scalping 07";
+  const endpoint = ml
+    ? "machine-learning"
+    : pairs
+      ? "pairs-trading"
+      : marketMaking
+        ? "market-making"
+        : arbitrage
+          ? "arbitrage"
+          : "scalping";
   const candidates = useQuery(
     async (signal) => {
       if (sessionId) {
@@ -89,7 +99,7 @@ export function SpotConfigurationSource({
   );
   const [referenceId, setReferenceId] = useState<string>();
   const [mode, setMode] = useState<"official" | "mock">(
-    marketMaking ? "mock" : "official",
+    marketMaking || ml ? "mock" : "official",
   );
   const replay = useQuery(
     (signal) =>

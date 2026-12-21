@@ -40,19 +40,22 @@ function ParameterValues({
           (strategy?.id === "SCALPING@1" ||
             strategy?.id === "ARBITRAGE@1" ||
             strategy?.id === "MARKET_MAKING@1" ||
-            strategy?.id === "PAIRS_TRADING@1") &&
+            strategy?.id === "PAIRS_TRADING@1" ||
+            strategy?.id === "MACHINE_LEARNING@1") &&
           key === "auxiliary_json";
         return (
           <div key={key}>
             <dt>
               {spotSource
-                ? strategy?.id === "PAIRS_TRADING@1"
-                  ? "Fonte de Pairs Trading"
-                  : strategy?.id === "MARKET_MAKING@1"
-                    ? "Fonte de Market Making"
-                    : strategy?.id === "ARBITRAGE@1"
-                      ? "Fonte de Arbitragem"
-                      : "Fonte de Scalping"
+                ? strategy?.id === "MACHINE_LEARNING@1"
+                  ? "Fonte de Machine Learning"
+                  : strategy?.id === "PAIRS_TRADING@1"
+                    ? "Fonte de Pairs Trading"
+                    : strategy?.id === "MARKET_MAKING@1"
+                      ? "Fonte de Market Making"
+                      : strategy?.id === "ARBITRAGE@1"
+                        ? "Fonte de Arbitragem"
+                        : "Fonte de Scalping"
                 : parameterLabel(key, strategy)}
             </dt>
             <dd

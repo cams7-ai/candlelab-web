@@ -43,7 +43,9 @@ export function StrategyConfigurationForm({
           ? "MARKET_MAKING@1"
           : strategy.id === "PAIRS_TRADING@1"
             ? "PAIRS_TRADING@1"
-            : undefined;
+            : strategy.id === "MACHINE_LEARNING@1"
+              ? "MACHINE_LEARNING@1"
+              : undefined;
   const sessionMatch = processingReturnTo?.match(
     /^\/sessions\/([^/]+)\/runs\/new$/,
   );
