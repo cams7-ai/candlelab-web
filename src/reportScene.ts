@@ -1,6 +1,32 @@
 import { analysisSelections } from "./analysis";
 import { gapRegions } from "./gapRegions";
 import type { Candle, Indicator, Run } from "./types";
+
+const retrospectiveIndicators = new Set([
+  "MOON_PHASES@1",
+  "ZIGZAG_CONFIRMED@1",
+  "ICHIMOKU@1",
+  "WILLIAMS_FRACTAL@1",
+  "RSI_DIVERGENCE@1",
+  "KNOXVILLE_DIVERGENCE@1",
+  "WILLIAMS_ALLIGATOR@1",
+  "RANGE_GAPS@1",
+  "ROLLING_REGRESSION_CHANNEL@1",
+]);
+
+function supportsRetrospectiveDrawings(id: string) {
+  return (
+    retrospectiveIndicators.has(id) ||
+    id.startsWith("MA_RIBBON@") ||
+    id.startsWith("PIVOT_")
+  );
+}
+
+export function hasRetrospectiveDrawings(run?: Run) {
+  return analysisSelections(run).some((study) =>
+    supportsRetrospectiveDrawings(study.indicator_id),
+  );
+}
 export type SceneShape = {
   kind: "line" | "box";
   x1: number;
@@ -62,6 +88,7 @@ export function reportScene(
       return Number.isFinite(value) ? value : undefined;
     };
     const id = study.indicator_id;
+    if (!supportsRetrospectiveDrawings(id)) continue;
     if (id === "PIVOT_PITCHFORK@1" && options?.latestPitchforkOnly) continue;
     const before = scene.shapes.length;
     if (id === "MOON_PHASES@1") {

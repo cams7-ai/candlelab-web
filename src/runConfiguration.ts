@@ -1,3 +1,8 @@
+import {
+  parseSecondarySignals,
+  secondaryContract,
+  normalizeSecondarySignals,
+} from "./secondarySignals";
 import type { RunRequest } from "./api";
 import { normalizeCombination } from "./combinations";
 import { defaultExecution } from "./execution";
@@ -104,6 +109,21 @@ export function matchesRunConfiguration(
     if (
       configurationKey(parameters(run.parameters)) !==
       configurationKey(parameters(selection.parameters))
+    )
+      return false;
+    const previousSecondary = run.policy?.secondary_signals;
+    if (!!body.secondary_signals !== !!previousSecondary) return false;
+    if (
+      body.secondary_signals &&
+      run.policy?.secondary_contract !== secondaryContract
+    )
+      return false;
+    const parsedSecondary = parseSecondarySignals(previousSecondary);
+    if (
+      body.secondary_signals &&
+      (!parsedSecondary ||
+        configurationKey(normalizeSecondarySignals(body.secondary_signals)) !==
+          configurationKey(normalizeSecondarySignals(parsedSecondary)))
     )
       return false;
     const previousProfile = run.policy?.execution_profile;

@@ -1,3 +1,14 @@
+import { reportBars } from "./pdfCandles";
+export { reportBars } from "./pdfCandles";
+import {
+  prepareSecondaryPdf,
+  drawSecondaryPdf,
+  type SecondaryPdfSource,
+} from "./secondaryPdf";
+import {
+  parseSecondarySignals,
+  secondaryExecutionInterval,
+} from "./secondarySignals";
 import { reportScene } from "./reportScene";
 import { drawPdfScene } from "./pdfScene";
 import {
@@ -76,6 +87,7 @@ export interface RunReport {
   strategies?: Strategy[];
   indicatorCatalog?: IndicatorDefinition[];
   candles: Candle[];
+  secondary?: SecondaryPdfSource;
   events: TradeEvent[];
   equity: Equity[];
   indicators?: Indicator[];
@@ -84,24 +96,6 @@ export interface RunReport {
   latestPitchforkOnly?: boolean;
   retrospectiveOverlays?: boolean;
   volumeEnabled?: boolean;
-}
-
-// Group consecutive candles into OHLC bars so long histories remain readable on paper.
-export function reportBars(candles: Candle[], maxBars = 160) {
-  const sorted = [...candles].sort((a, b) => a.open_time_ms - b.open_time_ms);
-  const size = Math.max(1, Math.ceil(sorted.length / maxBars));
-  return Array.from({ length: Math.ceil(sorted.length / size) }, (_, i) => {
-    const group = sorted.slice(i * size, (i + 1) * size);
-    return {
-      from: group[0].open_time_ms,
-      to: group.at(-1)!.open_time_ms,
-      open: Number(group[0].open),
-      close: Number(group.at(-1)!.close),
-      high: Math.max(...group.map((c) => Number(c.high))),
-      low: Math.min(...group.map((c) => Number(c.low))),
-      count: group.length,
-    };
-  });
 }
 
 export function buildRunPdf(report: RunReport) {
@@ -144,6 +138,16 @@ export function buildRunPdf(report: RunReport) {
     throw new Error(
       "A janela selecionada não contém candles deste processamento.",
     );
+  const secondaryChart =
+    report.secondary && !isAnalysis(run)
+      ? prepareSecondaryPdf(
+          run,
+          report.secondary,
+          chartCandles,
+          events,
+          session.fee_rate,
+        )
+      : undefined;
   const doc = new jsPDF({
     orientation: "landscape",
     unit: "mm",
@@ -359,6 +363,71 @@ export function buildRunPdf(report: RunReport) {
       8,
     );
     y += 9;
+  }
+  const secondary = parseSecondarySignals(run.policy?.secondary_signals);
+  if (run.policy?.secondary_signals || run.policy?.secondary_dataset_id) {
+    table(
+      "Intervalos dos sinais e das execuções",
+      ["Campo", "Configuração preservada"],
+      [
+        [
+          "Intervalo dos sinais",
+          run.policy.secondary_interval ?? secondary?.interval ?? "-",
+        ],
+        [
+          "Fonte secundária",
+          run.policy.secondary_dataset_id ?? secondary?.dataset_id ?? "-",
+        ],
+        ["Intervalo das execuções", secondaryExecutionInterval(run) ?? "-"],
+        ["Contrato secundário", run.policy.secondary_contract ?? "Histórico"],
+        [
+          "Base do aquecimento",
+          (run.policy.secondary_warmup_basis ?? secondary?.warmup_basis) ===
+          "primary"
+            ? "Alinhado ao principal"
+            : "Candles secundários",
+        ],
+        [
+          "Candles de aquecimento efetivos",
+          run.policy.secondary_effective_warmup_bars ?? "Histórico",
+        ],
+        ["Hash da fonte", run.policy.secondary_content_hash ?? "-"],
+        ...(secondary
+          ? [
+              [
+                "Tendência do principal",
+                secondary.trend_filter === false
+                  ? "Desativada"
+                  : `${secondary.context_period} candles fechados`,
+              ],
+              [
+                "Confirmação de entrada",
+                secondary.confirmation_filter === false
+                  ? "Desativada"
+                  : `${secondary.confirmations} fechamentos de alta`,
+              ],
+              [
+                "Pausa entre entradas",
+                secondary.cooldown_filter === false
+                  ? "Desativada"
+                  : `${secondary.cooldown_bars} candles secundários`,
+              ],
+              [
+                "Corpo mínimo",
+                secondary.body_filter === false
+                  ? "Desativado"
+                  : secondary.min_body_ratio,
+              ],
+            ]
+          : [
+              [
+                "Filtros de entrada",
+                "Configuração histórica indisponível ou inválida",
+              ],
+            ]),
+      ],
+      [80, contentWidth - 80],
+    );
   }
   if (isAnalysis(run)) {
     table(
@@ -833,6 +902,14 @@ export function buildRunPdf(report: RunReport) {
         ? { ...panelLayout, timeWindowClipped: true }
         : panelLayout,
     );
+    y = bottom;
+  }
+  if (secondaryChart) {
+    newPage();
+    title(
+      `Candles secundários - ${secondaryChart.dataset.interval} - Sinais de compra e venda`,
+    );
+    drawSecondaryPdf(doc, secondaryChart);
     y = bottom;
   }
   if (scene.notes.length) {

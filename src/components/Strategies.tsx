@@ -1,8 +1,13 @@
+import { ListDetails } from "./ListDetails";
 import { IconButton } from "./IconButton";
 import { Icon } from "./Icon";
 import { RowDragHandle, SortableHeader, useTableSort } from "./SortableHeader";
 import { Pagination, PaginationSummary, usePagination } from "./Pagination";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useId, useState } from "react";
+import {
+  StrategyComposition,
+  StrategyInformation,
+} from "./StrategyInformation";
 import {
   combinationPath,
   strategyPath,
@@ -30,6 +35,8 @@ export function Strategies({
   onFiltersChange?: (filters: StrategyFilters) => void;
 } = {}) {
   const query = useStrategyCatalog();
+  const [expanded, setExpanded] = useState<string>();
+  const detailsPrefix = useId();
   useRefreshOnActivate(active, query.retry);
   const [localFilters, setLocalFilters] = useState<StrategyFilters>({
     search: "",
@@ -69,6 +76,7 @@ export function Strategies({
       path: strategyPath(strategy.id),
       combinable: strategy.combinable,
       combination: undefined,
+      strategy,
     })),
     ...(query.data?.combinations ?? []).map((combination) => ({
       key: `saved:${combination.id}`,
@@ -83,6 +91,7 @@ export function Strategies({
       path: combinationPath(combination.id),
       combinable: undefined,
       combination,
+      strategy: undefined,
     })),
   ];
   const normalize = (value: string) =>
@@ -98,7 +107,6 @@ export function Strategies({
       (kind === "all" || kind === entry.kind) &&
       normalize(entry.name).includes(searchText),
   );
-  const showActions = visible.some((entry) => !!entry.combination);
   const usage = (entry: (typeof entries)[number]) =>
     entry.combination
       ? "Configuração salva"
@@ -112,7 +120,7 @@ export function Strategies({
       role: (entry) => entry.role,
       usage,
     },
-    undefined,
+    { column: "name", descending: false },
     undefined,
     { storageKey: "strategies", getId: (entry) => entry.key },
   );
@@ -197,11 +205,9 @@ export function Strategies({
             <div className="table-wrap responsive-list-wrap">
               <table className="strategy-catalog-table stable-list-table">
                 <colgroup>
-                  {(showActions ? [44, 22, 22, 12] : [50, 25, 25]).map(
-                    (width, index) => (
-                      <col key={index} style={{ width: `${width}%` }} />
-                    ),
-                  )}
+                  {[44, 22, 22, 12].map((width, index) => (
+                    <col key={index} style={{ width: `${width}%` }} />
+                  ))}
                 </colgroup>
                 <caption className="sr-only">
                   Lista de estratégias e combinações cadastradas
@@ -217,49 +223,131 @@ export function Strategies({
                     <SortableHeader {...sorting.header("usage")}>
                       Uso
                     </SortableHeader>
-                    {showActions && <th scope="col">Ações</th>}
+                    <th scope="col">Ações</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {pagination.visible.map((entry) => (
-                    <tr key={entry.key} {...sorting.rowProps(entry.key)}>
-                      <td data-label="Estratégia">
-                        <RowDragHandle {...sorting.handleProps(entry.key)} />
-                        <a
-                          className="strategy-catalog-name"
-                          href={`#${withStrategyReturn(entry.path, returnTo)}`}
+                  {pagination.visible.map((entry) => {
+                    const open = expanded === entry.key;
+                    const detailId = `${detailsPrefix}-${encodeURIComponent(entry.key)}`;
+                    const detailPath = (id: string) =>
+                      withStrategyReturn(strategyPath(id), returnTo);
+                    const base =
+                      entry.combination?.kind !== "custom"
+                        ? query.data?.definitions.find(
+                            (strategy) =>
+                              strategy.id === entry.combination?.strategy_id,
+                          )
+                        : undefined;
+                    return (
+                      <Fragment key={entry.key}>
+                        <tr
+                          {...sorting.rowProps(entry.key)}
+                          className={open ? "list-row-expanded" : undefined}
                         >
-                          {entry.name}
-                        </a>
-                        <small className="muted strategy-catalog-id">
-                          {entry.id}
-                        </small>
-                      </td>
-                      <td data-label="Função">
-                        <span className="strategy-badge">{entry.role}</span>
-                      </td>
-                      <td data-label="Uso">{usage(entry)}</td>
-                      {showActions && (
-                        <td data-label="Ações">
-                          <div className="actions table-row-actions">
-                            {entry.combination && (
+                          <td data-label="Estratégia">
+                            <RowDragHandle
+                              {...sorting.handleProps(entry.key)}
+                            />
+                            <a
+                              className="strategy-catalog-name"
+                              href={`#${withStrategyReturn(entry.path, returnTo)}`}
+                            >
+                              {entry.name}
+                            </a>
+                            <small className="muted strategy-catalog-id">
+                              {entry.id}
+                            </small>
+                          </td>
+                          <td data-label="Função">
+                            <span className="strategy-badge">{entry.role}</span>
+                          </td>
+                          <td data-label="Uso">{usage(entry)}</td>
+                          <td data-label="Ações">
+                            <div className="actions table-row-actions">
                               <IconButton
-                                type="button"
-                                className="table-row-action danger-outline"
-                                disabled={deletion.busy}
-                                aria-label={`Excluir ${entry.combination.kind === "strategy" ? "configuração" : "combinação"} ${entry.name}`}
+                                className="table-row-action details-toggle"
+                                aria-expanded={open}
+                                aria-controls={open ? detailId : undefined}
+                                aria-label={`${open ? "Ocultar" : "Ver"} detalhes de ${entry.name}`}
                                 onClick={() =>
-                                  deletion.choose(entry.combination!)
+                                  setExpanded((current) =>
+                                    current === entry.key
+                                      ? undefined
+                                      : entry.key,
+                                  )
                                 }
-                                label="Excluir"
-                                icon="delete"
+                                label={
+                                  open ? "Ocultar detalhes" : "Ver detalhes"
+                                }
+                                icon={open ? "collapse" : "expand"}
                               />
-                            )}
-                          </div>
-                        </td>
-                      )}
-                    </tr>
-                  ))}
+                              {entry.combination && (
+                                <IconButton
+                                  type="button"
+                                  className="table-row-action danger-outline"
+                                  disabled={deletion.busy}
+                                  aria-label={`Excluir ${entry.combination.kind === "strategy" ? "configuração" : "combinação"} ${entry.name}`}
+                                  onClick={() =>
+                                    deletion.choose(entry.combination!)
+                                  }
+                                  label="Excluir"
+                                  icon="delete"
+                                />
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                        {open && (
+                          <tr className="event-history-detail list-detail-row">
+                            <td colSpan={4} id={detailId}>
+                              <ListDetails
+                                headingId={`${detailId}-heading`}
+                                title={`Detalhes de ${entry.name}`}
+                                subtitle={entry.role}
+                                identifier={entry.id}
+                              >
+                                <div className="strategy-list-details">
+                                  {entry.strategy && (
+                                    <StrategyInformation
+                                      strategy={entry.strategy}
+                                      strategies={query.data?.definitions ?? []}
+                                      detailPath={detailPath}
+                                    />
+                                  )}
+                                  {entry.combination && (
+                                    <>
+                                      <section
+                                        aria-label={`Composição e parâmetros de ${entry.name}`}
+                                      >
+                                        <h2>Composição e parâmetros</h2>
+                                        <StrategyComposition
+                                          definition={entry.combination}
+                                          strategies={
+                                            query.data?.definitions ?? []
+                                          }
+                                          detailPath={detailPath}
+                                        />
+                                      </section>
+                                      {base && (
+                                        <StrategyInformation
+                                          strategy={base}
+                                          strategies={
+                                            query.data?.definitions ?? []
+                                          }
+                                          detailPath={detailPath}
+                                        />
+                                      )}
+                                    </>
+                                  )}
+                                </div>
+                              </ListDetails>
+                            </td>
+                          </tr>
+                        )}
+                      </Fragment>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

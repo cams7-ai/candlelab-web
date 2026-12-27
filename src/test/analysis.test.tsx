@@ -1031,9 +1031,7 @@ it("ordena a comparação por valores financeiros e mantém análises sem resumo
     comparison
       .getAllByRole("row")
       .slice(1)
-      .map(
-        (row) => within(row).getByRole("button", { name: /sort-/ }).textContent,
-      );
+      .map((row) => within(row).getByText(/^sort-/).textContent);
   expect(order()[0]).toContain("sort-2");
   expect(order().at(-1)).toContain("sort-analysis");
   await userEvent.click(within(header).getByRole("button"));

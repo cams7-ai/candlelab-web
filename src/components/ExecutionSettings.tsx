@@ -8,6 +8,7 @@ export function ExecutionSettings({
   onQuarterly,
   disabled,
   symbol,
+  secondaryEnabled = false,
 }: {
   value?: ExecutionProfile;
   onChange: (value?: ExecutionProfile) => void;
@@ -15,6 +16,7 @@ export function ExecutionSettings({
   onQuarterly: (value: boolean) => void;
   disabled: boolean;
   symbol: string;
+  secondaryEnabled?: boolean;
 }) {
   const datasets = useDatasets();
   const fields = {
@@ -40,14 +42,23 @@ export function ExecutionSettings({
       </label>
       {value && (
         <>
-          <p className="muted">
-            UNIFORM_SPOT@1: aplica os custos e proteções abaixo no lugar do
-            perfil financeiro específico da estratégia. Sinais continuam nos
-            fechamentos; ordens valem na barra seguinte. Stop tem prioridade em
-            ambiguidade; alvo favorável aguarda a próxima barra de execução.
-            Execuções atômicas multiativos e confirmações maker exigem seus
-            contratos próprios.
-          </p>
+          {secondaryEnabled ? (
+            <p className="muted">
+              Custos e orçamento do UNIFORM_SPOT@1 com execução somente nas
+              aberturas principais. Stop e alvo são avaliados nos candles
+              secundários fechados e agendam saída na próxima abertura
+              principal; stop tem prioridade quando ambos são atingidos.
+            </p>
+          ) : (
+            <p className="muted">
+              UNIFORM_SPOT@1: aplica os custos e proteções abaixo no lugar do
+              perfil financeiro específico da estratégia. Sinais continuam nos
+              fechamentos; ordens valem na barra seguinte. Stop tem prioridade
+              em ambiguidade; alvo favorável aguarda a próxima barra de
+              execução. Execuções atômicas multiativos e confirmações maker
+              exigem seus contratos próprios.
+            </p>
+          )}
           <div className="field-grid">
             {Object.entries(fields).map(([key, label]) => (
               <label key={key}>
@@ -79,7 +90,11 @@ export function ExecutionSettings({
                   })
                 }
               >
-                <option value="liquidate">Liquidar no fechamento final</option>
+                <option value="liquidate">
+                  {secondaryEnabled
+                    ? "Liquidar na última abertura principal"
+                    : "Liquidar no fechamento final"}
+                </option>
                 <option value="keep_open">Manter posição aberta</option>
               </select>
             </label>
@@ -87,6 +102,7 @@ export function ExecutionSettings({
               Intrabarras de execução
               <select
                 aria-label="Dataset de intrabarras de execução"
+                disabled={secondaryEnabled}
                 value={value.intrabar_dataset_id ?? ""}
                 onChange={(e) => {
                   const next = { ...value };
@@ -132,10 +148,13 @@ export function ExecutionSettings({
         <p>
           Cria uma sessão por trimestre observado, incluindo recortes parciais
           identificados. Cada sessão reinicia capital, indicadores e carteira;
-          liquida a posição no seu fechamento final. Os resultados são
-          independentes. Fontes auxiliares são recortadas automaticamente,
-          inclusive em combinações salvas. Estratégias auxiliares usam seu motor
-          nativo; não habilite o contrato comum para essas estratégias.
+          {secondaryEnabled
+            ? "liquida a posição na última abertura principal de cada trimestre."
+            : "liquida a posição no seu fechamento final."}{" "}
+          Os resultados são independentes. Fontes auxiliares são recortadas
+          automaticamente, inclusive em combinações salvas. Estratégias
+          auxiliares usam seu motor nativo; não habilite o contrato comum para
+          essas estratégias.
         </p>
       )}
     </fieldset>

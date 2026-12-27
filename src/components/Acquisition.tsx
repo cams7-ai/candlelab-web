@@ -1,26 +1,83 @@
+import { ListDetails } from "./ListDetails";
+import { DatasetMetadata } from "./DatasetMetadata";
+import { useVisualSources, loadDatasetCatalog } from "../datasetSources";
 import { IconButton } from "./IconButton";
 import { Icon } from "./Icon";
 import { RowDragHandle, SortableHeader, useTableSort } from "./SortableHeader";
 import { Pagination, PaginationSummary, usePagination } from "./Pagination";
 import { Fragment, useEffect, useId, useRef, useState } from "react";
-import { allPages, api } from "../api";
+import { api } from "../api";
 import { useQuery } from "../hooks";
 import type { Dataset, Session } from "../types";
 import { datasetName, utc } from "../utils";
-import { DatasetCard, Empty, ErrorNotice, Loading } from "./common";
+import {
+  DatasetCard,
+  Empty,
+  ErrorNotice,
+  Loading,
+  SecondaryDatasetTabs,
+} from "./common";
 import { DeleteConfirmationDialog } from "./DeleteConfirmationDialog";
 import { CandleAcquisitionForm } from "./CandleAcquisitionForm";
+
+function LinkedSecondaryCandles({ datasetId }: { datasetId: string }) {
+  const sources = useVisualSources(datasetId);
+  if (sources.loading) return <Loading />;
+  if (sources.error)
+    return <ErrorNotice error={sources.error} retry={sources.retry} />;
+  return sources.data?.length ? (
+    <SecondaryCandlesDetails sources={sources.data} tabbed />
+  ) : (
+    <p className="muted">Nenhum conjunto secundário vinculado.</p>
+  );
+}
+
+function SecondaryCandlesDetails({
+  sources,
+  tabbed = false,
+}: {
+  sources: Dataset[];
+  tabbed?: boolean;
+}) {
+  const renderSource = (source: Dataset) => (
+    <section key={source.id} aria-label={datasetName(source)}>
+      <p className="dataset-card-instrument">
+        {source.base_asset}/{source.quote_asset} · {source.interval}
+      </p>
+      <p className="accent">
+        {source.candle_count.toLocaleString("pt-BR")} candles
+      </p>
+      <DatasetMetadata dataset={source} utcLabels grouped />
+    </section>
+  );
+  return (
+    <section
+      className="dataset-card-secondary"
+      aria-label="Candles secundários vinculados"
+    >
+      <h3>Candles secundários</h3>
+      {tabbed ? (
+        <SecondaryDatasetTabs sources={sources} renderSource={renderSource} />
+      ) : (
+        sources.map(renderSource)
+      )}
+    </section>
+  );
+}
+
 function LoadedDatasets({
   selectedId,
   onSelect,
   onDelete,
+  onEdit,
 }: {
   selectedId?: string;
   onSelect: (dataset: Dataset) => void;
   onDelete: (id: string) => void;
+  onEdit: (id: string) => void;
 }) {
   const detailsPrefix = useId();
-  const [expanded, setExpanded] = useState<string[]>([]);
+  const [expanded, setExpanded] = useState<string>();
   const [deleteTarget, setDeleteTarget] = useState<Dataset>();
   const [deleting, setDeleting] = useState(false);
   const [checkingBeforeDelete, setCheckingBeforeDelete] = useState(false);
@@ -36,10 +93,7 @@ function LoadedDatasets({
   const [interval, setInterval] = useState("");
   const activeDelete = useRef<AbortController>();
   useEffect(() => () => activeDelete.current?.abort(), []);
-  const query = useQuery(
-    (signal) => allPages<Dataset>("/datasets", signal, (d) => d.id),
-    [],
-  );
+  const query = useQuery(loadDatasetCatalog, []);
   useEffect(() => {
     if (!deleteTarget) return;
     const controller = new AbortController();
@@ -64,7 +118,11 @@ function LoadedDatasets({
     setValidation(undefined);
     setRevision((value) => value + 1);
   };
-  const datasets = query.data?.filter((d) => !deletedIds.includes(d.id)) ?? [];
+  const available = query.data?.filter((d) => !deletedIds.includes(d.id)) ?? [];
+  const linkedSecondaryIds = new Set(
+    available.flatMap((d) => d.secondary_source_ids ?? []),
+  );
+  const datasets = available.filter((d) => !linkedSecondaryIds.has(d.id));
   const normalize = (value: string) =>
     value
       .normalize("NFD")
@@ -85,7 +143,7 @@ function LoadedDatasets({
       pair: (d) => `${d.base_asset}/${d.quote_asset} ${d.interval}`,
       period: (d) => d.first_open_time_ms,
     },
-    undefined,
+    { column: "period", descending: true },
     undefined,
     { storageKey: "datasets", getId: (d) => d.id },
   );
@@ -94,7 +152,7 @@ function LoadedDatasets({
     JSON.stringify([search, interval, sorting.resetKey]),
   );
   useEffect(() => {
-    setExpanded([]);
+    setExpanded(undefined);
   }, [
     search,
     interval,
@@ -266,13 +324,18 @@ function LoadedDatasets({
               </thead>
               <tbody>
                 {pagination.visible.map((d) => {
-                  const open = expanded.includes(d.id);
+                  const open = expanded === d.id;
                   const detailId = `${detailsPrefix}-${encodeURIComponent(d.id)}`;
                   return (
                     <Fragment key={d.id}>
                       <tr
                         {...sorting.rowProps(d.id)}
-                        className={selectedId === d.id ? "selected" : ""}
+                        className={[
+                          selectedId === d.id ? "selected" : "",
+                          open ? "list-row-expanded" : "",
+                        ]
+                          .filter(Boolean)
+                          .join(" ")}
                       >
                         <td data-label="Nome">
                           <RowDragHandle {...sorting.handleProps(d.id)} />
@@ -287,6 +350,16 @@ function LoadedDatasets({
                             />
                             {datasetName(d)}
                           </button>
+                          {!!d.secondary_source_ids?.length && (
+                            <span
+                              className="accent dataset-secondary-indicator"
+                              role="img"
+                              aria-label="Possui candles secundários"
+                              title="Possui candles secundários"
+                            >
+                              <Icon name="combination" standalone />
+                            </span>
+                          )}
                         </td>
                         <td data-label="Par/intervalo">
                           {d.base_asset}/{d.quote_asset} · {d.interval}
@@ -306,59 +379,77 @@ function LoadedDatasets({
                               aria-label={`${open ? "Ocultar" : "Ver"} detalhes do conjunto ${datasetName(d)}`}
                               onClick={() =>
                                 setExpanded((current) =>
-                                  open
-                                    ? current.filter((id) => id !== d.id)
-                                    : [...current, d.id],
+                                  current === d.id ? undefined : d.id,
                                 )
                               }
                               label={open ? "Ocultar detalhes" : "Ver detalhes"}
                               icon={open ? "collapse" : "expand"}
                             />
-                            <IconButton
-                              type="button"
-                              className="table-row-action danger-outline"
-                              disabled={deleting}
-                              onClick={() => {
-                                setDeleteError(undefined);
-                                setValidation(undefined);
-                                setDeleteTarget(d);
-                              }}
-                              label="Excluir"
-                              icon="delete"
-                            />
+                            <div className="actions dataset-modification-actions">
+                              <IconButton
+                                type="button"
+                                className="table-row-action"
+                                onClick={() => onEdit(d.id)}
+                                aria-label={`Editar conjunto ${datasetName(d)}`}
+                                label="Editar"
+                                icon="edit"
+                              />
+                              <IconButton
+                                type="button"
+                                className="table-row-action danger-outline"
+                                disabled={deleting}
+                                onClick={() => {
+                                  setDeleteError(undefined);
+                                  setValidation(undefined);
+                                  setDeleteTarget(d);
+                                }}
+                                label="Excluir"
+                                icon="delete"
+                              />
+                            </div>
                           </div>
                         </td>
                       </tr>
                       {open && (
-                        <tr className="event-history-detail">
+                        <tr className="event-history-detail list-detail-row">
                           <td colSpan={4} id={detailId}>
-                            <dl>
-                              {[
-                                ["Nome", datasetName(d)],
-                                ["Identificador", d.id],
-                                [
-                                  "Candles",
-                                  d.candle_count.toLocaleString("pt-BR"),
-                                ],
-                                ["Origem", d.source],
-                                ["Símbolo", d.symbol],
-                                ["Intervalo", d.interval],
-                                [
-                                  "Primeira abertura (UTC)",
-                                  utc(d.first_open_time_ms),
-                                ],
-                                [
-                                  "Última abertura (UTC)",
-                                  utc(d.last_open_time_ms),
-                                ],
-                                ["Hash do conteúdo", d.content_hash],
-                              ].map(([label, value]) => (
-                                <div key={label}>
-                                  <dt>{label}</dt>
-                                  <dd>{value}</dd>
-                                </div>
-                              ))}
-                            </dl>
+                            <ListDetails
+                              headingId={`${detailId}-heading`}
+                              title={`Detalhes de ${datasetName(d)}`}
+                              subtitle={`${d.base_asset}/${d.quote_asset} · ${d.interval}`}
+                              identifier={d.id}
+                            >
+                              <dl>
+                                {[
+                                  ["Nome", datasetName(d)],
+                                  ["Identificador", d.id],
+                                  [
+                                    "Candles",
+                                    d.candle_count.toLocaleString("pt-BR"),
+                                  ],
+                                  ["Origem", d.source],
+                                  ["Símbolo", d.symbol],
+                                  ["Intervalo", d.interval],
+                                  [
+                                    "Primeira abertura (UTC)",
+                                    utc(d.first_open_time_ms),
+                                  ],
+                                  [
+                                    "Última abertura (UTC)",
+                                    utc(d.last_open_time_ms),
+                                  ],
+                                  ["Hash do conteúdo", d.content_hash],
+                                ].map(([label, value]) => (
+                                  <div key={label}>
+                                    <dt>{label}</dt>
+                                    <dd>{value}</dd>
+                                  </div>
+                                ))}
+                              </dl>
+                              {!!d.secondary_source_ids?.length && (
+                                <LinkedSecondaryCandles datasetId={d.id} />
+                              )}
+                            </ListDetails>
                           </td>
                         </tr>
                       )}
@@ -401,6 +492,10 @@ function CandlesPage({
   navigate,
   creating = false,
 }: CandlesPageProps & { creating?: boolean }) {
+  const [auxiliaryId, setAuxiliaryId] = useState<string>();
+  const [auxiliaryDataset, setAuxiliaryDataset] = useState<Dataset>();
+  const [savedSources, setSavedSources] = useState<Dataset[] | undefined>();
+  const [partial, setPartial] = useState(false);
   const [mode, setMode] = useState<"binance" | "json">("binance");
   const [dataset, setDataset] = useState<Dataset>();
   const datasetDetails = useRef<HTMLElement>(null);
@@ -418,6 +513,10 @@ function CandlesPage({
 
   function switchMode(next: "binance" | "json") {
     setDataset(undefined);
+    setPartial(false);
+    setAuxiliaryId(undefined);
+    setAuxiliaryDataset(undefined);
+    setSavedSources(undefined);
     setMode(next);
   }
   return (
@@ -480,11 +579,12 @@ function CandlesPage({
         className={
           !creating
             ? `loaded-datasets-layout${!dataset ? " loaded-datasets-unselected" : ""}`
-            : "two-columns"
+            : "two-columns acquisition-layout"
         }
       >
         {!creating ? (
           <LoadedDatasets
+            onEdit={(id) => navigate(`/candles/${encodeURIComponent(id)}/edit`)}
             selectedId={dataset?.id}
             onSelect={(next) => {
               setDataset(next);
@@ -499,34 +599,94 @@ function CandlesPage({
         ) : (
           <CandleAcquisitionForm
             mode={mode}
-            onComplete={setDataset}
-            onStart={() => setDataset(undefined)}
+            allowSecondary
+            onComplete={(
+              main,
+              _reused,
+              auxiliary,
+              partial,
+              auxiliaryDataset,
+              auxiliaryDatasets,
+            ) => {
+              setDataset(main);
+              setAuxiliaryId(auxiliary);
+              setAuxiliaryDataset(auxiliaryDataset);
+              setSavedSources(auxiliaryDatasets);
+              setPartial(!!partial);
+            }}
+            onStart={() => {
+              setDataset(undefined);
+              setAuxiliaryId(undefined);
+              setAuxiliaryDataset(undefined);
+              setSavedSources(undefined);
+              setPartial(false);
+            }}
           />
         )}
-        {(creating || dataset) && (
-          <DatasetCard dataset={dataset} elementRef={datasetDetails}>
+        {creating && !dataset ? (
+          <aside
+            className="panel acquisition-next-step"
+            aria-label="Próxima etapa"
+          >
+            <span className="acquisition-step-label">PRÓXIMA ETAPA</span>
+            <h2>
+              <Icon name="database" /> Confira os dados
+            </h2>
+            <p className="muted">
+              Após o carregamento, confira o ativo, o intervalo e a cobertura
+              dos candles antes de criar a sessão.
+            </p>
+          </aside>
+        ) : dataset ? (
+          <DatasetCard
+            dataset={dataset}
+            secondaryDataset={auxiliaryDataset}
+            secondaryDatasets={savedSources}
+            elementRef={datasetDetails}
+          >
+            {!creating && (
+              <LinkedSecondaryCandles key={dataset.id} datasetId={dataset.id} />
+            )}
             {dataset && (
               <>
                 <p role="status" className="accent">
                   <Icon name="check" />
-                  {!creating
-                    ? "Conjunto pronto para criar sessão"
-                    : mode === "json"
-                      ? "Importação concluída"
-                      : "Dados disponíveis"}
+                  {partial
+                    ? "Principal disponível; auxiliar pendente"
+                    : !creating
+                      ? "Conjunto pronto para criar sessão"
+                      : savedSources !== undefined
+                        ? "Conjunto existente carregado"
+                        : mode === "json"
+                          ? "Importação concluída"
+                          : "Dados disponíveis"}
                 </p>
+                {creating && savedSources !== undefined && (
+                  <a
+                    className="button-link"
+                    href={`#/candles/${encodeURIComponent(dataset.id)}/edit`}
+                  >
+                    <Icon name="edit" />
+                    Editar candles secundários
+                  </a>
+                )}
                 <button
                   className="primary"
                   onClick={() =>
                     navigate(
                       "/sessions/new?dataset=" +
                         encodeURIComponent(dataset.id) +
-                        (creating ? "&from=candles-new" : ""),
+                        (creating ? "&from=candles-new" : "") +
+                        (auxiliaryId
+                          ? "&auxiliary=" + encodeURIComponent(auxiliaryId)
+                          : ""),
                     )
                   }
                 >
                   <Icon name="add" />
-                  Criar sessão
+                  {partial
+                    ? "Criar sessão somente com principal"
+                    : "Criar sessão"}
                 </button>
                 {creating && (
                   <a className="loaded-candles-link" href="#/candles">
@@ -537,7 +697,7 @@ function CandlesPage({
               </>
             )}
           </DatasetCard>
-        )}
+        ) : null}
       </div>
     </>
   );

@@ -51,6 +51,17 @@ export function rateToPercent(value: string) {
 export function format(value: string | number | null | undefined) {
   return value == null ? "Indisponível" : String(value).replace(".", ",");
 }
+/** Display-only rounding; API values and exports retain their precision. */
+export function formatPercent(value: string | number | null | undefined) {
+  if (value == null) return "Indisponível";
+  const number = Number(value);
+  return Number.isFinite(number)
+    ? number.toLocaleString("pt-BR", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      })
+    : "Indisponível";
+}
 export function utc(ms: number) {
   return new Date(ms)
     .toISOString()

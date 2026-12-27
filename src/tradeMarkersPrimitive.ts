@@ -8,6 +8,7 @@ import type {
   ISeriesApi,
   ISeriesPrimitive,
   Logical,
+  ITimeScaleApi,
   PrimitiveHoveredItem,
   SeriesAttachedParameter,
   SeriesMarker,
@@ -15,7 +16,29 @@ import type {
 } from "lightweight-charts";
 import type { Candle } from "./types";
 
-export type TradeMarker = SeriesMarker<Time> & { execution: boolean };
+export type TradeMarker = SeriesMarker<Time> & {
+  execution: boolean;
+  timeOffset?: number;
+};
+/** The chart's global logical index can differ from the index in the candle array. */
+function markerCoordinates(scale: ITimeScaleApi<Time>, marker: TradeMarker) {
+  const anchor = scale.timeToCoordinate(marker.time);
+  if (anchor == null || !Number.isFinite(anchor)) return null;
+  const index = scale.coordinateToLogical(anchor);
+  if (index == null || !Number.isFinite(index)) return null;
+  const logical = Math.round(index);
+  // Lightweight Charts 5.2 returns x=0 for fractional logicalToCoordinate inputs.
+  // Interpolate screen coordinates between integer bars instead.
+  const next = scale.logicalToCoordinate((logical + 1) as Logical);
+  if (next == null || !Number.isFinite(next)) return null;
+  const offset = marker.timeOffset ?? 0;
+  return {
+    logical: (logical + offset) as Logical,
+    x: anchor + (next - anchor) * offset,
+    barWidth: Math.abs(next - anchor),
+  };
+}
+
 interface PlacedMarker {
   marker: TradeMarker;
   x: number;
@@ -102,11 +125,16 @@ export class TradeMarkersPrimitive
       below = 0;
     for (const marker of this.markers) {
       const index = this.candleIndices.get(Number(marker.time));
-      if (index == null || index < Math.floor(start) || index > Math.ceil(end))
+      const point = scale && markerCoordinates(scale, marker);
+      if (
+        index == null ||
+        !point ||
+        point.logical < Math.floor(start) ||
+        point.logical > Math.ceil(end)
+      )
         continue;
-      const x = scale?.logicalToCoordinate(index as Logical);
-      if (x == null || !Number.isFinite(x)) continue;
-      const radius = this.markerRadius(marker, index);
+      const radius = this.markerRadius(marker);
+      const x = point.x;
       const item = placeMarker(placed, marker, x, 0, radius);
       const height = Math.abs(item.y) + radius + 3;
       if (marker.position === "belowBar") below = Math.max(below, height);
@@ -114,11 +142,10 @@ export class TradeMarkersPrimitive
     }
     return { priceRange: null, margins: { above, below } };
   }
-  private markerRadius(marker: TradeMarker, index: number) {
+  private markerRadius(marker: TradeMarker) {
     const scale = this.attachedData?.chart.timeScale();
-    const x = scale?.logicalToCoordinate(index as Logical);
-    const next = scale?.logicalToCoordinate((index + 1) as Logical);
-    const compact = x != null && next != null && Math.abs(next - x) < 16;
+    const point = scale && markerCoordinates(scale, marker);
+    const compact = point && point.barWidth < 16;
     return marker.execution ? (compact ? 6 : 8) : compact ? 4 : 5;
   }
   updateAllViews() {
@@ -130,15 +157,17 @@ export class TradeMarkersPrimitive
     if (!range) return;
     for (const marker of this.markers) {
       const index = this.candleIndices.get(Number(marker.time));
+      const point = markerCoordinates(scale, marker);
       if (
         index == null ||
-        index < Math.floor(range.from) ||
-        index > Math.ceil(range.to)
+        !point ||
+        point.logical < Math.floor(range.from) ||
+        point.logical > Math.ceil(range.to)
       )
         continue;
       const candle = this.candles[index];
       const buy = marker.position === "belowBar";
-      const x = scale.logicalToCoordinate(index as Logical);
+      const x = point.x;
       const anchor = attached.series.priceToCoordinate(
         Number(buy ? candle.low : candle.high),
       );
@@ -149,13 +178,7 @@ export class TradeMarkersPrimitive
         !Number.isFinite(anchor)
       )
         continue;
-      placeMarker(
-        this.placed,
-        marker,
-        x,
-        anchor,
-        this.markerRadius(marker, index),
-      );
+      placeMarker(this.placed, marker, x, anchor, this.markerRadius(marker));
     }
   }
   hitTest(x: number, y: number): PrimitiveHoveredItem | null {
@@ -215,16 +238,6 @@ export class ExecutionLinesPrimitive
   private attachedData: PaneAttachedParameter | null = null;
   private markers: TradeMarker[] = [];
   private views: IPanePrimitivePaneView[] = [this];
-  private candleIndices: Map<number, number>;
-
-  constructor(candles: Candle[]) {
-    this.candleIndices = new Map(
-      candles.map((candle, index) => [
-        Math.floor(candle.open_time_ms / 1000),
-        index,
-      ]),
-    );
-  }
   attached(param: PaneAttachedParameter) {
     this.attachedData = param;
   }
@@ -251,15 +264,14 @@ export class ExecutionLinesPrimitive
     if (!scale || !range) return;
     target.useMediaCoordinateSpace(({ context, mediaSize }) => {
       for (const marker of this.markers) {
-        const index = this.candleIndices.get(Number(marker.time));
+        const point = markerCoordinates(scale, marker);
         if (
-          index == null ||
-          index < Math.floor(range.from) ||
-          index > Math.ceil(range.to)
+          !point ||
+          point.logical < Math.floor(range.from) ||
+          point.logical > Math.ceil(range.to)
         )
           continue;
-        const x = scale.logicalToCoordinate(index as Logical);
-        if (x == null || !Number.isFinite(x)) continue;
+        const x = point.x;
         context.save();
         context.strokeStyle = marker.color;
         context.globalAlpha = 0.65;

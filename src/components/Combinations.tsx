@@ -1,3 +1,4 @@
+import { ListDetails } from "./ListDetails";
 import {
   canonicalStrategies,
   strategyDefinitions,
@@ -614,19 +615,24 @@ export function Combinations({
                             >
                               <Icon name="expand" standalone />
                             </summary>
-                            {member.combination ? (
-                              <CombinationSummary
-                                combination={member.combination}
-                                strategies={strategies}
-                              />
-                            ) : (
-                              <>
-                                <p className="muted member-identifier">
-                                  Identificador: {member.strategy_id}
-                                </p>
-                                {recipe(strategy)}
-                              </>
-                            )}
+                            <ListDetails
+                              title={`Informações de ${name}`}
+                              identifier={member.strategy_id}
+                            >
+                              {member.combination ? (
+                                <CombinationSummary
+                                  combination={member.combination}
+                                  strategies={strategies}
+                                />
+                              ) : (
+                                <>
+                                  <p className="muted member-identifier">
+                                    Identificador: {member.strategy_id}
+                                  </p>
+                                  {recipe(strategy)}
+                                </>
+                              )}
+                            </ListDetails>
                           </details>
                         </section>
                       );

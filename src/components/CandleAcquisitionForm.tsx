@@ -1,5 +1,10 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { api, request } from "../api";
+import {
+  candleIntervals as intervals,
+  compatibleSecondaryIntervals,
+} from "../candleIntervals";
+import { loadVisualSources, visualSourcesPath } from "../datasetSources";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { api, request, allPages } from "../api";
 import { useQuery } from "../hooks";
 import type { Dataset, Instrument } from "../types";
 import { binanceInput, datasetName, utc } from "../utils";
@@ -26,10 +31,19 @@ export function CandleAcquisitionForm({
   onStart,
   onBusyChange,
   existingDatasets = [],
+  allowSecondary = false,
 }: {
   mode: "binance" | "json";
   preset?: CandleAcquisitionPreset;
-  onComplete: (dataset: Dataset, reused?: boolean) => void;
+  onComplete: (
+    dataset: Dataset,
+    reused?: boolean,
+    auxiliaryId?: string,
+    partial?: boolean,
+    auxiliaryDataset?: Dataset,
+    auxiliaryDatasets?: Dataset[],
+  ) => void | Promise<void>;
+  allowSecondary?: boolean;
   existingDatasets?: Dataset[];
   onStart?: () => void;
   onBusyChange?: (busy: boolean) => void;
@@ -42,6 +56,15 @@ export function CandleAcquisitionForm({
       ),
     [],
   );
+  const auxiliaryHelpId = useId();
+  const [secondary, setSecondary] = useState(false);
+  const [auxInterval, setAuxInterval] = useState("1m");
+  const [auxFile, setAuxFile] = useState<File>();
+  const [primary, setPrimary] = useState<Dataset>();
+  const [existingPrimary, setExistingPrimary] = useState(false);
+  const [savedSources, setSavedSources] = useState<Dataset[]>([]);
+  const [auxStatus, setAuxStatus] = useState("");
+  const [auxDone, setAuxDone] = useState(false);
   const [symbol, setSymbol] = useState(preset?.symbol ?? "");
   const [interval, setInterval] = useState(preset?.interval ?? "");
   const [start, setStart] = useState(preset?.start ?? "");
@@ -57,6 +80,12 @@ export function CandleAcquisitionForm({
     setBusy(false);
     setError(undefined);
     setFile(undefined);
+    setPrimary(undefined);
+    setExistingPrimary(false);
+    setSavedSources([]);
+    setAuxFile(undefined);
+    setAuxStatus("");
+    setAuxDone(false);
     submitting.current = false;
     return () => active.current?.abort();
   }, [mode]);
@@ -75,14 +104,152 @@ export function CandleAcquisitionForm({
       : (instrument?.intervals[0] ?? "");
   const acquisitionLimits = catalog.data?.acquisition_limits;
   const duration =
-    acquisitionLimits?.interval_ms[actualInterval] ??
-    (
-      { "1m": 60_000, "5m": 300_000, "1h": 3_600_000 } as Record<string, number>
-    )[actualInterval];
+    acquisitionLimits?.interval_ms[actualInterval] ?? intervals[actualInterval];
   const estimated =
     mode === "binance"
       ? estimateAcquisitionCandles(start, end, duration)
       : undefined;
+  const compatibleIntervals = compatibleSecondaryIntervals(
+    duration,
+    instrument?.intervals ?? [],
+  );
+  const selectedAuxInterval = compatibleIntervals.includes(auxInterval)
+    ? auxInterval
+    : (compatibleIntervals[0] ?? "");
+  useEffect(() => {
+    if (!selectedAuxInterval) {
+      setSecondary(false);
+      setAuxDone(false);
+      setAuxStatus("");
+    }
+  }, [selectedAuxInterval]);
+  const auxiliaryDuration = intervals[selectedAuxInterval];
+  const coverageStart = primary?.first_open_time_ms ?? utcInputMillis(start);
+  const coverageEnd = primary
+    ? primary.last_open_time_ms + intervals[primary.interval]
+    : utcInputMillis(end) + duration;
+  const auxiliaryCount =
+    Number.isFinite(coverageStart) &&
+    Number.isFinite(coverageEnd) &&
+    auxiliaryDuration
+      ? Math.ceil((coverageEnd - coverageStart) / auxiliaryDuration)
+      : undefined;
+  async function loadExistingPrimary(result: Dataset, signal: AbortSignal) {
+    const sources = await loadVisualSources(result.id, signal);
+    if (signal.aborted) return;
+    setPrimary(result);
+    setExistingPrimary(true);
+    setSavedSources(sources);
+    setSymbol(result.symbol);
+    setInterval(result.interval);
+    setStart(new Date(result.first_open_time_ms).toISOString().slice(0, 19));
+    setEnd(new Date(result.last_open_time_ms).toISOString().slice(0, 19));
+    setSecondary(sources.length > 0);
+    if (sources.length) setAuxInterval(sources[0].interval);
+    setAuxDone(true);
+    setReuseCandidate(undefined);
+    setAuxStatus(
+      "Conjunto existente carregado para consulta. Gerencie os candles secundários na tela de edição.",
+    );
+    await onComplete(
+      result,
+      true,
+      sources.length === 1 ? sources[0].id : undefined,
+      false,
+      sources.length === 1 ? sources[0] : undefined,
+      sources,
+    );
+  }
+  async function completePrimary(
+    result: Dataset,
+    reused = false,
+    signal?: AbortSignal,
+  ) {
+    if (!secondary) {
+      await onComplete(result, reused);
+      return;
+    }
+    setPrimary(result);
+    setAuxDone(false);
+    onComplete(result, reused, undefined, true);
+    setAuxStatus("Principal disponível. Carregando auxiliar…");
+    try {
+      if (!selectedAuxInterval)
+        throw new Error("Selecione um intervalo auxiliar menor e compatível.");
+      const first = result.first_open_time_ms;
+      const last =
+        result.last_open_time_ms +
+        intervals[result.interval] -
+        auxiliaryDuration;
+      const existing = await allPages<Dataset>(
+        "/datasets",
+        signal,
+        (d) => d.id,
+      );
+      const candidate = (mode === "binance" ? existing : [])
+        .filter(
+          (d) =>
+            d.symbol === result.symbol &&
+            d.interval === selectedAuxInterval &&
+            d.first_open_time_ms <= first &&
+            d.last_open_time_ms >= last,
+        )
+        .sort(
+          (a, b) => a.candle_count - b.candle_count || a.id.localeCompare(b.id),
+        )[0];
+      const auxiliary =
+        candidate ??
+        (mode === "binance"
+          ? await api.binance(
+              binanceInput(
+                result.symbol,
+                selectedAuxInterval,
+                new Date(first).toISOString().slice(0, 19),
+                new Date(last).toISOString().slice(0, 19),
+                limit,
+              ),
+              signal,
+            )
+          : auxFile
+            ? await api.upload(
+                auxFile,
+                result.symbol,
+                selectedAuxInterval,
+                signal,
+              )
+            : (() => {
+                throw new Error("Selecione o arquivo JSON auxiliar.");
+              })());
+      await request(visualSourcesPath(result.id), {
+        method: "POST",
+        body: JSON.stringify({
+          dataset_id: auxiliary.id,
+          reused: existing.some((item) => item.id === auxiliary.id),
+        }),
+        signal,
+      });
+      if (signal?.aborted) return;
+      setAuxStatus("Principal e auxiliar disponíveis. Vínculo visual salvo.");
+      setAuxDone(true);
+      onComplete(result, reused, auxiliary.id, false, auxiliary);
+    } catch (error) {
+      if (!signal?.aborted)
+        setAuxStatus(
+          "Falha parcial: principal preservado; auxiliar indisponível. Corrija o problema e tente somente o auxiliar.",
+        );
+      throw error;
+    }
+  }
+  function markAuxiliaryPending() {
+    setAuxDone(false);
+    setError(undefined);
+    if (primary) {
+      setAuxStatus(
+        "Principal preservado; alterações auxiliares ainda não carregadas.",
+      );
+      onComplete(primary, true, undefined, true);
+    }
+  }
   const overLimit =
     estimated !== undefined &&
     acquisitionLimits !== undefined &&
@@ -102,18 +269,32 @@ export function CandleAcquisitionForm({
     event.stopPropagation();
     await load();
   }
-  async function load(force = false) {
-    if (submitting.current) return;
+  async function load(force = false, reused?: Dataset) {
+    if (submitting.current || existingPrimary) return;
     submitting.current = true;
     const controller = new AbortController();
     active.current = controller;
     setError(undefined);
     setBusy(true);
     onBusyChange?.(true);
-    onStart?.();
+    if (!primary) onStart?.();
     try {
+      if (reused) {
+        setReuseCandidate(undefined);
+        if (allowSecondary)
+          await loadExistingPrimary(reused, controller.signal);
+        else await completePrimary(reused, true, controller.signal);
+        return;
+      }
+      if (primary && secondary) {
+        await completePrimary(primary, true, controller.signal);
+        return;
+      }
       if (!actualSymbol || !actualInterval)
         throw new Error("Selecione símbolo e intervalo.");
+      const available = allowSecondary
+        ? await allPages<Dataset>("/datasets", controller.signal, (d) => d.id)
+        : existingDatasets;
       if (mode === "binance" && !force && start && end) {
         const input = binanceInput(
           actualSymbol,
@@ -122,7 +303,20 @@ export function CandleAcquisitionForm({
           end,
           limit,
         );
-        const candidate = existingDatasets
+        const exact = allowSecondary
+          ? available.find(
+              (item) =>
+                item.symbol === actualSymbol &&
+                item.interval === actualInterval &&
+                item.first_open_time_ms === Date.parse(input.startTime!) &&
+                item.last_open_time_ms === Date.parse(input.endTime!),
+            )
+          : undefined;
+        if (exact) {
+          await loadExistingPrimary(exact, controller.signal);
+          return;
+        }
+        const candidate = available
           .filter(
             (item) =>
               item.symbol === actualSymbol &&
@@ -156,11 +350,12 @@ export function CandleAcquisitionForm({
             : (() => {
                 throw new Error("Selecione um arquivo JSON.");
               })();
-      if (!controller.signal.aborted)
-        onComplete(
-          result,
-          existingDatasets.some((item) => item.id === result.id),
-        );
+      if (!controller.signal.aborted) {
+        const reused = available.some((item) => item.id === result.id);
+        if (allowSecondary && reused)
+          await loadExistingPrimary(result, controller.signal);
+        else await completePrimary(result, reused, controller.signal);
+      }
     } catch (err) {
       if (!controller.signal.aborted) setError(err);
     } finally {
@@ -181,105 +376,234 @@ export function CandleAcquisitionForm({
       </p>
     );
   return (
-    <form className="panel form" onSubmit={submit} aria-busy={busy}>
-      <label>
-        Símbolo *
-        <select
-          value={actualSymbol}
-          disabled={!!preset}
-          onChange={(e) => setSymbol(e.target.value)}
-          required
-        >
-          {instruments.map((i) => (
-            <option key={i.symbol} value={i.symbol}>
-              {i.base_asset}/{i.quote_asset}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        Intervalo *
-        <select
-          value={actualInterval}
-          disabled={!!preset}
-          onChange={(e) => setInterval(e.target.value)}
-          required
-        >
-          {instrument?.intervals.map((i) => <option key={i}>{i}</option>)}
-        </select>
-      </label>
-      {mode === "binance" ? (
-        <>
-          <div className="field-grid">
-            <label>
-              Início (UTC)
-              <input
-                type="datetime-local"
-                step="1"
-                value={start}
-                required={!!preset}
-                onChange={(e) => setStart(e.target.value)}
-              />
-            </label>
-            <label>
-              Fim (UTC)
-              <input
-                type="datetime-local"
-                step="1"
-                value={end}
-                required={!!preset}
-                onChange={(e) => setEnd(e.target.value)}
-              />
-            </label>
-          </div>
+    <form
+      className="panel form candle-acquisition-form"
+      onSubmit={submit}
+      aria-busy={busy}
+    >
+      <fieldset disabled={busy || !!primary} className="acquisition-fields">
+        {allowSecondary && <legend>Candles principais</legend>}
+        <div className="field-grid acquisition-instrument-fields">
           <label>
-            Limite por requisição
-            <input
-              type="number"
-              min="1"
-              max={acquisitionLimits?.max_per_request ?? 1000}
-              step="1"
-              placeholder="Opcional"
-              value={limit}
-              onChange={(e) => setLimit(e.target.value)}
-            />
+            Símbolo *
+            <select
+              value={actualSymbol}
+              disabled={!!preset}
+              onChange={(e) => setSymbol(e.target.value)}
+              required
+            >
+              {instruments.map((i) => (
+                <option key={i.symbol} value={i.symbol}>
+                  {i.base_asset}/{i.quote_asset}
+                </option>
+              ))}
+            </select>
           </label>
-          <p className="muted">
-            {preset
-              ? `O ativo e o intervalo de ${preset.interval} seguem os requisitos do indicador. As datas UTC já cobrem o período necessário. O período completo é buscado em páginas; o limite define o tamanho de cada requisição.`
-              : "Somente símbolo e intervalo são obrigatórios. Datas em UTC consideram a abertura dos candles. Sem datas, serão buscados os mais recentes; limite padrão de até 500."}
+          <label>
+            Intervalo *
+            <select
+              value={actualInterval}
+              disabled={!!preset}
+              onChange={(e) => setInterval(e.target.value)}
+              required
+            >
+              {instrument?.intervals.map((i) => <option key={i}>{i}</option>)}
+            </select>
+          </label>
+        </div>
+        {mode === "binance" ? (
+          <>
+            <div className="field-grid">
+              <label>
+                Início (UTC)
+                <input
+                  type="datetime-local"
+                  step="1"
+                  value={start}
+                  required={!!preset}
+                  onChange={(e) => setStart(e.target.value)}
+                />
+              </label>
+              <label>
+                Fim (UTC)
+                <input
+                  type="datetime-local"
+                  step="1"
+                  value={end}
+                  required={!!preset}
+                  onChange={(e) => setEnd(e.target.value)}
+                />
+              </label>
+            </div>
+            <div className="acquisition-search-settings">
+              <label>
+                Limite por requisição
+                <input
+                  type="number"
+                  min="1"
+                  max={acquisitionLimits?.max_per_request ?? 1000}
+                  step="1"
+                  placeholder="Opcional"
+                  value={limit}
+                  onChange={(e) => setLimit(e.target.value)}
+                />
+              </label>
+              <p className="muted">
+                {preset
+                  ? `O ativo e o intervalo de ${preset.interval} seguem os requisitos do indicador. As datas UTC já cobrem o período necessário. O período completo é buscado em páginas; o limite define o tamanho de cada requisição.`
+                  : "Datas em UTC referem-se à abertura dos candles. Sem datas, a busca retorna os mais recentes (até 500 por padrão)."}
+              </p>
+            </div>
+            {estimated !== undefined && (
+              <p role="status" className="muted" aria-live="polite">
+                Estimativa: {estimated.toLocaleString("pt-BR")} candles
+                {acquisitionLimits
+                  ? ` · Limite total: ${acquisitionLimits.max_candles.toLocaleString("pt-BR")}`
+                  : ""}
+                .
+              </p>
+            )}
+            {limitMessage && (
+              <p role="alert" className="negative">
+                {limitMessage}
+                {compatibleSource &&
+                  " Uma fonte já carregada pode ser reutilizada sem novo download."}
+              </p>
+            )}
+          </>
+        ) : (
+          <label className="upload">
+            Arquivo JSON *
+            <Icon name="json" standalone className="upload-icon" />
+            <input
+              type="file"
+              accept=".json,application/json"
+              required
+              onChange={(e) => setFile(e.target.files?.[0])}
+            />
+            <span className="muted">
+              Arquivo original de candles Binance, com os 12 campos por linha.
+            </span>
+          </label>
+        )}
+      </fieldset>
+      {allowSecondary && (
+        <fieldset
+          disabled={busy || existingPrimary}
+          className="acquisition-secondary acquisition-fields"
+        >
+          <label className="acquisition-toggle">
+            <input
+              type="checkbox"
+              checked={secondary}
+              disabled={!compatibleIntervals.length}
+              aria-describedby={auxiliaryHelpId}
+              onChange={(e) => {
+                setSecondary(e.target.checked);
+                if (!e.target.checked && primary) {
+                  onComplete(primary, true);
+                  setPrimary(undefined);
+                  setAuxStatus("");
+                }
+              }}
+            />{" "}
+            Carregar candles para o gráfico secundário
+          </label>
+          <p className="muted acquisition-secondary-help" id={auxiliaryHelpId}>
+            {compatibleIntervals.length
+              ? "Use candles menores para visualizar os sinais, sem recalculá-los."
+              : `O intervalo principal de ${actualInterval} não possui uma resolução auxiliar disponível. Escolha um intervalo principal maior para habilitar esta opção.`}
           </p>
-          {estimated !== undefined && (
-            <p role="status" className="muted" aria-live="polite">
-              Estimativa: {estimated.toLocaleString("pt-BR")} candles
-              {acquisitionLimits
-                ? ` · Limite total: ${acquisitionLimits.max_candles.toLocaleString("pt-BR")}`
-                : ""}
-              .
-            </p>
-          )}
-          {limitMessage && (
-            <p role="alert" className="negative">
-              {limitMessage}
-              {compatibleSource &&
-                " Uma fonte já carregada pode ser reutilizada sem novo download."}
-            </p>
-          )}
-        </>
-      ) : (
-        <label className="upload">
-          Arquivo JSON *
-          <Icon name="json" standalone className="upload-icon" />
-          <input
-            type="file"
-            accept=".json,application/json"
-            required
-            onChange={(e) => setFile(e.target.files?.[0])}
-          />
-          <span className="muted">
-            Arquivo original de candles Binance, com os 12 campos por linha.
-          </span>
-        </label>
+          {existingPrimary
+            ? savedSources.length > 0 && (
+                <div className="acquisition-secondary-options">
+                  <h3>Candles secundários cadastrados</h3>
+                  {savedSources.map((source) => (
+                    <section
+                      key={source.id}
+                      aria-label={`Secundário cadastrado ${datasetName(source)}`}
+                    >
+                      <p>
+                        <strong>
+                          {source.base_asset}/{source.quote_asset} ·{" "}
+                          {source.interval}
+                        </strong>{" "}
+                        · {source.candle_count.toLocaleString("pt-BR")} candles
+                      </p>
+                      <p>{datasetName(source)}</p>
+                      <p className="muted">
+                        {utc(source.first_open_time_ms)} —{" "}
+                        {utc(source.last_open_time_ms)} (UTC)
+                      </p>
+                    </section>
+                  ))}
+                </div>
+              )
+            : secondary &&
+              !!selectedAuxInterval && (
+                <div className="acquisition-secondary-options">
+                  <label>
+                    Intervalo dos candles auxiliares
+                    <select
+                      value={selectedAuxInterval}
+                      required
+                      onChange={(e) => {
+                        setAuxInterval(e.target.value);
+                        markAuxiliaryPending();
+                      }}
+                    >
+                      {!compatibleIntervals.length && (
+                        <option value="">Sem intervalo menor compatível</option>
+                      )}
+                      {compatibleIntervals.map((i) => (
+                        <option key={i}>{i}</option>
+                      ))}
+                    </select>
+                  </label>
+                  {auxiliaryCount !== undefined && auxiliaryCount > 0 && (
+                    <p role="status">
+                      {primary ? "Cobertura efetiva" : "Estimativa preliminar"}:{" "}
+                      {utc(coverageStart)} — {utc(coverageEnd - 1)} UTC ·{" "}
+                      {auxiliaryCount.toLocaleString("pt-BR")} candles
+                      auxiliares.
+                    </p>
+                  )}
+                  {auxiliaryCount !== undefined &&
+                    acquisitionLimits &&
+                    auxiliaryCount > acquisitionLimits.max_candles && (
+                      <p role="alert">
+                        A cobertura auxiliar excede o limite de{" "}
+                        {acquisitionLimits.max_candles.toLocaleString("pt-BR")}{" "}
+                        candles por aquisição. Use um intervalo auxiliar maior
+                        ou uma fonte existente compatível.
+                      </p>
+                    )}
+                  {mode === "json" && (
+                    <label>
+                      Arquivo JSON auxiliar *
+                      <input
+                        type="file"
+                        accept=".json,application/json"
+                        required
+                        onChange={(e) => {
+                          setAuxFile(e.target.files?.[0]);
+                          markAuxiliaryPending();
+                        }}
+                      />
+                    </label>
+                  )}
+                  <p className="muted">
+                    Ativo compartilhado: {actualSymbol}. O período final será
+                    calculado dos candles principais carregados.
+                  </p>
+                </div>
+              )}
+        </fieldset>
+      )}
+      {auxStatus && (
+        <p role="status" aria-live="polite">
+          {auxStatus}
+        </p>
       )}
       {error != null && <ErrorNotice error={error} />}
       {reuseCandidate && (
@@ -306,12 +630,7 @@ export function CandleAcquisitionForm({
               className="primary"
               disabled={busy}
               onClick={() => {
-                setError(undefined);
-                try {
-                  onComplete(reuseCandidate, true);
-                } catch (error) {
-                  setError(error);
-                }
+                void load(false, reuseCandidate);
               }}
             >
               Usar fonte existente
@@ -330,10 +649,13 @@ export function CandleAcquisitionForm({
         className="primary"
         disabled={
           busy ||
+          existingPrimary ||
+          auxDone ||
+          (secondary && !selectedAuxInterval) ||
           !!reuseCandidate ||
           !actualSymbol ||
           !actualInterval ||
-          (overLimit && !compatibleSource)
+          (!primary && overLimit && !compatibleSource)
         }
         aria-busy={busy}
       >
@@ -342,11 +664,37 @@ export function CandleAcquisitionForm({
           spin={busy}
         />
         {busy
-          ? "Aguarde…"
-          : mode === "binance"
-            ? "Buscar candles"
-            : "Importar candles"}
+          ? secondary && primary
+            ? "Carregando auxiliar…"
+            : secondary
+              ? "Carregando principal…"
+              : "Aguarde…"
+          : existingPrimary
+            ? "Conjunto já cadastrado"
+            : primary && secondary
+              ? "Tentar novamente somente o auxiliar"
+              : mode === "binance"
+                ? "Buscar candles"
+                : "Importar candles"}
       </button>
+      {primary && (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => {
+            setPrimary(undefined);
+            setExistingPrimary(false);
+            setSavedSources([]);
+            setSecondary(false);
+            setAuxDone(false);
+            setAuxStatus("");
+            setError(undefined);
+            onStart?.();
+          }}
+        >
+          Iniciar novo carregamento
+        </button>
+      )}
     </form>
   );
 }

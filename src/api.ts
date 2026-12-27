@@ -1,3 +1,4 @@
+import type { SecondarySignals } from "./secondarySignals";
 import type { ExecutionProfile } from "./execution";
 import type { IndicatorSelection } from "./analysis";
 import { findConfigurationUsage } from "./configurationUsage";
@@ -16,8 +17,13 @@ import type {
 export type RunRequest =
   | (Pick<Run, "strategy_id" | "parameters" | "auxiliary_filename"> & {
       execution?: ExecutionProfile;
+      secondary_signals?: SecondarySignals;
     })
-  | { combination_id: string; execution?: ExecutionProfile };
+  | {
+      combination_id: string;
+      execution?: ExecutionProfile;
+      secondary_signals?: SecondarySignals;
+    };
 
 export class ApiError extends Error {
   constructor(
@@ -180,7 +186,10 @@ export const api = {
   datasetSessions: async (id: string, signal?: AbortSignal) =>
     (
       await allPages<Session>("/sessions", signal, (session) => session.id)
-    ).filter((session) => session.dataset_id === id),
+    ).filter(
+      (session) =>
+        session.dataset_id === id || session.visual_dataset_id === id,
+    ),
   deleteDataset: (id: string, signal?: AbortSignal) =>
     request<void>(`/datasets/${encodeURIComponent(id)}`, {
       method: "DELETE",

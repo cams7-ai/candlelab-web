@@ -14,7 +14,7 @@ import { StrategyDetail } from "../components/StrategyDetail";
 import { NewRun } from "../components/NewRun";
 import { Combinations } from "../components/Combinations";
 import type { Run, Strategy } from "../types";
-import { session } from "../mocks/fixtures";
+import { candles, dataset, session } from "../mocks/fixtures";
 import { server } from "./setup";
 
 async function editor() {
@@ -26,6 +26,38 @@ async function editor() {
   return screen.getByRole("region", {
     name: "Nova configuração personalizada",
   });
+}
+
+async function importLearningSource(raw: string, filename = "previsoes.json") {
+  const open = await screen.findByRole("button", { name: /Carregar fonte/ });
+  await waitFor(() => expect(open).toBeEnabled());
+  await userEvent.click(open);
+  const modal = screen.getByRole("dialog", {
+    name: "Carregar Machine Learning",
+  });
+  const dialog = within(modal);
+  const reference = dialog.getByLabelText(
+    "Candles de referência do Machine Learning",
+  ) as HTMLSelectElement;
+  await waitFor(() =>
+    expect(
+      Array.from(reference.options).some(
+        (option) => option.value === dataset.id,
+      ),
+    ).toBe(true),
+  );
+  await userEvent.selectOptions(reference, dataset.id);
+  await userEvent.click(dialog.getByRole("button", { name: "Enviar JSON" }));
+  const file = new File([raw], filename, { type: "application/json" });
+  Object.defineProperty(file, "text", { value: async () => raw });
+  await userEvent.upload(
+    dialog.getByLabelText("Arquivo de observações JSON"),
+    file,
+  );
+  await userEvent.click(
+    dialog.getByRole("button", { name: "Selecionar fonte" }),
+  );
+  return dialog;
 }
 
 it("cria, reabre e edita parâmetros sem alterar o catálogo ou o snapshot de execuções", async () => {
@@ -186,13 +218,11 @@ it("cancela a edição sem criar um cadastro e valida JSON auxiliar", async () =
     />,
   );
   const form = await editor();
-  fireEvent.change(within(form).getByLabelText("Dados auxiliares JSON"), {
-    target: { value: "{" },
-  });
+  const dialog = await importLearningSource("{");
+  expect(await screen.findByRole("alert")).toHaveTextContent(/JSON/i);
   await userEvent.click(
-    within(form).getByRole("button", { name: "Salvar configuração" }),
+    dialog.getByRole("button", { name: "Fechar carregamento de observações" }),
   );
-  expect(await screen.findByRole("alert")).toHaveTextContent("JSON inválido");
   await userEvent.click(
     within(form).getByRole("button", { name: "Cancelar edição" }),
   );
@@ -306,18 +336,17 @@ it("preserva o nome do arquivo auxiliar importado na configuração personalizad
     />,
   );
   const form = await editor();
-  const raw =
-    '[{"open_time_ms":60000,"probability":"0.7","trained_until_ms":0,"model_id":"modelo"}]';
-  const file = new File([raw], "previsoes.json", { type: "application/json" });
-  Object.defineProperty(file, "text", { value: async () => raw });
-  await userEvent.upload(
-    within(form).getByLabelText("Importar dados auxiliares JSON"),
-    file,
+  const raw = JSON.stringify(
+    candles.map((candle) => ({
+      open_time_ms: candle.open_time_ms,
+      probability: "0.7",
+      trained_until_ms: 0,
+      model_id: "modelo",
+    })),
   );
+  await importLearningSource(raw);
   await waitFor(() =>
-    expect(within(form).getByLabelText("Dados auxiliares JSON")).toHaveValue(
-      raw,
-    ),
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
   );
   await userEvent.click(
     within(form).getByRole("button", { name: "Salvar configuração" }),

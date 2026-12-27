@@ -1,3 +1,4 @@
+import { ListDetails } from "./ListDetails";
 import { CombinationSummary } from "./CombinationSummary";
 import { parameterLabel } from "../utils";
 import { Icon, type IconName } from "./Icon";
@@ -556,51 +557,63 @@ export function StrategyPicker(props: PickerProps) {
                             >
                               <Icon name="expand" standalone />
                             </summary>
-                            <p className="muted">
-                              Identificador: <code>{option.identifier}</code>
-                            </p>
-                            {savedOnly &&
-                              openDetails.includes(option.key) &&
-                              option.saved && (
-                                <CombinationSummary
-                                  combination={option.saved}
-                                  strategies={strategies}
-                                />
-                              )}
-                            {!savedOnly &&
-                            option.strategy?.components?.length ? (
-                              <ul aria-label={`Componentes de ${option.name}`}>
-                                {option.strategy.components.map((component) => (
-                                  <li key={component.strategy_id}>
-                                    {strategies.find(
-                                      (item) =>
-                                        item.id === component.strategy_id,
-                                    )?.name ?? component.strategy_id}
-                                    {" · "}
-                                    {component.role === "filter"
-                                      ? "Filtro de compra"
-                                      : component.role === "exit"
-                                        ? "Saída"
-                                        : "Sinal"}
-                                  </li>
-                                ))}
-                              </ul>
-                            ) : null}
-                            {!savedOnly &&
-                              option.member.combination?.kind === "custom" && (
-                                <p className="muted">
-                                  Compra:{" "}
-                                  {option.member.combination.buy_rule === "all"
-                                    ? "Todas"
-                                    : "Qualquer uma"}{" "}
-                                  · Venda:{" "}
-                                  {option.member.combination.sell_rule === "all"
-                                    ? "Todas"
-                                    : "Qualquer uma"}{" "}
-                                  · {option.member.combination.members.length}{" "}
-                                  membros
-                                </p>
-                              )}
+                            <ListDetails
+                              title={`Informações de ${option.name}`}
+                              identifier={option.identifier}
+                            >
+                              <p className="muted">
+                                Identificador: <code>{option.identifier}</code>
+                              </p>
+                              {savedOnly &&
+                                openDetails.includes(option.key) &&
+                                option.saved && (
+                                  <CombinationSummary
+                                    combination={option.saved}
+                                    strategies={strategies}
+                                  />
+                                )}
+                              {!savedOnly &&
+                              option.strategy?.components?.length ? (
+                                <ul
+                                  aria-label={`Componentes de ${option.name}`}
+                                >
+                                  {option.strategy.components.map(
+                                    (component) => (
+                                      <li key={component.strategy_id}>
+                                        {strategies.find(
+                                          (item) =>
+                                            item.id === component.strategy_id,
+                                        )?.name ?? component.strategy_id}
+                                        {" · "}
+                                        {component.role === "filter"
+                                          ? "Filtro de compra"
+                                          : component.role === "exit"
+                                            ? "Saída"
+                                            : "Sinal"}
+                                      </li>
+                                    ),
+                                  )}
+                                </ul>
+                              ) : null}
+                              {!savedOnly &&
+                                option.member.combination?.kind ===
+                                  "custom" && (
+                                  <p className="muted">
+                                    Compra:{" "}
+                                    {option.member.combination.buy_rule ===
+                                    "all"
+                                      ? "Todas"
+                                      : "Qualquer uma"}{" "}
+                                    · Venda:{" "}
+                                    {option.member.combination.sell_rule ===
+                                    "all"
+                                      ? "Todas"
+                                      : "Qualquer uma"}{" "}
+                                    · {option.member.combination.members.length}{" "}
+                                    membros
+                                  </p>
+                                )}
+                            </ListDetails>
                           </details>
                         </div>
                       </div>

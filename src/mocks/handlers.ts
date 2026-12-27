@@ -68,7 +68,75 @@ function auxiliaryMembers(
   );
 }
 
+import { aggregateVisualCandles, visualIntervals } from "../visualCandles";
+import { secondaryIntervals } from "../candleIntervals";
+function validVisualSource(
+  main: Dataset | undefined,
+  aux: Dataset | undefined,
+) {
+  if (!main || !aux) return false;
+  const duration = visualIntervals[aux.interval];
+  const primary = visualIntervals[main.interval];
+  const rows = store.candles[aux.id] ?? [];
+  return (
+    main.symbol === aux.symbol &&
+    secondaryIntervals.some((interval) => interval === aux.interval) &&
+    duration < primary &&
+    primary % duration === 0 &&
+    !!aggregateVisualCandles(rows, duration, duration).length &&
+    rows[0].open_time_ms <= main.first_open_time_ms &&
+    rows.at(-1)!.close_time_ms >= main.last_open_time_ms + primary - 1
+  );
+}
+function secondaryUsage(id: string) {
+  const sessions = store.sessions.filter(
+    (s) => s.dataset_id === id || s.visual_dataset_id === id,
+  );
+  return {
+    runs: store.runs
+      .filter((run) => {
+        if (
+          sessions.some((s) => s.id === run.session_id) ||
+          run.dataset_snapshot?.id === id ||
+          run.policy?.intrabar_dataset_id === id
+        )
+          return true;
+        const snapshots = JSON.parse(run.policy?.analysis_sources ?? "{}");
+        return Object.values(snapshots).some((sources) =>
+          Object.values(sources as Record<string, { id: string }>).some(
+            (source) => source.id === id,
+          ),
+        );
+      })
+      .map(({ id, session_id, status }) => ({ id, session_id, status })),
+    primary_sessions: sessions
+      .filter((s) => s.dataset_id === id)
+      .map(({ id, name }) => ({ id, name })),
+  };
+}
+function visualLinkUsage(mainId: string, auxiliaryId: string) {
+  const link = store.visualSources.find(
+    (item) => item.mainId === mainId && item.auxiliaryId === auxiliaryId,
+  )!;
+  const main = store.datasets.find((item) => item.id === mainId)!;
+  const auxiliary = store.datasets.find((item) => item.id === auxiliaryId)!;
+  const wider =
+    auxiliary.first_open_time_ms < main.first_open_time_ms ||
+    auxiliary.last_open_time_ms + visualIntervals[auxiliary.interval] >
+      main.last_open_time_ms + visualIntervals[main.interval];
+  const reused = link.reused ?? (wider ? true : null);
+  const shared = store.visualSources.some(
+    (item) => item.auxiliaryId === auxiliaryId && item.mainId !== mainId,
+  );
+  return {
+    ...secondaryUsage(auxiliaryId),
+    reused,
+    shared,
+    unlink_only: reused !== false || shared,
+  };
+}
 interface Store {
+  visualSources: { mainId: string; auxiliaryId: string; reused?: boolean }[];
   externalSources: StoredSource[];
   combinations: StrategyCombination[];
   datasets: Dataset[];
@@ -80,6 +148,7 @@ interface Store {
 const storageKey = "candlelab-demo-v1";
 function seed(): Store {
   return structuredClone({
+    visualSources: [],
     combinations: [],
     externalSources: [],
     datasets: [dataset],
@@ -538,8 +607,7 @@ export const handlers = [
           422,
           "A fonte de demonstração aceita sessões com até 100000 candles.",
         );
-      const duration =
-        { "1m": 60000, "5m": 300000, "1h": 3600000 }[main.interval] ?? 300000;
+      const duration = visualIntervals[main.interval] ?? 300000;
       const rows = Array.from({ length: main.candle_count }, (_, i) => ({
         observed_at_ms: main.first_open_time_ms + i * duration,
         quantity: String(12500 + (i % 4) * 25),
@@ -573,20 +641,20 @@ export const handlers = [
       acquisition_limits: {
         max_candles: 300000,
         max_per_request: 1000,
-        interval_ms: { "1m": 60000, "5m": 300000, "1h": 3600000 },
+        interval_ms: visualIntervals,
       },
       items: [
         {
           symbol: "BTCUSDT",
           base_asset: "BTC",
           quote_asset: "USDT",
-          intervals: ["5m", "1m", "1h"],
+          intervals: ["5m", "1m", "3m", "15m", "30m", "1h"],
         },
         {
           symbol: "ETHUSDT",
           base_asset: "ETH",
           quote_asset: "USDT",
-          intervals: ["5m", "1m", "1h"],
+          intervals: ["5m", "1m", "3m", "15m", "30m", "1h"],
         },
       ],
     }),
@@ -635,7 +703,24 @@ export const handlers = [
       ? HttpResponse.json({ ...definition, combinable: combinable(definition) })
       : error(422, "Estratégia desconhecida.");
   }),
-  http.get(base + "/datasets", ({ request }) => page(store.datasets, request)),
+  http.get(base + "/datasets", ({ request }) => {
+    if (new URL(request.url).searchParams.get("include_links") !== "true")
+      return page(store.datasets, request);
+    const published = new Set(store.datasets.map((d) => d.id));
+    const links = store.visualSources.filter(
+      (link) => published.has(link.mainId) && published.has(link.auxiliaryId),
+    );
+    return page(
+      store.datasets.map((dataset) => ({
+        ...dataset,
+        secondary_source_ids: links
+          .filter((link) => link.mainId === dataset.id)
+          .map((link) => link.auxiliaryId),
+        is_secondary: links.some((link) => link.auxiliaryId === dataset.id),
+      })),
+      request,
+    );
+  }),
   http.post(base + "/datasets/binance", async ({ request }) => {
     const body = (await request.json()) as BinanceInput;
     if (
@@ -646,10 +731,7 @@ export const handlers = [
     )
       return error(422, "Consulta inválida.", { field: "limit" });
     const durations: Record<string, number> = {
-      "1m": 60000,
-      "5m": 300000,
-      "15m": 900000,
-      "1h": 3600000,
+      ...visualIntervals,
       "1d": 86400000,
     };
     const step = durations[body.interval] ?? 300000;
@@ -732,15 +814,116 @@ export const handlers = [
       });
     }
   }),
+  http.get(base + "/datasets/:id/visual-sources", ({ params }) =>
+    HttpResponse.json({
+      items: store.datasets.filter((d) =>
+        store.visualSources.some(
+          (s) => s.mainId === params.id && s.auxiliaryId === d.id,
+        ),
+      ),
+    }),
+  ),
+  http.post(
+    base + "/datasets/:id/visual-sources",
+    async ({ params, request }) => {
+      const body = (await request.json()) as {
+        dataset_id: string;
+        reused?: boolean;
+      };
+      const main = store.datasets.find((d) => d.id === params.id);
+      const auxiliary = store.datasets.find((d) => d.id === body.dataset_id);
+      if (!validVisualSource(main, auxiliary))
+        return error(
+          422,
+          "Conjuntos visuais incompatíveis ou cobertura incompleta.",
+          { field: "visual_dataset_id" },
+        );
+      if (
+        !store.visualSources.some(
+          (s) => s.mainId === params.id && s.auxiliaryId === body.dataset_id,
+        )
+      )
+        store.visualSources.push({
+          mainId: String(params.id),
+          auxiliaryId: body.dataset_id,
+          reused:
+            body.reused ??
+            (auxiliary!.first_open_time_ms < main!.first_open_time_ms ||
+              auxiliary!.last_open_time_ms +
+                visualIntervals[auxiliary!.interval] >
+                main!.last_open_time_ms + visualIntervals[main!.interval]),
+        });
+      save();
+      return HttpResponse.json(auxiliary);
+    },
+  ),
   http.get(base + "/datasets/:id", ({ params }) => {
     const d = store.datasets.find((d) => d.id === params.id);
     return d ? HttpResponse.json(d) : error(404, "Conjunto não encontrado.");
   }),
+  http.get(
+    base + "/datasets/:id/visual-sources/:auxiliary/usage",
+    ({ params }) => {
+      if (
+        !store.visualSources.some(
+          (s) => s.mainId === params.id && s.auxiliaryId === params.auxiliary,
+        )
+      )
+        return error(404, "Vínculo secundário não encontrado.");
+      return HttpResponse.json(
+        visualLinkUsage(String(params.id), String(params.auxiliary)),
+      );
+    },
+  ),
+  http.delete(
+    base + "/datasets/:id/visual-sources/:auxiliary",
+    ({ params }) => {
+      if (
+        !store.visualSources.some(
+          (s) => s.mainId === params.id && s.auxiliaryId === params.auxiliary,
+        )
+      )
+        return error(404, "Vínculo secundário não encontrado.");
+      const usage = visualLinkUsage(
+        String(params.id),
+        String(params.auxiliary),
+      );
+      if (usage.unlink_only) {
+        store.visualSources = store.visualSources.filter(
+          (item) =>
+            !(
+              item.mainId === params.id && item.auxiliaryId === params.auxiliary
+            ),
+        );
+        save();
+        return new HttpResponse(null, { status: 204 });
+      }
+      if (usage.runs.length || usage.primary_sessions.length)
+        return error(
+          409,
+          "Este conjunto possui processamentos ou sessões principais vinculadas.",
+        );
+      store.sessions.forEach((s) => {
+        if (s.visual_dataset_id === params.auxiliary)
+          s.visual_dataset_id = null;
+      });
+      store.datasets = store.datasets.filter((d) => d.id !== params.auxiliary);
+      delete store.candles[String(params.auxiliary)];
+      store.visualSources = store.visualSources.filter(
+        (s) =>
+          s.mainId !== params.auxiliary && s.auxiliaryId !== params.auxiliary,
+      );
+      save();
+      return new HttpResponse(null, { status: 204 });
+    },
+  ),
   http.delete(base + "/datasets/:id", ({ params }) => {
     if (!store.datasets.some((d) => d.id === params.id))
       return error(404, "Conjunto não encontrado.");
     const sessions = store.sessions.filter(
-      (session) => session.dataset_id === params.id,
+      (session) =>
+        session.dataset_id === params.id ||
+        session.visual_dataset_id === params.id,
     );
     if (sessions.length)
       return HttpResponse.json(
@@ -761,6 +944,9 @@ export const handlers = [
       );
     store.datasets = store.datasets.filter((d) => d.id !== params.id);
     delete store.candles[String(params.id)];
+    store.visualSources = store.visualSources.filter(
+      (s) => s.mainId !== params.id && s.auxiliaryId !== params.id,
+    );
     save();
     return new HttpResponse(null, { status: 204 });
   }),
@@ -861,6 +1047,16 @@ export const handlers = [
     const body = (await request.json()) as Omit<Session, "id">;
     if (!store.datasets.some((d) => d.id === body.dataset_id))
       return error(422, "Conjunto inexistente.", { field: "dataset_id" });
+    if (
+      body.visual_dataset_id &&
+      !validVisualSource(
+        store.datasets.find((d) => d.id === body.dataset_id),
+        store.datasets.find((d) => d.id === body.visual_dataset_id),
+      )
+    )
+      return error(422, "Fonte visual incompatível.", {
+        field: "visual_dataset_id",
+      });
     const s = { ...body, id: crypto.randomUUID() };
     store.sessions.push(s);
     save();
@@ -994,6 +1190,12 @@ export const handlers = [
     const incoming = (await request.json()) as Partial<Run> & {
       combination_id?: string;
     };
+    if ((incoming as { secondary_signals?: unknown }).secondary_signals) {
+      return error(
+        503,
+        "Sinais com relógio secundário exigem API e worker conectados. A demonstração não simula esse modo.",
+      );
+    }
     let combination: StrategyCombination | undefined;
     if (incoming.combination_id) {
       if (

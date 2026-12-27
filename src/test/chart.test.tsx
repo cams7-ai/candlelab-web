@@ -2,7 +2,8 @@ import { useState } from "react";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { vi, it, expect } from "vitest";
 import { candles, makeSeries, runs } from "../mocks/fixtures";
-import { createChart } from "lightweight-charts";
+import { createChart, type LogicalRange } from "lightweight-charts";
+import { saveChartRange } from "../chartViewState";
 const mocks = vi.hoisted(() => {
   const series = () => ({
     setData: vi.fn(),
@@ -320,7 +321,7 @@ it("sobrepõe indicadores às barras de volume com escalas próprias para BTC e 
   const legend = screen.getByRole("group", {
     name: "Legenda do painel de volume",
   });
-  expect(legend).toHaveTextContent(
+  expect(legend).not.toHaveTextContent(
     "Volume por candle · ativo base · eixo direito",
   );
   expect(legend).toHaveTextContent(
@@ -1181,237 +1182,41 @@ it("mantém as séries da tabela sazonal fora dos painéis numéricos do gráfic
   expect(mocks.lines.length - before).toBe(0);
 });
 
-it("atualiza a média pelo viewport sem recriar o gráfico e oculta a linha ao desmarcar", () => {
-  mocks.timeScale.getVisibleLogicalRange.mockReturnValue({ from: 0, to: 1 });
-  const source = [
-    { ...candles[0], close: "1" },
-    { ...candles[1], close: "3" },
-    { ...candles[2], close: "8" },
-  ];
-  render(
-    <Chart
-      candles={source}
-      indicators={[]}
-      events={[]}
-      equity={[]}
-      signals={false}
-      fills={false}
-    />,
-  );
-  const before = mocks.chart.addSeries.mock.calls.length;
-  openChartOptions();
-  fireEvent.click(
-    screen.getByRole("checkbox", {
-      name: "Mostrar média dos fechamentos visíveis",
-    }),
-  );
-  expect(screen.getByLabelText("Resumo da média visível")).toHaveAttribute(
-    "data-mean",
-    "2",
-  );
-  const line = mocks.price.createPriceLine.mock.results.at(-1)!.value;
-  mocks.timeScale.getVisibleLogicalRange.mockReturnValue({ from: 1, to: 2 });
-  act(() =>
-    mocks.timeScale.subscribeVisibleLogicalRangeChange.mock.calls.at(-1)![0](),
-  );
-  expect(screen.getByLabelText("Resumo da média visível")).toHaveAttribute(
-    "data-mean",
-    "5.5",
-  );
-  expect(line.applyOptions).toHaveBeenCalledWith(
-    expect.objectContaining({ price: 5.5, lineVisible: true }),
-  );
-  expect(mocks.chart.addSeries.mock.calls.length).toBe(before);
-  openChartOptions();
-  fireEvent.click(
-    screen.getByRole("checkbox", {
-      name: "Mostrar média dos fechamentos visíveis",
-    }),
-  );
-  expect(
-    screen.queryByLabelText("Resumo da média visível"),
-  ).not.toBeInTheDocument();
-  expect(line.applyOptions).toHaveBeenCalledWith({
-    lineVisible: false,
-    axisLabelVisible: false,
-  });
-});
-it("remove a assinatura e a linha de média no descarte e permite selecionar os últimos 240", () => {
-  mocks.timeScale.getVisibleLogicalRange.mockReturnValue({ from: 0, to: 100 });
-  const { unmount } = render(
-    <Chart
-      candles={candles}
-      indicators={[]}
-      events={[]}
-      equity={[]}
-      signals={false}
-      fills={false}
-    />,
-  );
-  openChartOptions();
-  fireEvent.click(
-    screen.getByRole("checkbox", {
-      name: "Mostrar média dos fechamentos visíveis",
-    }),
-  );
-  fireEvent.click(screen.getByRole("button", { name: "Últimos 240 candles" }));
-  expect(mocks.timeScale.setVisibleLogicalRange).toHaveBeenCalledWith({
-    from: 0,
-    to: candles.length - 1,
-  });
-  const callback =
-    mocks.timeScale.subscribeVisibleLogicalRangeChange.mock.calls.at(-1)![0];
-  const line = mocks.price.createPriceLine.mock.results.at(-1)!.value;
-  unmount();
-  expect(
-    mocks.timeScale.unsubscribeVisibleLogicalRangeChange,
-  ).toHaveBeenCalledWith(callback);
-  expect(mocks.price.removePriceLine).toHaveBeenCalledWith(line);
-  const calls = line.applyOptions.mock.calls.length;
-  act(() => callback());
-  expect(line.applyOptions.mock.calls.length).toBe(calls);
-});
-
-it("mantém a média indisponível em fonte vazia e recalcula quando a fonte muda", () => {
-  mocks.timeScale.getVisibleLogicalRange.mockReturnValue({ from: 0, to: 1 });
-  const { rerender } = render(
-    <Chart
-      candles={[]}
-      indicators={[]}
-      events={[]}
-      equity={[]}
-      signals={false}
-      fills={false}
-    />,
-  );
-  openChartOptions();
-  fireEvent.click(
-    screen.getByRole("checkbox", {
-      name: "Mostrar média dos fechamentos visíveis",
-    }),
-  );
-  expect(screen.getByLabelText("Resumo da média visível")).toHaveAttribute(
-    "data-count",
-    "0",
-  );
-  expect(
-    screen.getByRole("button", { name: "Últimos 240 candles" }),
-  ).toBeDisabled();
-  rerender(
-    <Chart
-      candles={[
-        { ...candles[0], close: "1" },
-        { ...candles[1], close: "3" },
-      ]}
-      indicators={[]}
-      events={[]}
-      equity={[]}
-      signals={false}
-      fills={false}
-    />,
-  );
-  expect(screen.getByLabelText("Resumo da média visível")).toHaveAttribute(
-    "data-mean",
-    "2",
-  );
-  rerender(
-    <Chart
-      candles={[
-        { ...candles[0], close: "2" },
-        { ...candles[1], close: "4" },
-      ]}
-      indicators={[]}
-      events={[]}
-      equity={[]}
-      signals={false}
-      fills={false}
-    />,
-  );
-  expect(screen.getByLabelText("Resumo da média visível")).toHaveAttribute(
-    "data-mean",
-    "3",
-  );
-});
-
-it("alterna para Barras de Bollinger sem recriar gráfico ou marcadores e restaura candles", () => {
-  render(
-    <Chart
-      candles={candles}
-      indicators={[]}
-      events={[]}
-      equity={[]}
-      signals={true}
-      fills={true}
-    />,
-  );
-  const before = mocks.chart.addSeries.mock.calls.length,
-    removed = mocks.chart.remove.mock.calls.length,
-    detached = mocks.detach.mock.calls.length;
-  openChartOptions();
-  fireEvent.click(
-    screen.getByRole("checkbox", {
-      name: "Mostrar Barras de Bollinger com pavios largos",
-    }),
-  );
-  const custom = mocks.chart.addCustomSeries.mock.results.at(-1)!.value;
-  expect(custom.setSeriesOrder).toHaveBeenCalledWith(1);
-  expect(custom.setData).toHaveBeenCalledWith(
-    mocks.price.setData.mock.calls.at(-1)![0],
-  );
-  expect(mocks.price.applyOptions).toHaveBeenCalledWith(
-    expect.objectContaining({ upColor: "#00000000", wickVisible: false }),
-  );
-  expect(mocks.chart.addSeries.mock.calls.length).toBe(before);
-  expect(mocks.chart.remove.mock.calls.length).toBe(removed);
-  expect(mocks.detach.mock.calls.length).toBe(detached);
-  fireEvent.click(screen.getByRole("button", { name: "Últimos 60 candles" }));
-  expect(mocks.timeScale.setVisibleLogicalRange).toHaveBeenCalledWith({
-    from: candles.length - 60,
-    to: candles.length - 1,
-  });
-  openChartOptions();
-  fireEvent.click(
-    screen.getByRole("checkbox", {
-      name: "Mostrar Barras de Bollinger com pavios largos",
-    }),
-  );
-  expect(custom.applyOptions).toHaveBeenCalledWith({ visible: false });
-  expect(mocks.price.applyOptions).toHaveBeenCalledWith(
-    expect.objectContaining({ upColor: "#13dfbe", wickVisible: true }),
-  );
-});
-it("alterna caixas UTC sem recriar séries e solta a primitiva ao desmontar", () => {
-  const view = render(
-    <Chart
-      candles={candles}
-      indicators={[]}
-      events={[]}
-      equity={[]}
-      signals={true}
-      fills={true}
-    />,
-  );
-  const count = mocks.chart.addSeries.mock.calls.length,
-    removed = mocks.chart.remove.mock.calls.length;
-  const attached = mocks.price.attachPrimitive.mock.calls.length;
+it("oculta operações pelo controle compartilhado e restaura as escolhas de sinais e execuções", () => {
+  const data = makeSeries(runs[0], candles);
+  function SharedOperationsChart() {
+    const [operationsEnabled, setOperationsEnabled] = useState(true);
+    return (
+      <Chart
+        candles={candles}
+        {...data}
+        run={runs[0]}
+        signals={false}
+        fills
+        operationsEnabled={operationsEnabled}
+        onOperationsEnabledChange={setOperationsEnabled}
+        onSignalsChange={vi.fn()}
+        onFillsChange={vi.fn()}
+      />
+    );
+  }
+  render(<SharedOperationsChart />);
   openChartOptions();
   const toggle = screen.getByRole("checkbox", {
-    name: "Mostrar caixas diárias UTC",
+    name: "Indicadores de compra/venda",
   });
-  expect(
-    screen.queryByLabelText("Resumo das caixas diárias UTC"),
-  ).not.toBeInTheDocument();
   fireEvent.click(toggle);
-  expect(screen.getByText(/Desenho retrospectivo/)).toBeInTheDocument();
-  expect(mocks.price.attachPrimitive.mock.calls.length).toBe(attached + 1);
-  const primitive = mocks.price.attachPrimitive.mock.calls.at(-1)![0];
+  expect(toggle).not.toBeChecked();
+  expect(mocks.setMarkers).toHaveBeenLastCalledWith([]);
+  expect(screen.getByRole("checkbox", { name: "Sinais" })).toBeDisabled();
+  expect(screen.getByRole("checkbox", { name: "Execuções" })).toBeDisabled();
   fireEvent.click(toggle);
-  fireEvent.click(toggle);
-  expect(mocks.price.attachPrimitive.mock.calls.length).toBe(attached + 1);
-  expect(mocks.chart.addSeries.mock.calls.length).toBe(count);
-  expect(mocks.chart.remove.mock.calls.length).toBe(removed);
-  view.unmount();
-  expect(mocks.price.detachPrimitive).toHaveBeenCalledWith(primitive);
+  expect(toggle).toBeChecked();
+  expect(screen.getByRole("checkbox", { name: "Sinais" })).not.toBeChecked();
+  expect(screen.getByRole("checkbox", { name: "Execuções" })).toBeChecked();
+  expect(mocks.setMarkers).toHaveBeenLastCalledWith(
+    markersFor(data.events, false, true),
+  );
 });
 
 it("recolhe opções sem ocultar zoom, preserva camadas e devolve foco com Escape", () => {
@@ -1440,8 +1245,8 @@ it("recolhe opções sem ocultar zoom, preserva camadas e devolve foco com Escap
   expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Zoom +" })).toBeVisible();
   expect(
-    screen.getByRole("button", { name: "Exportar PDF da visualização" }),
-  ).toBeVisible();
+    screen.queryByRole("button", { name: /Exportar PDF/ }),
+  ).not.toBeInTheDocument();
   expect(active).toHaveTextContent("Sinais");
   expect(active).toHaveTextContent("Execuções");
   const rangeCalls = mocks.timeScale.setVisibleLogicalRange.mock.calls.length;
@@ -1452,28 +1257,16 @@ it("recolhe opções sem ocultar zoom, preserva camadas e devolve foco com Escap
     markersFor(data.events, false, true),
   );
   expect(within(active).queryByText("Sinais")).not.toBeInTheDocument();
-  fireEvent.click(
-    screen.getByRole("checkbox", { name: "Mostrar caixas diárias UTC" }),
-  );
-  const boxes = screen.getByRole("group", { name: "Caixas UTC" });
-  fireEvent.change(within(boxes).getByRole("combobox"), {
-    target: { value: "week" },
-  });
-  fireEvent.click(
-    within(boxes).getByRole("checkbox", {
-      name: "Heikin Ashi nas caixas de período",
-    }),
-  );
-  fireEvent.keyDown(within(boxes).getByRole("combobox"), { key: "Escape" });
+  const executions = screen.getByRole("checkbox", { name: "Execuções" });
+  fireEvent.click(executions);
+  fireEvent.keyDown(executions, { key: "Escape" });
   expect(trigger).toHaveFocus();
   expect(trigger).toHaveAttribute("aria-expanded", "false");
-  expect(active).toHaveTextContent("Caixas UTC · Semana · Heikin Ashi");
+  expect(within(active).queryByText("Execuções")).not.toBeInTheDocument();
   expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
   openChartOptions();
   expect(screen.getByRole("checkbox", { name: "Sinais" })).not.toBeChecked();
-  expect(
-    screen.getByRole("combobox", { name: "Período das caixas UTC" }),
-  ).toHaveValue("week");
+  expect(screen.getByRole("checkbox", { name: "Execuções" })).not.toBeChecked();
   expect(mocks.timeScale.setVisibleLogicalRange).toHaveBeenCalledTimes(
     rangeCalls,
   );
@@ -1747,7 +1540,7 @@ it("recorta a janela inclusiva sem recalcular indicadores e restaura dados e zoo
   expect(
     screen.queryByRole("form", { name: "Configurar janela de tempo" }),
   ).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Janela de tempo" }));
+  fireEvent.click(screen.getByRole("button", { name: "Editar período" }));
   expect(mocks.price.setData.mock.calls.at(-1)![0]).toEqual(originalData);
   const setTime = (label: string, index: number) =>
     fireEvent.change(screen.getByLabelText(label), {
@@ -1785,9 +1578,7 @@ it("recorta a janela inclusiva sem recalcular indicadores e restaura dados e zoo
   expect(mocks.price.setData).toHaveBeenLastCalledWith(
     originalData.slice(2, 4),
   );
-  fireEvent.click(
-    screen.getByRole("button", { name: "Fechar janela de tempo" }),
-  );
+  fireEvent.click(screen.getByRole("button", { name: "Remover recorte" }));
   expect(mocks.price.setData).toHaveBeenLastCalledWith(originalData);
   expect(mocks.timeScale.setVisibleLogicalRange).toHaveBeenLastCalledWith(
     range,
@@ -1810,7 +1601,7 @@ it("rejeita intervalos invertidos ou sem candles sem alterar o gráfico", () => 
     />,
   );
   const calls = mocks.price.setData.mock.calls.length;
-  fireEvent.click(screen.getByRole("button", { name: "Janela de tempo" }));
+  fireEvent.click(screen.getByRole("button", { name: "Editar período" }));
   fireEvent.change(screen.getByLabelText("Tempo inicial (UTC)"), {
     target: { value: "2099-01-02T00:00" },
   });
@@ -1851,7 +1642,7 @@ it("aplica uma janela salva da sessão e mantém o gráfico completo ao reabrir 
   let view = render(<Chart {...props} />);
   const originalData = mocks.price.setData.mock.calls.at(-1)![0];
   expect(screen.queryByLabelText("Janelas salvas")).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Janela de tempo" }));
+  fireEvent.click(screen.getByRole("button", { name: "Editar período" }));
   fireEvent.change(await screen.findByLabelText("Janelas salvas"), {
     target: { value: saved.id },
   });
@@ -1874,7 +1665,7 @@ it("aplica uma janela salva da sessão e mantém o gráfico completo ao reabrir 
   const chartCreations = vi.mocked(createChart).mock.calls.length;
   fireEvent.click(
     screen.getByRole("button", {
-      name: "Recolher painel da janela de tempo",
+      name: "Ocultar edição do período",
     }),
   );
   expect(
@@ -1899,24 +1690,22 @@ it("aplica uma janela salva da sessão e mantém o gráfico completo ao reabrir 
   );
   fireEvent.click(
     screen.getByRole("button", {
-      name: "Expandir painel da janela de tempo",
+      name: "Editar período",
     }),
   );
   expect(screen.getByLabelText("Nome da janela")).toHaveValue("Meu período");
   expect(
-    screen.queryByRole("status", { name: "Intervalo da janela ativa" }),
-  ).not.toBeInTheDocument();
+    screen.getByRole("status", { name: "Intervalo da janela ativa" }),
+  ).toBeInTheDocument();
   expect(screen.getByLabelText("Janelas salvas")).toHaveValue(saved.id);
   expect(vi.mocked(createChart)).toHaveBeenCalledTimes(chartCreations);
   // Closing also restores the full chart while the information panel is hidden.
   fireEvent.click(
     screen.getByRole("button", {
-      name: "Recolher painel da janela de tempo",
+      name: "Ocultar edição do período",
     }),
   );
-  fireEvent.click(
-    screen.getByRole("button", { name: "Fechar janela de tempo" }),
-  );
+  fireEvent.click(screen.getByRole("button", { name: "Remover recorte" }));
   expect(mocks.price.setData).toHaveBeenLastCalledWith(originalData);
   expect(
     screen.queryByRole("status", { name: "Intervalo da janela ativa" }),
@@ -1945,7 +1734,7 @@ it("restaura janela e camadas ao voltar à sessão sem aplicar filtros a outra s
     />
   );
   let view = render(chart("preserved-view"));
-  fireEvent.click(screen.getByRole("button", { name: "Janela de tempo" }));
+  fireEvent.click(screen.getByRole("button", { name: "Editar período" }));
   for (const [label, index] of [
     ["Tempo inicial (UTC)", 1],
     ["Tempo final (UTC)", 3],
@@ -1980,9 +1769,7 @@ it("restaura janela e camadas ao voltar à sessão sem aplicar filtros a outra s
         "Z",
     ),
   ).toBe(source[1].open_time_ms);
-  fireEvent.click(
-    screen.getByRole("button", { name: "Fechar janela de tempo" }),
-  );
+  fireEvent.click(screen.getByRole("button", { name: "Remover recorte" }));
   view.unmount();
   view = render(chart("preserved-view"));
   expect(mocks.price.setData.mock.calls.at(-1)![0]).toHaveLength(source.length);
@@ -1991,7 +1778,7 @@ it("restaura janela e camadas ao voltar à sessão sem aplicar filtros a outra s
 });
 
 it.each(["Zoom +", "Zoom -", "Ver tudo"])(
-  "restaura o enquadramento de %s ao reabrir a mesma sessão",
+  "abre em Ver tudo mesmo com enquadramento antigo de %s salvo na sessão",
   (action) => {
     const source = candles.slice(0, 6);
     const chart = (sessionId: string, data = source) => (
@@ -2012,19 +1799,26 @@ it.each(["Zoom +", "Zoom -", "Ver tudo"])(
     mocks.timeScale.getVisibleLogicalRange.mockReturnValueOnce(range);
     view.unmount();
     const fitCalls = mocks.timeScale.fitContent.mock.calls.length;
+    const rangeCalls = mocks.timeScale.setVisibleLogicalRange.mock.calls.length;
+    saveChartRange(
+      "zoom-navigation",
+      "viewport",
+      source,
+      range as LogicalRange,
+    );
     view = render(
       chart(
         "zoom-navigation",
         source.map((c) => ({ ...c })),
       ),
     );
-    expect(mocks.timeScale.setVisibleLogicalRange).toHaveBeenLastCalledWith(
-      range,
+    expect(mocks.timeScale.setVisibleLogicalRange).toHaveBeenCalledTimes(
+      rangeCalls,
     );
-    expect(mocks.timeScale.fitContent).toHaveBeenCalledTimes(fitCalls);
+    expect(mocks.timeScale.fitContent).toHaveBeenCalledTimes(fitCalls + 1);
     view.unmount();
     view = render(chart("another-session"));
-    expect(mocks.timeScale.fitContent).toHaveBeenCalledTimes(fitCalls + 1);
+    expect(mocks.timeScale.fitContent).toHaveBeenCalledTimes(fitCalls + 2);
     view.unmount();
   },
 );
@@ -2043,7 +1837,7 @@ it("recupera o zoom anterior à janela mesmo depois de sair e voltar à sessão"
     />
   );
   let view = render(chart());
-  fireEvent.click(screen.getByRole("button", { name: "Janela de tempo" }));
+  fireEvent.click(screen.getByRole("button", { name: "Editar período" }));
   for (const [label, index] of [
     ["Tempo inicial (UTC)", 1],
     ["Tempo final (UTC)", 3],
@@ -2059,13 +1853,15 @@ it("recupera o zoom anterior à janela mesmo depois de sair e voltar à sessão"
   const filtered = { from: 0.25, to: 2.25 };
   mocks.timeScale.getVisibleLogicalRange.mockReturnValueOnce(filtered);
   view.unmount();
+  const fitCalls = mocks.timeScale.fitContent.mock.calls.length;
+  const rangeCalls = mocks.timeScale.setVisibleLogicalRange.mock.calls.length;
   view = render(chart());
-  expect(mocks.timeScale.setVisibleLogicalRange).toHaveBeenLastCalledWith(
-    filtered,
+  expect(mocks.timeScale.fitContent).toHaveBeenCalledTimes(fitCalls + 1);
+  expect(mocks.timeScale.setVisibleLogicalRange).toHaveBeenCalledTimes(
+    rangeCalls,
   );
-  fireEvent.click(
-    screen.getByRole("button", { name: "Fechar janela de tempo" }),
-  );
+  expect(mocks.price.setData.mock.calls.at(-1)![0]).toHaveLength(3);
+  fireEvent.click(screen.getByRole("button", { name: "Remover recorte" }));
   expect(mocks.timeScale.setVisibleLogicalRange).toHaveBeenLastCalledWith(
     original,
   );
@@ -2098,7 +1894,7 @@ it("informa a janela aplicada e restaurada ao exportador e remove o destaque ao 
     start_time_ms: range.start,
     end_time_ms: range.end,
   });
-  fireEvent.click(screen.getByRole("button", { name: "Janela de tempo" }));
+  fireEvent.click(screen.getByRole("button", { name: "Editar período" }));
   fireEvent.change(screen.getByLabelText("Tempo inicial (UTC)"), {
     target: {
       value: new Date(candles[2].open_time_ms).toISOString().slice(0, 16),
@@ -2116,9 +1912,7 @@ it("informa a janela aplicada e restaurada ao exportador e remove o destaque ao 
     start_time_ms: candles[2].open_time_ms,
     end_time_ms: candles[4].open_time_ms,
   });
-  fireEvent.click(
-    screen.getByRole("button", { name: "Fechar janela de tempo" }),
-  );
+  fireEvent.click(screen.getByRole("button", { name: "Remover recorte" }));
   expect(onTimeWindowChange).toHaveBeenLastCalledWith(undefined);
 });
 
@@ -2407,7 +2201,17 @@ it("informa ao relatório a ativação dos desenhos e restaura a preferência da
     sessionId: "pdf-retrospective-toggle",
     candles,
     ...makeSeries(runs[0], candles),
-    run: runs[0],
+    run: {
+      ...runs[0],
+      parameters: {
+        ...runs[0].parameters,
+        indicators_json: JSON.stringify({
+          indicators: [
+            { key: "gaps", indicator_id: "RANGE_GAPS@1", parameters: {} },
+          ],
+        }),
+      },
+    },
     signals: true,
     fills: true,
     onRetrospectiveOverlaysChange,
@@ -2423,6 +2227,41 @@ it("informa ao relatório a ativação dos desenhos e restaura a preferência da
   expect(onRetrospectiveOverlaysChange).toHaveBeenLastCalledWith(true);
   view.unmount();
   view = render(<Chart {...props} />);
+  expect(onRetrospectiveOverlaysChange).toHaveBeenLastCalledWith(true);
+  openChartOptions();
+  const drawings = () =>
+    screen.getByRole("checkbox", {
+      name: "Desenhos retrospectivos do relatório",
+    });
+  expect(drawings()).toBeEnabled();
+  expect(drawings()).toBeChecked();
+  fireEvent.click(
+    screen.getByRole("checkbox", { name: "Indicadores técnicos" }),
+  );
+  expect(drawings()).toBeDisabled();
+  expect(drawings()).not.toBeChecked();
+  expect(onRetrospectiveOverlaysChange).toHaveBeenLastCalledWith(false);
+  expect(screen.queryByRole("button", { name: "Ver projeções" })).toBeNull();
+  fireEvent.click(
+    screen.getByRole("checkbox", { name: "Indicadores técnicos" }),
+  );
+  expect(drawings()).toBeEnabled();
+  expect(drawings()).toBeChecked();
+  view.rerender(<Chart {...props} run={runs[0]} />);
+  expect(screen.queryByRole("group", { name: "Desenhos" })).toBeNull();
+  expect(
+    screen.queryByRole("checkbox", {
+      name: "Desenhos retrospectivos do relatório",
+    }),
+  ).toBeNull();
+  expect(onRetrospectiveOverlaysChange).toHaveBeenLastCalledWith(false);
+  expect(
+    screen.getByLabelText("Camadas ativas do gráfico"),
+  ).not.toHaveTextContent("Desenhos retrospectivos");
+  expect(screen.queryByText(/Apresentação retrospectiva:/)).toBeNull();
+  view.rerender(<Chart {...props} />);
+  expect(drawings()).toBeEnabled();
+  expect(drawings()).toBeChecked();
   expect(onRetrospectiveOverlaysChange).toHaveBeenLastCalledWith(true);
   view.unmount();
 });
@@ -2450,4 +2289,75 @@ it("informa ao PDF o estado de Barras de volume e restaura a preferência da ses
   fireEvent.click(screen.getByRole("checkbox", { name: "Barras de volume" }));
   expect(onVolumeEnabledChange).toHaveBeenLastCalledWith(false);
   view.unmount();
+});
+
+it.each([
+  ["Anterior", { from: -25, to: 75 }],
+  ["Próximo", { from: 25, to: 125 }],
+] as const)(
+  "navega pelo período visível com %s sem alterar o zoom",
+  (label, expected) => {
+    mocks.timeScale.getVisibleLogicalRange.mockReturnValue({
+      from: 0,
+      to: 100,
+    });
+    render(
+      <Chart
+        candles={candles}
+        indicators={[]}
+        events={[]}
+        equity={[]}
+        signals
+        fills
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: label }));
+    expect(mocks.timeScale.setVisibleLogicalRange).toHaveBeenLastCalledWith(
+      expected,
+    );
+  },
+);
+
+it("posiciona execuções do relógio secundário no horário real dentro do candle principal", () => {
+  const at = candles[0].open_time_ms;
+  const fill = {
+    ...makeSeries(runs[0], candles).events.find(
+      (event) => event.kind === "fill",
+    )!,
+    kind: "fill" as const,
+    open_time_ms: at,
+    occurred_at_ms: at + 150000,
+  };
+  expect(markersFor([fill], false, true, undefined, 300000)[0].timeOffset).toBe(
+    0.5,
+  );
+  expect(markersFor([fill], false, true)[0].timeOffset).toBeUndefined();
+});
+
+it("mantém as execuções no principal e envia os sinais exclusivamente ao secundário", () => {
+  const data = makeSeries(runs[0], candles);
+  const view = render(
+    <Chart
+      candles={candles}
+      {...data}
+      run={runs[0]}
+      signals
+      fills
+      signalsOnSecondary
+    />,
+  );
+  expect(mocks.setMarkers).toHaveBeenLastCalledWith(
+    markersFor(data.events, false, true),
+  );
+  const executions = mocks.setMarkers.mock.calls.at(-1)![0];
+  expect(executions.length).toBeGreaterThan(0);
+  expect(
+    executions.every((marker: { execution: boolean }) => marker.execution),
+  ).toBe(true);
+  view.rerender(
+    <Chart candles={candles} {...data} run={runs[0]} signals fills />,
+  );
+  expect(mocks.setMarkers).toHaveBeenLastCalledWith(
+    markersFor(data.events, true, true),
+  );
 });

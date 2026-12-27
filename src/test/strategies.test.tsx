@@ -10,6 +10,7 @@ import { Combinations } from "../components/Combinations";
 import { session, strategies as catalog } from "../mocks/fixtures";
 import type { CombinationDefinition, Run } from "../types";
 import { server } from "./setup";
+import { parameterLabel } from "../utils";
 
 const definition = (name = "Minha combinação"): CombinationDefinition => ({
   name,
@@ -28,6 +29,120 @@ const definition = (name = "Minha combinação"): CombinationDefinition => ({
       parameters: { short_window: 3, long_window: 6 },
     },
   ],
+});
+
+it("abre apenas um detalhe por vez com regras, parâmetros e componentes sem navegar", async () => {
+  const strategy = {
+    ...catalog[0],
+    name: "Estratégia detalhada",
+    rules: "Regra de entrada registrada no catálogo.",
+    limitations: "Limitação específica da estratégia.",
+    required_data: ["quote_time_ms"],
+  };
+  const recipe = {
+    ...catalog[1],
+    name: "Receita detalhada",
+    category: "combination" as const,
+    components: [
+      {
+        strategy_id: strategy.id,
+        role: "signal" as const,
+        parameter_overrides: { short_window: 3 },
+      },
+    ],
+  };
+  server.use(
+    http.get(apiBase + "/strategies", () =>
+      HttpResponse.json({ items: [strategy, recipe] }),
+    ),
+  );
+  render(<Strategies />);
+  const toggle = await screen.findByRole("button", {
+    name: "Ver detalhes de Estratégia detalhada",
+  });
+  expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await userEvent.click(toggle);
+  const details = document.getElementById(
+    toggle.getAttribute("aria-controls")!,
+  )!;
+  expect(details).toHaveAttribute("colspan", "4");
+  const sourceRow = toggle.closest("tr")!;
+  expect(sourceRow).toHaveClass("list-row-expanded");
+  expect(details.parentElement?.previousElementSibling).toBe(sourceRow);
+  expect(
+    within(details).getByRole("region", {
+      name: "Detalhes de Estratégia detalhada",
+    }),
+  ).toBeVisible();
+  expect(details).toHaveTextContent(strategy.rules);
+  expect(details).toHaveTextContent(strategy.limitations);
+  expect(details).toHaveTextContent("quote_time_ms");
+  const parameters = within(details).getByRole("region", {
+    name: "Parâmetros padrão",
+  });
+  expect(parameters).toHaveTextContent(
+    parameterLabel("short_window", strategy),
+  );
+  expect(parameters).toHaveTextContent("Limites");
+  const recipeToggle = screen.getByRole("button", {
+    name: "Ver detalhes de Receita detalhada",
+  });
+  await userEvent.click(recipeToggle);
+  expect(document.getElementById(details.id)).toBeNull();
+  expect(sourceRow).not.toHaveClass("list-row-expanded");
+  expect(toggle).toHaveAttribute("aria-expanded", "false");
+  const recipeDetails = document.getElementById(
+    recipeToggle.getAttribute("aria-controls")!,
+  )!;
+  expect(
+    within(recipeDetails).getByRole("region", {
+      name: "Componentes da receita",
+    }),
+  ).toHaveTextContent("Estratégia detalhada");
+  expect(recipeDetails).toHaveTextContent(
+    `${parameterLabel("short_window", strategy)}: 3`,
+  );
+  const ids = Array.from(
+    document.querySelectorAll("[id]"),
+    (element) => element.id,
+  );
+  expect(new Set(ids).size).toBe(ids.length);
+  recipeToggle.focus();
+  await userEvent.keyboard("{Enter}");
+  expect(document.getElementById(recipeDetails.id)).toBeNull();
+  expect(recipeToggle).toHaveAttribute("aria-expanded", "false");
+  expect(location.hash).toBe("");
+});
+
+it("mostra a composição e os parâmetros salvos na expansão da linha e mantém a exclusão disponível", async () => {
+  const saved = await api.saveCombination(definition());
+  render(<Strategies />);
+  await screen.findByLabelText("Tipo de estratégia");
+  await userEvent.selectOptions(
+    screen.getByLabelText("Tipo de estratégia"),
+    "saved",
+  );
+  const toggle = await screen.findByRole("button", {
+    name: `Ver detalhes de ${saved.name}`,
+  });
+  await userEvent.click(toggle);
+  const details = document.getElementById(
+    toggle.getAttribute("aria-controls")!,
+  )!;
+  expect(
+    within(details).getByText("Regra de compra").nextElementSibling,
+  ).toHaveTextContent("Qualquer uma");
+  expect(
+    within(details).getByText("Regra de venda").nextElementSibling,
+  ).toHaveTextContent("Todas");
+  const base = catalog.find((strategy) => strategy.id === "SMA_CROSS@1")!;
+  expect(details).toHaveTextContent(parameterLabel("short_window", base));
+  expect(
+    within(details).getByRole("link", { name: base.name }),
+  ).toHaveAttribute("href", expect.stringContaining("SMA_CROSS%401"));
+  expect(
+    screen.getByRole("button", { name: `Excluir combinação ${saved.name}` }),
+  ).toBeEnabled();
 });
 
 it("lista o catálogo completo e cadastros, com busca sem acentos e filtros", async () => {
@@ -62,10 +177,10 @@ it("lista o catálogo completo e cadastros, com busca sem acentos e filtros", as
     screen.getByText(`1–1 de 1 estratégias · ${catalog.length + 1} no total`),
   ).toBeInTheDocument();
   expect(
-    screen.queryByRole("columnheader", { name: "Ações" }),
-  ).not.toBeInTheDocument();
+    screen.getByRole("columnheader", { name: "Ações" }),
+  ).toBeInTheDocument();
   for (const row of screen.getAllByRole("row").slice(1)) {
-    expect(within(row).getAllByRole("cell")).toHaveLength(3);
+    expect(within(row).getAllByRole("cell")).toHaveLength(4);
   }
   await userEvent.clear(screen.getByLabelText("Buscar estratégias"));
   await userEvent.selectOptions(
@@ -93,6 +208,10 @@ it("lista o catálogo completo e cadastros, com busca sem acentos e filtros", as
 it("abre detalhes pela lista e navega para os componentes da receita", async () => {
   location.hash = "/strategies";
   render(<App />);
+  await userEvent.type(
+    await screen.findByLabelText("Buscar estratégias"),
+    "Trend Following + ADX + ATR",
+  );
   await userEvent.click(
     await screen.findByRole("link", { name: "Trend Following + ADX + ATR" }),
   );

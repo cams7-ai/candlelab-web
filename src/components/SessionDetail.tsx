@@ -1,3 +1,10 @@
+import { ListDetails } from "./ListDetails";
+import { secondaryParameterEntries } from "../secondarySignals";
+import { useSecondaryChart } from "../useSecondaryChart";
+import { Fragment, lazy, Suspense, useId } from "react";
+import { RunInputDetails } from "./RunInputDetails";
+import { ChartNavigation } from "../chartNavigation";
+const SecondaryChart = lazy(() => import("./SecondaryChart"));
 import { loadChartSeries, loadRunSeries } from "../runSeries";
 import {
   strategyDefinitions,
@@ -40,12 +47,10 @@ import type {
   TradeEvent,
   TimeWindowRange,
 } from "../types";
-import { format, utc } from "../utils";
+import { format, formatPercent, utc } from "../utils";
 import { SynchronizedChart } from "./SynchronizedChart";
 import { SeriesCache } from "../seriesCache";
 import { SeasonalityTables } from "./SeasonalityTables";
-import { AnalysisEffectiveParameters } from "./AnalysisEffectiveParameters";
-import { AuxiliaryData } from "./AuxiliaryData";
 import { summaryLabels, summaryOrder } from "../financialSummary";
 import { Empty, ErrorNotice, Loading } from "./common";
 import { DeleteConfirmationDialog } from "./DeleteConfirmationDialog";
@@ -94,7 +99,9 @@ export function FinancialSummary({ summary }: { summary: Summary }) {
                 : ""
             }
           >
-            {format(summary[key])}
+            {key.endsWith("_pct")
+              ? formatPercent(summary[key])
+              : format(summary[key])}
             {summary[key] != null
               ? key.endsWith("_pct")
                 ? "%"
@@ -151,12 +158,22 @@ export function SessionDetail({
     },
     [id],
   );
+  const navigation = useMemo(() => new ChartNavigation(), [id]);
   const [deletedIds, setDeletedIds] = useState<string[]>([]);
+  const [expandedRuns, setExpandedRuns] = useState<string>();
+  const comparisonDetailsPrefix = useId();
   const selectedId =
     runId && !deletedIds.includes(runId)
       ? runId
       : query.data?.runs.find((r) => !deletedIds.includes(r.id))?.id;
   const [run, setRun] = useState<Run>();
+  const {
+    secondaryWindow,
+    setSecondaryWindow,
+    processingSecondaryId,
+    processingSecondaryInterval,
+    secondaryDatasetId,
+  } = useSecondaryChart(id, run?.id === selectedId ? run : undefined);
   const chartCache = useRef(
     new SeriesCache<Awaited<ReturnType<typeof loadChartSeries>>>(),
   );
@@ -171,12 +188,11 @@ export function SessionDetail({
   const [updatedRuns, setUpdatedRuns] = useState<Record<string, Run>>({});
   const [pollError, setPollError] = useState<unknown>();
   const [retry, setRetry] = useState(0);
-  const [search, setSearch] = useSessionViewState(id, "runSearch", "");
   const [signals, setSignals] = useSessionViewState(id, "signals", true);
   const [fills, setFills] = useSessionViewState(id, "fills", true);
-  const [showParameters, setShowParameters] = useSessionViewState(
+  const [operationsEnabled, setOperationsEnabled] = useSessionViewState(
     id,
-    "showParameters",
+    "operationsEnabled",
     true,
   );
   const [exportingId, setExportingId] = useState<string>();
@@ -206,10 +222,10 @@ export function SessionDetail({
   const onTimeWindowChange = useCallback(
     (range: TimeWindowRange | undefined) => {
       chartTimeWindow.current = range;
+      setSecondaryWindow(range);
     },
     [],
   );
-  const selector = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
     setExportingId(undefined);
     setExportError(undefined);
@@ -314,15 +330,32 @@ export function SessionDetail({
         `/datasets/${resource(execution.dataset_snapshot?.id ?? dataset.id)}`,
         { signal: controller.signal },
       );
-      const sourceCandles = await allPages<Candle>(
-        `/datasets/${resource(sourceDataset.id)}/candles?limit=1000`,
-        controller.signal,
-      );
+      const [sourceCandles, secondary] = await Promise.all([
+        allPages<Candle>(
+          `/datasets/${resource(sourceDataset.id)}/candles?limit=1000`,
+          controller.signal,
+        ),
+        execution.policy?.secondary_dataset_id &&
+        execution.policy.secondary_interval
+          ? (async () => {
+              const dataset = await request<Dataset>(
+                `/datasets/${resource(execution.policy!.secondary_dataset_id!)}`,
+                { signal: controller.signal },
+              );
+              const candles = await allPages<Candle>(
+                `/datasets/${resource(dataset.id)}/candles?limit=1000`,
+                controller.signal,
+              );
+              return { dataset, candles };
+            })()
+          : Promise.resolve(undefined),
+      ]);
       if (!controller.signal.aborted)
         downloadRunPdf({
           session,
           dataset: sourceDataset,
           candles: sourceCandles,
+          secondary,
           indicators,
           selectedTimeWindow,
           latestPitchforkOnly: exportLatestPitchforkOnly,
@@ -402,8 +435,6 @@ export function SessionDetail({
   const name = (r: Run) =>
     `${runStrategyName(r, query.data?.strategies)} · ${r.strategy_id}`;
   function select(next: string) {
-    if (selector.current) selector.current.open = false;
-    setSearch("");
     navigate(
       `/sessions/${encodeURIComponent(id)}?run=${encodeURIComponent(next)}`,
     );
@@ -429,7 +460,10 @@ export function SessionDetail({
   const completedRuns = runs
     .filter((r) => r.status === "completed" && (r.summary || isAnalysis(r)))
     .sort((a, b) => runCreatedAt(b) - runCreatedAt(a));
-  const parameterEntries = (r: Run) => [
+  const parameterEntries = (r: Run, includeIdentifiers = true) => [
+    ...secondaryParameterEntries(r, {
+      includeDatasetId: includeIdentifiers,
+    }).map(([label, value]) => `${label}: ${value}`),
     ...runAuxiliaryFiles(r).map(([label, filename]) => `${label}: ${filename}`),
     ...runParameters(r)
       .filter(([key]) => !isAuxiliaryParameter(key))
@@ -438,7 +472,7 @@ export function SessionDetail({
           `${runParameterLabel(r, k, query.data?.strategies ?? [])}: ${format(runParameterValue(r, k, v, query.data?.strategies ?? []))}`,
       ),
   ];
-  const parametersText = (r: Run) => parameterEntries(r).join(" · ");
+  const parametersText = (r: Run) => parameterEntries(r, false).join(" · ");
   const comparisonSort = useTableSort(
     completedRuns,
     {
@@ -462,7 +496,7 @@ export function SessionDetail({
   if (query.error)
     return <ErrorNotice error={query.error} retry={query.retry} />;
   if (!query.data) return null;
-  const { session, dataset, strategies } = query.data;
+  const { session, dataset } = query.data;
   async function deleteRun(result: Run) {
     if (deletingId || exportingId) return;
     const controller = new AbortController();
@@ -512,9 +546,8 @@ export function SessionDetail({
           <h1>{session.name}</h1>
           <p className="muted">
             {dataset.base_asset}/{dataset.quote_asset} · {dataset.interval} ·{" "}
-            {dataset.candle_count} candles
-            <br />
-            {utc(dataset.first_open_time_ms)} — {utc(dataset.last_open_time_ms)}
+            {dataset.candle_count} candles · {utc(dataset.first_open_time_ms)} —{" "}
+            {utc(dataset.last_open_time_ms)}
           </p>
         </div>
         <button
@@ -531,63 +564,6 @@ export function SessionDetail({
         className={hasRuns ? "detail-grid" : "detail-grid detail-grid-empty"}
       >
         <section className="chart-column">
-          {hasRuns && (
-            <div className="panel toolbar">
-              <strong>Processamento</strong>
-              <details className="run-selector" ref={selector}>
-                <summary>
-                  <Icon name="history" />
-                  {run
-                    ? name(run)
-                    : selectedId
-                      ? "Carregando…"
-                      : "Selecionar processamento"}
-                </summary>
-                <div className="selector-menu">
-                  <span className="search-field">
-                    <Icon name="search" standalone />
-                    <input
-                      aria-label="Buscar estratégia"
-                      placeholder="Buscar estratégia"
-                      value={search}
-                      onChange={(e) => setSearch(e.target.value)}
-                    />
-                  </span>
-                  {runs
-                    .filter((r) =>
-                      name(r).toLowerCase().includes(search.toLowerCase()),
-                    )
-                    .map((r) => (
-                      <button
-                        className={r.id === selectedId ? "selected" : ""}
-                        aria-pressed={r.id === selectedId}
-                        key={r.id}
-                        onClick={() => select(r.id)}
-                      >
-                        {r.id === selectedId && <Icon name="check" />}
-                        {name(r)}
-                        <small>
-                          {r.id} · {statusLabels[r.status]}
-                        </small>
-                      </button>
-                    ))}
-                  {!runs.some((r) =>
-                    name(r).toLowerCase().includes(search.toLowerCase()),
-                  ) && (
-                    <p className="muted">Nenhum processamento encontrado.</p>
-                  )}
-                </div>
-              </details>
-              <button
-                className="parameters-toggle"
-                aria-pressed={showParameters}
-                onClick={() => setShowParameters(!showParameters)}
-              >
-                <Icon name="parameters" />
-                Parâmetros
-              </button>
-            </div>
-          )}
           {pollError != null ? (
             <ErrorNotice
               error={pollError}
@@ -596,7 +572,7 @@ export function SessionDetail({
           ) : selectedId && !run ? (
             <Loading />
           ) : null}
-          {run && (
+          {run && run.status !== "completed" && (
             <p className="run-status" role="status">
               <span className={"status " + run.status}>
                 <Icon
@@ -605,9 +581,7 @@ export function SessionDetail({
                       ? "pending"
                       : run.status === "running"
                         ? "loading"
-                        : run.status === "completed"
-                          ? "success"
-                          : "failure"
+                        : "failure"
                   }
                   spin={run.status === "running"}
                 />
@@ -650,31 +624,70 @@ export function SessionDetail({
               retry={series.retry}
             />
           )}
-          <div className="panel chart-panel">
-            {!query.data.candles.length ? (
-              <Empty>Nenhum candle disponível.</Empty>
-            ) : (
-              <SynchronizedChart
-                key={id}
-                loading={chartLoading}
-                chartProps={{
-                  sessionId: id,
-                  candles: query.data.candles,
-                  indicators: series.data?.indicators ?? emptyIndicators,
-                  events: eventSeries.data ?? emptyEvents,
-                  equity: series.data?.equity ?? emptyEquity,
-                  run,
-                  feeRate: query.data.session.fee_rate,
-                  signals,
-                  fills,
-                  onTimeWindowChange,
-                  onLatestPitchforkOnlyChange,
-                  onRetrospectiveOverlaysChange,
-                  onVolumeEnabledChange,
-                  onSignalsChange: hasRuns ? setSignals : undefined,
-                  onFillsChange: hasRuns ? setFills : undefined,
-                }}
-              />
+          <div className="session-chart-stack">
+            <div className="panel chart-panel">
+              {!query.data.candles.length ? (
+                <Empty>Nenhum candle disponível.</Empty>
+              ) : (
+                <SynchronizedChart
+                  key={id}
+                  loading={chartLoading}
+                  chartProps={{
+                    dataset: query.data.dataset,
+                    sessionId: id,
+                    navigation,
+                    candles: query.data.candles,
+                    indicators: series.data?.indicators ?? emptyIndicators,
+                    events: eventSeries.data ?? emptyEvents,
+                    equity: series.data?.equity ?? emptyEquity,
+                    run,
+                    feeRate: query.data.session.fee_rate,
+                    signals,
+                    signalsOnSecondary: !!secondaryDatasetId,
+                    operationsEnabled,
+                    onOperationsEnabledChange: setOperationsEnabled,
+                    fills,
+                    onTimeWindowChange,
+                    onLatestPitchforkOnlyChange,
+                    onRetrospectiveOverlaysChange,
+                    onVolumeEnabledChange,
+                    onSignalsChange: hasRuns ? setSignals : undefined,
+                    onFillsChange: hasRuns ? setFills : undefined,
+                  }}
+                />
+              )}
+            </div>
+            {secondaryDatasetId && (
+              <section
+                className="panel secondary-chart-panel"
+                aria-label="Gráfico secundário"
+              >
+                <div id="secondary-chart">
+                  <Suspense
+                    fallback={
+                      <div
+                        className="secondary-chart-plot"
+                        style={{ height: 300 }}
+                      >
+                        <Loading />
+                      </div>
+                    }
+                  >
+                    <SecondaryChart
+                      datasetId={secondaryDatasetId}
+                      interval={processingSecondaryInterval!}
+                      main={query.data.dataset}
+                      events={eventSeries.data ?? emptyEvents}
+                      navigation={navigation}
+                      window={secondaryWindow}
+                      showSignals={operationsEnabled && signals}
+                      showFills={operationsEnabled && fills}
+                      feeRate={query.data.session.fee_rate}
+                      preciseExecutions={!!processingSecondaryId}
+                    />
+                  </Suspense>
+                </div>
+              </section>
             )}
           </div>
           {!chartLoading && !series.loading && !series.error && (
@@ -702,8 +715,8 @@ export function SessionDetail({
               {isAnalysis(run) ? (
                 <p>
                   Valores calculados no fechamento de cada candle, sem ordens ou
-                  resumo de rentabilidade. Consulte os gráficos e os parâmetros
-                  efetivos.
+                  resumo de rentabilidade. Consulte os gráficos e a opção “Ver
+                  detalhes” em “Comparar processamentos”.
                 </p>
               ) : run?.summary ? (
                 <FinancialSummary summary={run.summary} />
@@ -713,49 +726,6 @@ export function SessionDetail({
                 </Empty>
               )}
             </section>
-            {showParameters && (
-              <section className="panel">
-                <h2>
-                  <Icon name="parameters" />
-                  Parâmetros efetivos
-                </h2>
-                {run ? (
-                  <>
-                    <p className="muted">{name(run)}</p>
-                    {isAnalysis(run) ? (
-                      <AnalysisEffectiveParameters run={run} />
-                    ) : (
-                      <dl className="effective-parameters">
-                        {runAuxiliaryFiles(run).map(([label, filename]) => (
-                          <div className="metric" key={label}>
-                            <dt>{label}</dt>
-                            <dd className="auxiliary-filename">{filename}</dd>
-                          </div>
-                        ))}
-                        {runParameters(run).map(([k, v]) => (
-                          <div className="metric" key={k}>
-                            <dt>
-                              {isAuxiliaryParameter(k)
-                                ? "Observações auxiliares"
-                                : runParameterLabel(run, k, strategies)}
-                            </dt>
-                            <dd>
-                              {isAuxiliaryParameter(k) ? (
-                                <AuxiliaryData value={v} summaryOnly />
-                              ) : (
-                                format(runParameterValue(run, k, v, strategies))
-                              )}
-                            </dd>
-                          </div>
-                        ))}
-                      </dl>
-                    )}
-                  </>
-                ) : (
-                  <Empty>Selecione um processamento.</Empty>
-                )}
-              </section>
-            )}
           </aside>
         )}
       </div>
@@ -789,7 +759,10 @@ export function SessionDetail({
           <div className="table-wrap responsive-list-wrap">
             <table className="comparison-table stable-list-table">
               <colgroup>
-                {[20, 20, 10, 8, 9, 9, 16, 8].map((width, index) => (
+                {(completedRuns.some(isAnalysis)
+                  ? [20, 19, 10, 8, 9, 9, 25]
+                  : [21, 22, 11, 9, 9, 10, 18]
+                ).map((width, index) => (
                   <col key={index} style={{ width: `${width}%` }} />
                 ))}
               </colgroup>
@@ -813,158 +786,217 @@ export function SessionDetail({
                   <SortableHeader {...comparisonSort.header("drawdown")}>
                     Drawdown
                   </SortableHeader>
-                  <th>Relatório</th>
                   <th>Ações</th>
                 </tr>
               </thead>
               <tbody>
-                {comparisonSort.items.map((r) => (
-                  <tr
-                    key={r.id}
-                    {...comparisonSort.rowProps(r.id)}
-                    className={r.id === selectedId ? "selected" : ""}
-                  >
-                    <td data-label="Estratégia / versão">
-                      <RowDragHandle {...comparisonSort.handleProps(r.id)} />
-                      <button
-                        className="text-button"
-                        onClick={() => select(r.id)}
+                {comparisonSort.items.map((r) => {
+                  const open = expandedRuns === r.id;
+                  const detailId = `${comparisonDetailsPrefix}-${encodeURIComponent(r.id)}`;
+                  return (
+                    <Fragment key={r.id}>
+                      <tr
+                        {...comparisonSort.rowProps(r.id)}
+                        className={[
+                          r.id === selectedId ? "selected" : "",
+                          open ? "list-row-expanded" : "",
+                        ]
+                          .filter(Boolean)
+                          .join(" ")}
                       >
-                        <Icon name={r.id === selectedId ? "check" : "run"} />
-                        {name(r)}
-                        <small>{r.id}</small>
-                      </button>
-                    </td>
-                    <td data-label="Parâmetros" className="parameters-cell">
-                      <span
-                        className="comparison-parameters-preview"
-                        title={`Parâmetros do processamento\n\n${parameterEntries(
-                          r,
-                        )
-                          .map((entry) => `• ${entry}`)
-                          .join("\n")}`}
-                      >
-                        {parametersText(r)}
-                      </span>
-                    </td>
-                    {isAnalysis(r) ? (
-                      <>
-                        <td data-label="Patrimônio final">Não se aplica</td>
-                        <td data-label="Retorno">—</td>
-                        <td data-label="Taxas">—</td>
-                        <td data-label="Drawdown">—</td>
-                      </>
-                    ) : (
-                      <>
-                        <td
-                          data-label="Patrimônio final"
-                          title={`${format(r.summary!.final_equity)} USDT`}
-                        >
-                          {format(Number(r.summary!.final_equity).toFixed(2))}{" "}
-                          USDT
-                        </td>
-                        <td
-                          data-label="Retorno"
-                          title={`${format(r.summary!.return_pct)}%`}
-                        >
-                          {format(Number(r.summary!.return_pct).toFixed(2))}%
-                        </td>
-                        <td
-                          data-label="Taxas"
-                          title={`${format(r.summary!.total_fees)} USDT`}
-                        >
-                          {format(Number(r.summary!.total_fees).toFixed(2))}{" "}
-                          USDT
-                        </td>
-                        <td
-                          data-label="Drawdown"
-                          title={`${format(r.summary!.max_drawdown_pct)}%`}
-                        >
-                          {format(
-                            Number(r.summary!.max_drawdown_pct).toFixed(2),
-                          )}
-                          %
-                        </td>
-                      </>
-                    )}
-                    <td data-label="Relatório">
-                      <div
-                        className="run-export-actions"
-                        role="group"
-                        aria-label="Exportar relatório"
-                      >
-                        <button
-                          type="button"
-                          disabled={exportingId != null || deletingId != null}
-                          onClick={() => void exportPdf(r)}
-                          aria-label={
-                            exportingId === r.id && exportFormat === "pdf"
-                              ? "Gerando PDF…"
-                              : "Exportar PDF"
-                          }
-                          title="Exportar PDF"
-                        >
-                          <Icon
-                            name={
-                              exportingId === r.id && exportFormat === "pdf"
-                                ? "loading"
-                                : "pdf"
-                            }
-                            spin={
-                              exportingId === r.id && exportFormat === "pdf"
-                            }
-                            standalone
+                        <td data-label="Estratégia / versão">
+                          <RowDragHandle
+                            {...comparisonSort.handleProps(r.id)}
                           />
-                        </button>
-                        {isAnalysis(r) &&
-                          (["csv", "json"] as const).map((format) => (
-                            <button
-                              key={format}
-                              type="button"
-                              disabled={
-                                exportingId != null || deletingId != null
-                              }
-                              onClick={() => void exportIndicators(r, format)}
-                              aria-label={
-                                exportingId === r.id && exportFormat === format
-                                  ? `Exportando ${format.toUpperCase()}…`
-                                  : `Exportar ${format.toUpperCase()}`
-                              }
-                              title={`Exportar ${format.toUpperCase()}`}
+                          <button
+                            className="text-button"
+                            onClick={() => select(r.id)}
+                          >
+                            <Icon
+                              name={r.id === selectedId ? "check" : "run"}
+                            />
+                            {name(r)}
+                            <small>{r.id}</small>
+                          </button>
+                        </td>
+                        <td data-label="Parâmetros" className="parameters-cell">
+                          <span
+                            className="comparison-parameters-preview"
+                            title={`Parâmetros do processamento\n\n${parameterEntries(
+                              r,
+                            )
+                              .map((entry) => `• ${entry}`)
+                              .join("\n")}`}
+                          >
+                            {parametersText(r)}
+                          </span>
+                        </td>
+                        {isAnalysis(r) ? (
+                          <>
+                            <td data-label="Patrimônio final">Não se aplica</td>
+                            <td data-label="Retorno">—</td>
+                            <td data-label="Taxas">—</td>
+                            <td data-label="Drawdown">—</td>
+                          </>
+                        ) : (
+                          <>
+                            <td
+                              data-label="Patrimônio final"
+                              title={`${format(r.summary!.final_equity)} USDT`}
                             >
-                              <Icon
-                                name={
-                                  exportingId === r.id &&
-                                  exportFormat === format
-                                    ? "loading"
-                                    : format
+                              {format(
+                                Number(r.summary!.final_equity).toFixed(2),
+                              )}{" "}
+                              USDT
+                            </td>
+                            <td
+                              data-label="Retorno"
+                              title={`${format(r.summary!.return_pct)}%`}
+                            >
+                              {formatPercent(r.summary!.return_pct)}%
+                            </td>
+                            <td
+                              data-label="Taxas"
+                              title={`${format(r.summary!.total_fees)} USDT`}
+                            >
+                              {format(Number(r.summary!.total_fees).toFixed(2))}{" "}
+                              USDT
+                            </td>
+                            <td
+                              data-label="Drawdown"
+                              title={`${format(r.summary!.max_drawdown_pct)}%`}
+                            >
+                              {formatPercent(r.summary!.max_drawdown_pct)}%
+                            </td>
+                          </>
+                        )}
+                        <td data-label="Ações">
+                          <div className="actions table-row-actions">
+                            <IconButton
+                              className="table-row-action details-toggle"
+                              aria-expanded={open}
+                              aria-controls={open ? detailId : undefined}
+                              aria-label={`${open ? "Ocultar" : "Ver"} detalhes do processamento ${r.id}`}
+                              onClick={() =>
+                                setExpandedRuns((current) =>
+                                  current === r.id ? undefined : r.id,
+                                )
+                              }
+                              label={open ? "Ocultar detalhes" : "Ver detalhes"}
+                              icon={open ? "collapse" : "expand"}
+                            />
+                            <div
+                              className="run-export-actions"
+                              role="group"
+                              aria-label="Exportar relatório"
+                            >
+                              <button
+                                type="button"
+                                disabled={
+                                  exportingId != null || deletingId != null
                                 }
-                                spin={
-                                  exportingId === r.id &&
-                                  exportFormat === format
+                                onClick={() => void exportPdf(r)}
+                                aria-label={
+                                  exportingId === r.id && exportFormat === "pdf"
+                                    ? "Gerando PDF…"
+                                    : "Exportar PDF"
                                 }
-                                standalone
+                                title="Exportar PDF"
+                              >
+                                <Icon
+                                  name={
+                                    exportingId === r.id &&
+                                    exportFormat === "pdf"
+                                      ? "loading"
+                                      : "pdf"
+                                  }
+                                  spin={
+                                    exportingId === r.id &&
+                                    exportFormat === "pdf"
+                                  }
+                                  standalone
+                                />
+                              </button>
+                              {isAnalysis(r) &&
+                                (["csv", "json"] as const).map((format) => (
+                                  <button
+                                    key={format}
+                                    type="button"
+                                    disabled={
+                                      exportingId != null || deletingId != null
+                                    }
+                                    onClick={() =>
+                                      void exportIndicators(r, format)
+                                    }
+                                    aria-label={
+                                      exportingId === r.id &&
+                                      exportFormat === format
+                                        ? `Exportando ${format.toUpperCase()}…`
+                                        : `Exportar ${format.toUpperCase()}`
+                                    }
+                                    title={`Exportar ${format.toUpperCase()}`}
+                                  >
+                                    <Icon
+                                      name={
+                                        exportingId === r.id &&
+                                        exportFormat === format
+                                          ? "loading"
+                                          : format
+                                      }
+                                      spin={
+                                        exportingId === r.id &&
+                                        exportFormat === format
+                                      }
+                                      standalone
+                                    />
+                                  </button>
+                                ))}
+                            </div>
+                            <IconButton
+                              type="button"
+                              className="negative"
+                              disabled={
+                                deletingId != null || exportingId != null
+                              }
+                              onClick={() => {
+                                setDeleteError(undefined);
+                                setDeleteTarget(r);
+                              }}
+                              label={
+                                deletingId === r.id ? "Excluindo…" : "Excluir"
+                              }
+                              icon={deletingId === r.id ? "loading" : "delete"}
+                              spin={deletingId === r.id}
+                            />
+                          </div>
+                        </td>
+                      </tr>
+                      {open && (
+                        <tr className="event-history-detail list-detail-row">
+                          <td colSpan={7} id={detailId}>
+                            <ListDetails
+                              headingId={`${detailId}-heading`}
+                              title={`Detalhes de ${r.strategy_id}`}
+                              subtitle={
+                                r.policy?.secondary_interval
+                                  ? `Sinais em ${r.policy.secondary_interval} · Principal em ${r.dataset_snapshot?.interval ?? dataset.interval}`
+                                  : `Candles de ${r.dataset_snapshot?.interval ?? dataset.interval}`
+                              }
+                              identifier={r.id}
+                            >
+                              <RunInputDetails
+                                run={r}
+                                session={query.data!.session}
+                                dataset={query.data!.dataset}
+                                strategies={query.data!.strategies}
                               />
-                            </button>
-                          ))}
-                      </div>
-                    </td>
-                    <td data-label="Ações">
-                      <IconButton
-                        type="button"
-                        className="negative"
-                        disabled={deletingId != null || exportingId != null}
-                        onClick={() => {
-                          setDeleteError(undefined);
-                          setDeleteTarget(r);
-                        }}
-                        label={deletingId === r.id ? "Excluindo…" : "Excluir"}
-                        icon={deletingId === r.id ? "loading" : "delete"}
-                        spin={deletingId === r.id}
-                      />
-                    </td>
-                  </tr>
-                ))}
+                            </ListDetails>
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -998,6 +1030,10 @@ export function SessionDetail({
                 events={eventSeries.data ?? []}
                 initialCash={run.summary?.initial_cash}
                 feeRate={query.data.session.fee_rate}
+                primaryInterval={
+                  run.dataset_snapshot?.interval ?? dataset.interval
+                }
+                secondaryInterval={processingSecondaryInterval}
               />
             )}
           </section>

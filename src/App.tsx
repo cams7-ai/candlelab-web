@@ -1,6 +1,8 @@
+import { version } from "../package.json";
 import { Icon } from "./components/Icon";
 import { useEffect, useState } from "react";
 import { Acquisition, NewCandles } from "./components/Acquisition";
+import { EditCandles } from "./components/EditCandles";
 import { NewSession, Sessions } from "./components/Sessions";
 import { NewRun } from "./components/NewRun";
 import { SessionDetail } from "./components/SessionDetail";
@@ -37,6 +39,7 @@ export default function App() {
   const strategiesTab =
     url.pathname === "/strategies/combinations" ? "combinations" : "catalog";
   const match = url.pathname.match(/^\/sessions\/([^/]+)(\/runs\/new)?$/);
+  const editCandles = url.pathname.match(/^\/candles\/([^/]+)\/edit$/);
   const id = match && decodeURIComponent(match[1]);
   const savedStrategyMatch = url.pathname.match(
     /^\/strategies\/combinations\/([^/]+)$/,
@@ -83,6 +86,10 @@ export default function App() {
     );
   else if (url.pathname === "/candles/new")
     content = <NewCandles navigate={navigate} />;
+  else if (editCandles)
+    content = (
+      <EditCandles key={editCandles[1]} id={decodeIdentifier(editCandles[1])} />
+    );
   else if (url.pathname === "/candles")
     content = <Acquisition navigate={navigate} />;
   else if (url.pathname === "/sessions/new")
@@ -119,7 +126,7 @@ export default function App() {
           <span className="brand-mark" aria-hidden="true">
             <Icon name="candles" standalone />
           </span>
-          <span className="brand-text">CandleLab Web · 0.4.0</span>
+          <span className="brand-text">CandleLab Web · {version}</span>
         </a>
         <nav aria-label="Navegação principal">
           <a

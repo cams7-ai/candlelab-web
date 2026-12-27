@@ -1,4 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import { api, request } from "../api";
 import { NewRun } from "../components/NewRun";
@@ -44,12 +45,17 @@ it("mantém os nomes em português entre a configuração salva, o detalhe da se
   for (let index = 0; index < 3; index++)
     run = await request<Run>(`/runs/${created.id}`);
   render(<SessionDetail id={session.id} runId={run.id} navigate={vi.fn()} />);
-  const heading = await screen.findByRole("heading", {
-    name: "Parâmetros efetivos",
+  await userEvent.click(
+    await screen.findByRole("button", {
+      name: `Ver detalhes do processamento ${run.id}`,
+    }),
+  );
+  const detail = screen.getByRole("region", {
+    name: "Parâmetros de entrada",
   });
-  await within(heading.parentElement!).findByText("Janela curta");
+  await within(detail).findByText("Janela curta");
   const detailLabels = Array.from(
-    heading.parentElement!.querySelectorAll("dt"),
+    detail.querySelectorAll("dt"),
     (element) => element.textContent,
   );
   expect(detailLabels).toEqual(previewLabels);

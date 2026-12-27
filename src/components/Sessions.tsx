@@ -3,7 +3,7 @@ import { Icon } from "./Icon";
 import { RowDragHandle, SortableHeader, useTableSort } from "./SortableHeader";
 import { Pagination, PaginationSummary, usePagination } from "./Pagination";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { allPages, api, ApiError } from "../api";
+import { allPages, api, ApiError, request } from "../api";
 import { useQuery } from "../hooks";
 import type { Dataset, Session, Run } from "../types";
 import {
@@ -581,6 +581,10 @@ export function NewSession({
               </select>
             </label>
             {!dataset && <a href="#/candles/new">Adicionar candles</a>}
+            <p className="muted">
+              Os candles secundários cadastrados ficam disponíveis nos
+              processamentos desta sessão.
+            </p>
             <div className="field-grid">
               <label>
                 Caixa inicial (USDT)

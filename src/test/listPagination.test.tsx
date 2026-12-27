@@ -26,6 +26,9 @@ it.each(["Candles", "Estratégias"])(
       { ...base, id: "versao - 07", name: "Outra" },
     ].map((item) => ({
       ...item,
+      ...(label === "Candles"
+        ? { secondary_source_ids: [], is_secondary: false }
+        : {}),
       rules: "versao - 07",
       source: "versao - 07",
     }));
@@ -61,6 +64,9 @@ it.each(["Candles carregados", "Catálogo", "Sessões"])(
         : label === "Catálogo"
           ? strategies[0]
           : session),
+      ...(label === "Candles carregados"
+        ? { secondary_source_ids: [], is_secondary: false }
+        : {}),
       id: `item-${index}`,
       name: `Registro ${String(index).padStart(2, "0")}`,
     }));
@@ -70,6 +76,7 @@ it.each(["Candles carregados", "Catálogo", "Sessões"])(
         : label === "Catálogo"
           ? "/strategies"
           : "/sessions";
+    if (label === "Catálogo") items.reverse();
     server.use(
       http.get(apiBase + endpoint, () =>
         HttpResponse.json({ items, next_cursor: null }),
@@ -84,6 +91,12 @@ it.each(["Candles carregados", "Catálogo", "Sessões"])(
     else render(<Sessions navigate={vi.fn()} />);
     const table = within(await screen.findByRole("table"));
     expect(table.getAllByRole("row")).toHaveLength(51);
+    if (label === "Catálogo") {
+      expect(
+        table.getByRole("columnheader", { name: "Estratégia" }),
+      ).toHaveAttribute("aria-sort", "ascending");
+      expect(table.getAllByRole("row")[1]).toHaveTextContent("Registro 00");
+    }
     const nav = within(
       screen.getByRole("navigation", { name: `Paginação: ${label}` }),
     );
@@ -98,6 +111,11 @@ it.each(["Candles carregados", "Catálogo", "Sessões"])(
           ? "Estratégia"
           : "Sessão";
     const header = table.getByRole("columnheader", { name: sortColumn });
+    if (label === "Catálogo") {
+      await userEvent.click(within(header).getByRole("button"));
+      expect(header).toHaveAttribute("aria-sort", "descending");
+      expect(table.getAllByRole("row")[1]).toHaveTextContent("Registro 60");
+    }
     await userEvent.click(within(header).getByRole("button"));
     expect(header).toHaveAttribute("aria-sort", "ascending");
     expect(screen.getByLabelText(`Página: ${label}`)).toHaveValue(1);
@@ -204,12 +222,19 @@ it.each(["Período (UTC)", "Caixa inicial"])(
     const sort = within(
       table.getByRole("columnheader", { name: column }),
     ).getByRole("button");
-    await userEvent.click(sort);
     const names = () =>
       table
         .getAllByRole("row")
         .slice(1)
         .map((row) => within(row).getAllByRole("cell")[0].textContent);
+    if (column === "Período (UTC)") {
+      expect(table.getByRole("columnheader", { name: column })).toHaveAttribute(
+        "aria-sort",
+        "descending",
+      );
+      expect(names()).toEqual(["Valor 100", "Valor 10", "Valor 2"]);
+    }
+    await userEvent.click(sort);
     expect(names()).toEqual(["Valor 2", "Valor 10", "Valor 100"]);
     await userEvent.click(sort);
     expect(names()).toEqual(["Valor 100", "Valor 10", "Valor 2"]);

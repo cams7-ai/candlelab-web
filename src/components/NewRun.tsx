@@ -1,3 +1,6 @@
+import { DailyLossNotice } from "./DailyLossNotice";
+import { SecondarySignalSettings } from "./SecondarySignalSettings";
+import type { SecondarySignals } from "../secondarySignals";
 import {
   validateStrategyCoverage,
   hasStrategyObservationSource,
@@ -182,6 +185,9 @@ export function NewRun({
   const [values, setValues] = useState<Record<string, string>>({});
   const [auxiliaryFilename, setAuxiliaryFilename] = useState<string>();
   const [execution, setExecution] = useState<ExecutionProfile>();
+  const [secondarySignals, setSecondarySignals] = useState<SecondarySignals>();
+  const processingSecondarySignals =
+    mode !== "analysis" ? secondarySignals : undefined;
   const [quarterly, setQuarterly] = useState(false);
   const quarterRequest = useRef({ signature: "", key: crypto.randomUUID() });
   const [importing, setImporting] = useState(false);
@@ -388,6 +394,9 @@ export function NewRun({
                 : {}),
             }),
         ...(execution ? { execution } : {}),
+        ...(processingSecondarySignals
+          ? { secondary_signals: processingSecondarySignals }
+          : {}),
       };
       if (quarterly) {
         const signature = JSON.stringify({ id, body });
@@ -912,7 +921,19 @@ export function NewRun({
                             {schema.enum ? (
                               <ParameterSelect
                                 label={parameterLabel(key, strategy)}
-                                schema={schema}
+                                schema={
+                                  key === "end_policy" &&
+                                  processingSecondarySignals
+                                    ? {
+                                        ...schema,
+                                        "x-enum-labels": {
+                                          ...schema["x-enum-labels"],
+                                          liquidate:
+                                            "Liquidar na última abertura principal",
+                                        },
+                                      }
+                                    : schema
+                                }
                                 value={String(
                                   values[key] ??
                                     strategy.defaults[key] ??
@@ -1034,6 +1055,9 @@ export function NewRun({
                           </label>
                         ))}
                   </div>
+                  {strategy?.parameters_schema.properties.daily_loss_pct && (
+                    <DailyLossNotice />
+                  )}
                 </>
               )}
               {compatibility.error && (
@@ -1044,8 +1068,34 @@ export function NewRun({
               )}
               {error != null && <ErrorNotice error={error} />}
               {mode !== "analysis" && (
+                <SecondarySignalSettings
+                  dataset={query.data.dataset}
+                  value={secondarySignals}
+                  warmupBars={
+                    mode === "strategy" &&
+                    strategy?.parameters_schema.properties.warmup_bars
+                      ? Number(
+                          values.warmup_bars ??
+                            strategy.defaults.warmup_bars ??
+                            0,
+                        )
+                      : undefined
+                  }
+                  disabled={busy}
+                  onChange={(next) => {
+                    setSecondarySignals(next);
+                    if (next && execution?.intrabar_dataset_id) {
+                      const profile = { ...execution };
+                      delete profile.intrabar_dataset_id;
+                      setExecution(profile);
+                    }
+                  }}
+                />
+              )}
+              {mode !== "analysis" && (
                 <ExecutionSettings
                   value={execution}
+                  secondaryEnabled={!!processingSecondarySignals}
                   onChange={setExecution}
                   quarterly={quarterly}
                   onQuarterly={setQuarterly}

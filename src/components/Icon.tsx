@@ -14,6 +14,7 @@ const glyphs = {
   delete: "trash3",
   edit: "pencil-square",
   save: "floppy",
+  copy: "copy",
   reset: "arrow-counterclockwise",
   clear: "eraser",
   search: "search",

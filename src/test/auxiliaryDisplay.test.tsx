@@ -1,4 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import { http, HttpResponse } from "msw";
 import { apiBase } from "../api";
@@ -32,9 +33,14 @@ it.each(["individual", "direct", "nested"] as const)(
       ),
     );
     render(<SessionDetail id={session.id} runId={run.id} navigate={vi.fn()} />);
-    const detail = (
-      await screen.findByRole("heading", { name: "Parâmetros efetivos" })
-    ).parentElement!;
+    await userEvent.click(
+      await screen.findByRole("button", {
+        name: `Ver detalhes do processamento ${run.id}`,
+      }),
+    );
+    const detail = screen.getByRole("region", {
+      name: "Parâmetros de entrada",
+    });
     const key = runParameters(run).find(([key]) => key.endsWith("min_roc"))![0];
     const label = runParameterLabel(run, key, definitions);
     await within(detail).findByText(label);

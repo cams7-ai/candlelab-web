@@ -1,3 +1,5 @@
+import { useId } from "react";
+
 type SourceInformation = {
   name: string;
   official: string;
@@ -63,11 +65,12 @@ export function StrategySourceInformation({
 }: {
   strategyId: string;
 }) {
+  const titleId = useId();
   const source = sourceInformation(strategyId);
   if (!source) return null;
   return (
-    <section className="panel" aria-labelledby="strategy-source-title">
-      <h2 id="strategy-source-title">Fonte de {source.name}</h2>
+    <section className="panel" aria-labelledby={titleId}>
+      <h2 id={titleId}>Fonte de {source.name}</h2>
       <p>
         Em Criar configuração personalizada ou Novo processamento, use Carregar
         fonte para consultar o provedor, enviar JSON ou selecionar observações

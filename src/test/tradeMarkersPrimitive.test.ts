@@ -4,10 +4,12 @@ import type {
   ISeriesApi,
   Logical,
   SeriesAttachedParameter,
+  PaneAttachedParameter,
   UTCTimestamp,
 } from "lightweight-charts";
 import {
   TradeMarkersPrimitive,
+  ExecutionLinesPrimitive,
   type TradeMarker,
 } from "../tradeMarkersPrimitive";
 import { candles } from "../mocks/fixtures";
@@ -22,6 +24,19 @@ function fixture() {
     getVisibleLogicalRange: vi.fn(() => ({ from: 0, to: 2 })),
     logicalToCoordinate: vi.fn((index: number) => 100 + index * 40),
   };
+  const anchorIndices = new Map<number, number>();
+  Object.assign(scale, {
+    timeToCoordinate: vi.fn((time: number) => {
+      const index = candles.findIndex(
+        (candle) => Math.floor(candle.open_time_ms / 1000) === Number(time),
+      );
+      if (index < 0) return null;
+      const x = scale.logicalToCoordinate(index);
+      anchorIndices.set(x, index);
+      return x;
+    }),
+    coordinateToLogical: vi.fn((x: number) => anchorIndices.get(x) ?? null),
+  });
   const requestUpdate = vi.fn();
   const primitive = new TradeMarkersPrimitive(
     series as unknown as ISeriesApi<"Candlestick">,
@@ -190,4 +205,78 @@ it("termina a separação com coordenadas fracionárias sem repetir a mesma coli
   expect(fill[1] - signal[1]).toBeCloseTo(13, 7);
   expect(primitive.hitTest(...signal)?.externalId).toBe("signal");
   expect(primitive.hitTest(...fill)?.externalId).toBe("buy");
+});
+
+it("alinha a execução ao horário intrabar e mantém seu hover no ponto desenhado", () => {
+  const { primitive, markers, target, context } = fixture();
+  primitive.setMarkers([{ ...markers[1], timeOffset: 0.5 }]);
+  primitive.draw(target);
+  const [x, y] = context.translate.mock.calls[0] as [number, number];
+  expect(x).toBe(120);
+  expect(primitive.hitTest(x, y)?.externalId).toBe(markers[1].id);
+});
+
+it("estende guias tracejadas pela altura do painel no horário fracionário da execução", () => {
+  const { markers, scale, requestUpdate, context, target } = fixture();
+  const primitive = new ExecutionLinesPrimitive();
+  primitive.attached({
+    chart: { timeScale: () => scale },
+    requestUpdate,
+  } as unknown as PaneAttachedParameter);
+  primitive.setMarkers([markers[0], { ...markers[1], timeOffset: 0.5 }]);
+  primitive.draw(target);
+  expect(context.setLineDash).toHaveBeenCalledWith([1, 5]);
+  expect(context.moveTo).toHaveBeenCalledWith(120, 0);
+  expect(context.lineTo).toHaveBeenCalledWith(120, 400);
+  expect(context.stroke).toHaveBeenCalledTimes(1);
+  primitive.setMarkers([]);
+  context.stroke.mockClear();
+  primitive.draw(target);
+  expect(context.stroke).not.toHaveBeenCalled();
+});
+
+it("posiciona execuções e guias pela escala global mesmo com índices locais diferentes", () => {
+  const { primitive, markers, scale, target, context, requestUpdate } =
+    fixture();
+  scale.getVisibleLogicalRange.mockReturnValue({ from: 10, to: 12 });
+  // Match the real library: fractional logical inputs return x=0.
+  scale.logicalToCoordinate.mockImplementation((index) =>
+    Number.isInteger(index) ? 100 + index * 40 : 0,
+  );
+  const timeScale = scale as typeof scale & {
+    timeToCoordinate: ReturnType<typeof vi.fn>;
+    coordinateToLogical: ReturnType<typeof vi.fn>;
+  };
+  timeScale.timeToCoordinate.mockImplementation((time: number) => {
+    const index = candles.findIndex(
+      (c) => Math.floor(c.open_time_ms / 1000) === Number(time),
+    );
+    return index < 0 ? null : 100 + (index + 10) * 40;
+  });
+  timeScale.coordinateToLogical.mockImplementation(
+    (x: number) => (x - 100) / 40,
+  );
+  const fill = { ...markers[1], timeOffset: 0.5 };
+  primitive.setMarkers([fill]);
+  primitive.draw(target);
+  expect(context.translate.mock.calls[0][0]).toBe(520);
+  const [x, y] = context.translate.mock.calls[0] as [number, number];
+  expect(primitive.hitTest(x, y)?.externalId).toBe(fill.id);
+  expect(
+    primitive.autoscaleInfo(10 as Logical, 12 as Logical).margins.below,
+  ).toBeGreaterThan(0);
+  const guide = new ExecutionLinesPrimitive();
+  guide.attached({
+    chart: { timeScale: () => timeScale },
+    requestUpdate,
+  } as unknown as PaneAttachedParameter);
+  guide.setMarkers([fill]);
+  guide.draw(target);
+  expect(context.moveTo).toHaveBeenCalledWith(520, 0);
+  expect(context.lineTo).toHaveBeenCalledWith(520, 400);
+  expect(
+    scale.logicalToCoordinate.mock.calls.every(([index]) =>
+      Number.isInteger(index),
+    ),
+  ).toBe(true);
 });

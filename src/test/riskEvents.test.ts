@@ -31,3 +31,21 @@ it("explica proteção intrabar e liquidação final no histórico compartilhado
   expect(end).toContain("Liquidação no fechamento final");
   expect(end).toContain("Execução no fechamento");
 });
+
+it("explica a substituição de uma saída pendente sem confundi-la com uma execução", () => {
+  const details = eventDetails({
+    id: "replaced-target",
+    seq: 4,
+    kind: "skipped",
+    side: "SELL",
+    open_time_ms: 0,
+    occurred_at_ms: 599999,
+    signal_id: "target-signal",
+    reason: "RISK_EXIT_REPLACED",
+  });
+  expect(details).toContain("target-signal");
+  expect(details.join(" ")).toContain(
+    "substituída por uma saída de maior prioridade",
+  );
+  expect(details.join(" ")).not.toContain("Execução na abertura");
+});

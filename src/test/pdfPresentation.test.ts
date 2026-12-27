@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { jsPDF } from "jspdf";
 import { buildRunPdf } from "../runPdf";
-import { reportScene } from "../reportScene";
+import { hasRetrospectiveDrawings, reportScene } from "../reportScene";
 import * as pdfScene from "../pdfScene";
 import * as analysisPdf from "../analysisPdf";
 import {
@@ -20,6 +20,7 @@ it.each(geometryIndicators)(
   "reutiliza a geometria da tela e oculta linhas substituídas de %s",
   (id) => {
     const report = presentationReport(id);
+    expect(hasRetrospectiveDrawings(report.run)).toBe(true);
     const before = JSON.stringify(report);
     const expected = reportScene(report.candles, report.indicators, report.run);
     expect(expected.shapes.length).toBeGreaterThan(0);

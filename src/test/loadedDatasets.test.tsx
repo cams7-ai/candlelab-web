@@ -189,6 +189,12 @@ it("exibe quatro colunas e expande os metadados na própria linha", async () => 
     toggle.getAttribute("aria-controls")!,
   )!;
   expect(details).toHaveAttribute("colspan", "4");
+  const sourceRow = toggle.closest("tr")!;
+  expect(sourceRow).toHaveClass("list-row-expanded");
+  expect(details.parentElement?.previousElementSibling).toBe(sourceRow);
+  expect(
+    within(details).getByRole("region", { name: /^Detalhes de / }),
+  ).toBeVisible();
   expect(details).toHaveTextContent(dataset.id);
   expect(details).toHaveTextContent(dataset.source);
   expect(details).toHaveTextContent(
@@ -196,6 +202,7 @@ it("exibe quatro colunas e expande os metadados na própria linha", async () => 
   );
   expect(details).toHaveTextContent(dataset.content_hash);
   await userEvent.click(toggle);
+  expect(sourceRow).not.toHaveClass("list-row-expanded");
   expect(table.queryByText("Identificador")).not.toBeInTheDocument();
   await userEvent.click(toggle);
   await userEvent.click(table.getByRole("button", { name: "Nome" }));

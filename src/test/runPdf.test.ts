@@ -486,3 +486,95 @@ it("mantém o gráfico patrimonial legível quando a série contém um único po
   expect(chart).not.toContain("Infinity");
   expect(chart).not.toContain("Candles e operações executadas");
 });
+
+it("inclui a fonte, hash e filtros do relógio secundário no PDF", () => {
+  const doc = buildRunPdf({
+    session,
+    dataset,
+    candles: [],
+    events: [],
+    equity: [],
+    strategyName: "Estratégia preservada",
+    run: {
+      ...runs[0],
+      policy: {
+        secondary_contract: "SECONDARY_SIGNALS@2",
+        secondary_execution_interval: "1h",
+        secondary_dataset_id: "fonte-secundaria-preservada",
+        secondary_content_hash: "hash-secundario-preservado",
+        secondary_interval: "5m",
+        secondary_signals: JSON.stringify({
+          dataset_id: "fonte-secundaria-preservada",
+          interval: "5m",
+          context_period: 20,
+          confirmations: 2,
+          cooldown_bars: 3,
+          min_body_ratio: "0.25",
+        }),
+      },
+    },
+  });
+  const text = doc.internal.pages.flat().join("\n");
+  expect(text).toContain("fonte-secundaria-preservada");
+  expect(text).toContain("hash-secundario-preservado");
+  expect(text).toContain("20 candles fechados");
+  expect(text).toContain("SECONDARY_SIGNALS@2");
+});
+
+it("preserva a identificação da fonte no PDF mesmo com configuração histórica inválida", () => {
+  const doc = buildRunPdf({
+    session,
+    dataset,
+    candles: [],
+    events: [],
+    equity: [],
+    strategyName: "SMA",
+    run: {
+      ...runs[0],
+      policy: {
+        secondary_dataset_id: "fonte-historica",
+        secondary_interval: "5m",
+        secondary_signals: "{",
+      },
+    },
+  });
+  const text = doc.internal.pages.flat().join("\n");
+  expect(text).toContain("fonte-historica");
+  expect(text).toContain("Configuração histórica indisponível");
+});
+
+it("registra aquecimento equivalente e filtros desativados no PDF", () => {
+  const doc = buildRunPdf({
+    session,
+    dataset,
+    candles: [],
+    events: [],
+    equity: [],
+    strategyName: "Bar up/down",
+    run: {
+      ...runs[0],
+      policy: {
+        secondary_contract: "SECONDARY_SIGNALS@3",
+        secondary_dataset_id: "source",
+        secondary_interval: "5m",
+        secondary_warmup_basis: "primary",
+        secondary_effective_warmup_bars: "2880",
+        secondary_execution_interval: "1h",
+        secondary_signals: JSON.stringify({
+          dataset_id: "source",
+          interval: "5m",
+          context_period: 20,
+          confirmations: 2,
+          cooldown_bars: 3,
+          min_body_ratio: "0.25",
+          warmup_basis: "primary",
+          trend_filter: false,
+        }),
+      },
+    },
+  });
+  const text = doc.internal.pages.flat().join("\n");
+  expect(text).toContain("2880");
+  expect(text).toContain("Desativada");
+  expect(text).toContain("SECONDARY_SIGNALS@3");
+});

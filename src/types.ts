@@ -10,6 +10,8 @@ export interface Instrument {
   intervals: string[];
 }
 export interface Dataset {
+  secondary_source_ids?: string[];
+  is_secondary?: boolean;
   id: string;
   name?: string;
   source: string;
@@ -35,6 +37,7 @@ export interface Session {
   id: string;
   name: string;
   dataset_id: string;
+  visual_dataset_id?: string | null;
   initial_cash: Decimal;
   fee_rate: Decimal;
 }

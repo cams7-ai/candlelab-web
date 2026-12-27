@@ -1,11 +1,20 @@
-# CandleLab Web 0.4.0
+# CandleLab Web 0.5.0
+
+[Uso dos candles auxiliares e gráfico secundário](docs/candles_auxiliares.md).
 
 [Organização e manutenção do código](docs/manutencao_codigo.md).
 
-Estado atual: [fechamento das pendências 0.4.0](docs/fechamento_pendencias_v0.4.0.md).
+Referência histórica: [fechamento das pendências 0.4.0](docs/fechamento_pendencias_v0.4.0.md).
 
-Entrega atual: [cobertura consolidada 0.4.0](docs/entrega_consolidada_v0.4.0.md) — **126 cálculos canônicos, 16 aliases de indicadores, 56 estratégias/componentes canônicos e oito aliases de estratégias**, suporte às 127 fichas e executores das 23 estratégias; consenso real de analistas depende de fonte externa.
-Versão atual: **0.4.0**. [análise independente e painéis PDF](docs/pdf_indicadores_v0.4.0.md).
+Cobertura de referência da 0.4.0: [entrega consolidada](docs/entrega_consolidada_v0.4.0.md) — **126 cálculos canônicos, 16 aliases de indicadores, 56 estratégias/componentes canônicos e oito aliases de estratégias**, suporte às 127 fichas e executores das 23 estratégias; consenso real de analistas depende de fonte externa.
+Versão atual: **0.5.0**. [análise independente e painéis PDF](docs/pdf_indicadores_v0.4.0.md).
+
+A versão **0.5.0** inclui gestão de candles secundários, gráficos com controles
+compartilhados e processamento opcional no intervalo secundário, com filtros e snapshot
+por processamento. Consulte o [guia atual](../candlelab-docs/docs/candles_auxiliares.md)
+e as [evidências de validação](../candlelab-docs/docs/validacao_candles_auxiliares.md).
+Não exige migração obrigatória do banco nem reescrita de resultados antigos. Os documentos
+e contratos versionados conservam seus identificadores e referências históricos.
 
 Interface em português para um laboratório local de backtest histórico Binance Spot, feita com React, TypeScript, Vite e **lightweight-charts 5.2.0** (versão fixada no manifesto e em `yarn.lock`). Consome o contrato HTTP v1 descrito em [docs/prompt_261114.md](docs/prompt_261114.md).
 
@@ -24,6 +33,8 @@ continuam correspondendo ao processamento completo. A janela usada é a do insta
 do clique em **Exportar PDF**. Se ela não contiver candles da execução escolhida,
 a exportação informa o motivo e não produz um relatório de outro período. Os valores das tabelas mantêm a precisão
 recebida da API. A exportação usa os dados da linha escolhida e funciona no navegador.
+
+Quando o processamento utiliza candles secundários, o PDF inclui uma página vetorial dedicada ao intervalo salvo, com setas dos sinais registrados e linhas verticais tracejadas das execuções nas cores do principal. A fonte e seu hash são conferidos antes da exportação; candles incompletos ou que não cubram a janela impedem o download. O recorte secundário cobre todo o último candle principal selecionado. A agregação OHLC para impressão preserva as posições temporais dos sinais e das execuções, sem recalculá-los. Processamentos somente com o principal mantêm o relatório anterior.
 
 ## Executar
 
@@ -89,11 +100,15 @@ O upload usa `multipart/form-data` com `file`, `symbol` e `interval`. O frontend
 
 O gráfico utiliza `chart.addSeries(CandlestickSeries, ...)` e `createSeriesMarkers` da versão 5.2.0, com atribuição visível ao TradingView. As séries SMA/EMA ficam sobre o preço; RSI usa painel próprio de 0 a 100 e limiares efetivos. O patrimônio tem painel separado. Os painéis compartilham o eixo temporal e o cursor. Há zoom, navegação e redimensionamento.
 
-Em **Detalhe da sessão**, o botão **Janela de tempo** abre os campos de início e fim em UTC. **Iniciar janela** exibe somente os candles cuja abertura pertence ao intervalo (limites inclusivos), junto dos indicadores, patrimônio e eventos desse período. Os indicadores preservam os valores calculados na série completa. **Atualizar janela** aplica um novo intervalo; **Fechar janela de tempo** restaura todos os dados e o enquadramento anterior. **Recolher painel** recolhe o painel mantendo o recorte, os campos e a seleção de janela salva; **Expandir painel** mostra o painel novamente. A janela começa oculta e desativada em cada sessão. Intervalos invertidos ou sem candles exibem uma mensagem sem alterar a visualização atual.
+Ao abrir **Detalhe da sessão**, os gráficos começam com **Ver tudo**: todos os candles disponíveis no recorte ativo são enquadrados automaticamente. Zoom e deslocamento de uma visita anterior não são reaplicados. Durante a visita, a navegação é preservada ao alterar as camadas e sincronizada com o gráfico secundário. O principal publica seu intervalo somente após o enquadramento ser aplicado pelo navegador. A sincronização considera os limites visuais dos candles e inclui todo o último período principal no secundário.
+
+A regressão de navegador [validate-chart-fit.cjs](scripts/validate-chart-fit.cjs) usa apenas dados sintéticos, sem acessar a API: testa 45/540 e 285/3.420 candles nas larguras 1310 e 390, verifica a primeira e a última barra, alinha guias UTC e confirma que clicar em **Ver tudo** não muda a visualização inicial. Execute com o Vite ativo usando `CANDLELAB_WEB_URL=http://localhost:5173 node scripts/validate-chart-fit.cjs`; `PLAYWRIGHT_MODULE_PATH`, `CHROME_BIN` e `CANDLELAB_VISUAL_OUTPUT` podem ser configurados conforme o ambiente.
+
+Em **Detalhe da sessão**, a barra agrupa navegação temporal, zoom e enquadramento, configuração e exportação. Em telas menores, os grupos ocupam linhas próprias. **Editar período** abre os campos de início e fim em UTC. **Iniciar janela** exibe somente os candles cuja abertura pertence ao intervalo (limites inclusivos), junto dos indicadores, patrimônio e eventos desse período. Os indicadores preservam os valores calculados na série completa. **Atualizar janela** aplica um novo intervalo. **Ocultar edição** mantém o recorte, os campos e a seleção de janela salva; **Editar período** reabre a edição. O resumo do recorte permanece visível durante a edição, e **Remover recorte**, junto das datas, restaura todos os dados e o enquadramento anterior. Intervalos invertidos ou sem candles exibem uma mensagem sem alterar a visualização atual.
 
 As páginas de candles, indicadores, eventos e patrimônio são integralmente percorridas; duplicatas são removidas por timestamp ou ID antes da ordenação. Aquecimento `null` vira dado ausente, sem preencher valores. Na troca de processamento, as séries anteriores e seus marcadores são removidos. Requisições e polling usam `AbortController`; estados terminais encerram o acompanhamento. Falhas de consulta oferecem retentativa.
 
-O campo `auxiliary_json` permite importar/editar observações JSON de estratégias com dados adicionais. Ao importar um arquivo, seu nome aparece no formulário e é persistido no campo opcional `auxiliary_filename` do processamento, exibido em **Parâmetros efetivos** no detalhe da sessão. O conteúdo continua em `parameters.auxiliary_json`. Processamentos anteriores e JSON digitado manualmente podem não ter nome de arquivo. Novas estratégias com parâmetros numéricos dos tipos `integer`, `number` e `string` decimal aparecem a partir do catálogo sem alteração no frontend. Indicadores adicionais são apresentados pelo snapshot `Run.series_metadata`, que define rótulo, unidade, painel, linha ou histograma, escala e limiares. Runs antigas usam uma tabela explícita de compatibilidade; nomes contendo `volume` não determinam a apresentação de indicadores novos. Canais como Donchian podem usar séries de preço. Tipos futuros de parâmetro ou indicadores com outras escalas exigirão uma extensão explícita do contrato e do renderizador. Nenhuma estratégia futura é anunciada antes de aparecer na API.
+O campo `auxiliary_json` permite importar/editar observações JSON de estratégias com dados adicionais. Ao importar um arquivo, seu nome aparece no formulário e é persistido no campo opcional `auxiliary_filename` do processamento, exibido em **Ver detalhes**, na lista **Comparar processamentos** do detalhe da sessão. O conteúdo continua em `parameters.auxiliary_json`. Processamentos anteriores e JSON digitado manualmente podem não ter nome de arquivo. Novas estratégias com parâmetros numéricos dos tipos `integer`, `number` e `string` decimal aparecem a partir do catálogo sem alteração no frontend. Indicadores adicionais são apresentados pelo snapshot `Run.series_metadata`, que define rótulo, unidade, painel, linha ou histograma, escala e limiares. Runs antigas usam uma tabela explícita de compatibilidade; nomes contendo `volume` não determinam a apresentação de indicadores novos. Canais como Donchian podem usar séries de preço. Tipos futuros de parâmetro ou indicadores com outras escalas exigirão uma extensão explícita do contrato e do renderizador. Nenhuma estratégia futura é anunciada antes de aparecer na API.
 
 ## Referências visuais
 
@@ -125,7 +140,7 @@ yarn format:check
 
 A suíte cobre multipart sem recodificação, aquisição mínima, UTC, omissão de opcionais, limites inválidos, erros por campo, criação de sessão, catálogo extensível, polling e seu cancelamento, troca de execução, reabertura de sessão, precisão do resumo, histórico, marcadores em candles distintos, aquecimento, RSI e descarte do gráfico. O jsdom não renderiza canvas: os testes do gráfico verificam as chamadas para a API do Lightweight Charts, sem substituir a necessidade de inspeção em navegador.
 
-Estado atual da 0.4.0: [fechamento das pendências](docs/fechamento_pendencias_v0.4.0.md) e [entrega consolidada](docs/entrega_consolidada_v0.4.0.md). O [estado da 0.4.0](docs/estado_v0.4.0.md) é um registro histórico. O [registro de 14/11/2026](docs/validacao.md) é histórico e não representa o estado atual da integração.
+Registro do fechamento da 0.4.0: [fechamento das pendências](docs/fechamento_pendencias_v0.4.0.md) e [entrega consolidada](docs/entrega_consolidada_v0.4.0.md). O [estado da 0.4.0](docs/estado_v0.4.0.md) é um registro histórico. O [registro de 14/11/2026](docs/validacao.md) é histórico e não representa o estado atual da integração.
 
 A integração funcional com API, worker, MongoDB e Redis reais foi aprovada; veja a [validação integrada](docs/validacao_integrada_v0.4.0.md). O anexo local de **865 candles**, com última abertura **2026-08-22T00:00:00Z**, foi localizado e a aceitação HTTP na API foi aprovada. Sua cópia e procedência estão documentadas em [fixtures da API](../candlelab-api/tests/fixtures/README.md). A inspeção visual foi concluída com Playwright e Chrome locais nos builds demo/conectado, incluindo desktop, celular, teclado, abas de aquisição, seletores e canvas. Consulte o [relatório visual da 0.4.0](docs/validacao_visual_v0.4.0.md).
 
@@ -206,7 +221,7 @@ Na entrega 0.4.0, o catálogo passou a incluir 39 itens: os 34 anteriores e cinc
 
 Consulte [correções e validação integrada](docs/validacao_integrada_v0.4.0.md).
 
-Registro histórico da entrega: [0.4.0 — validações e pendências](docs/estado_v0.4.0.md). O estado atual está no [fechamento da 0.4.0](docs/fechamento_pendencias_v0.4.0.md).
+Registro histórico da entrega: [0.4.0 — validações e pendências](docs/estado_v0.4.0.md). O fechamento daquela entrega está no [registro da 0.4.0](docs/fechamento_pendencias_v0.4.0.md).
 
 ### Painéis dos indicadores no PDF de backtests — 0.4.0
 
@@ -234,15 +249,15 @@ A análise independente oferece `ZIGZAG_CONFIRMED@1`: estado e eventos aceitos p
 
 ### Média dos fechamentos visíveis — 0.4.0
 
-A web oferece a visualização retrospectiva da ficha 117 no controle **Média visível** do gráfico. O viewport não altera os cálculos, snapshots ou exportações do processamento. Veja [uso, precisão, arquitetura e validação](docs/media_visivel_v0.4.0.md).
+O controle **Média visível** foi removido da interface. A [documentação da ficha 117](docs/media_visivel_v0.4.0.md) permanece como referência histórica.
 
 ### Barras de Bollinger — 0.4.0
 
-A web oferece o modo **Barras de Bollinger**, com corpo e pavios da mesma largura nos mesmos OHLC. Consulte [uso, renderização, compatibilidade e validação](docs/barras_bollinger_v0.4.0.md).
+O modo **Barras de Bollinger** foi removido da interface, que utiliza candles tradicionais. A [documentação anterior](docs/barras_bollinger_v0.4.0.md) permanece como referência histórica.
 
 ### Caixas diárias UTC — 0.4.0
 
-O gráfico oferece caixas retrospectivas H–L por dia UTC, com identificação de cobertura parcial e resumo OHLC. Consulte [uso, limites e validação](docs/caixas_diarias_v0.4.0.md).
+As **Caixas de períodos UTC** foram removidas da interface, incluindo seus controles de período e Heikin Ashi. A [documentação anterior](docs/caixas_diarias_v0.4.0.md) permanece como referência histórica.
 
 ### Correlação de retornos entre ativos — 0.4.0
 
@@ -286,18 +301,13 @@ Em **Novo processamento → MARKET_MAKING@1**, o campo JSON é substituído por 
 
 Em **Novo processamento → PAIRS_TRADING@1 → Fonte de Pairs Trading → Fonte de BTCUSDT → Carregar fonte → Consultar fonte**, selecione **Binance oficial · ETHUSDT** para candles históricos reais encerrados ou **Demonstração — Mockoon Pairs Trading 11** para o replay HTTP/WebSocket. A fonte fica salva na biblioteca e seu snapshot é enviado em `parameters.auxiliary_json`. São exigidos `eth_price` (abertura) e `eth_close` (fechamento) por abertura da sessão BTCUSDT. Configure `CANDLELAB_PAIRS_TRADING_MOCK_REST_URL` e `CANDLELAB_PAIRS_TRADING_MOCK_WS_URL` na API. Consulte o [guia de Pairs Trading](../candlelab-docs/docs/pairs_trading_mockoon.md), incluindo a distinção entre o retorno do par completo e a ilustração de BTC isolado.
 
-
 Em **Novo processamento → MACHINE_LEARNING@1**, use **Fonte de Machine Learning → Fonte de BTCUSDT → Carregar fonte** para consultar **Demonstração — Mockoon Machine Learning 12**, importar JSON ou selecionar uma fonte da biblioteca. O símbolo acompanha o dataset; as previsões exigem `probability`, `trained_until_ms` anterior à abertura e `model_id`. A consulta HTTP/WebSocket é feita pelo servidor CandleLab e preserva as 66 observações sintéticas do tutorial. A opção **Provedor oficial de previsões** apresenta os requisitos, com consulta desativada até existir um provedor integrado. Configure na API `CANDLELAB_MACHINE_LEARNING_MOCK_REST_URL` e `CANDLELAB_MACHINE_LEARNING_MOCK_WS_URL`. Veja o [guia de Machine Learning](../candlelab-docs/docs/machine_learning_mockoon.md), que distingue o resultado do motor da ilustração hipotética.
-
 
 Em **Novo processamento → MOMENTUM_RANKING@2**, use **Fonte de Momentum + Ranking de moedas → Fonte de BTCUSDT → Carregar fonte** para consultar **Binance oficial · BTCUSDT + ETHUSDT**, **Demonstração — Mockoon Momentum Ranking 18**, importar JSON ou reutilizar fontes salvas. A consulta oficial usa as janelas `roc_period`/`volume_period` do formulário para ROC/liquidez; consulte novamente após alterá-las. O replay HTTP/WebSocket preserva o auxiliar original. As consultas integradas têm universo fixo BTC/ETH; outros universos podem ser importados. Configure na API `CANDLELAB_MOMENTUM_RANKING_MOCK_REST_URL` e `CANDLELAB_MOMENTUM_RANKING_MOCK_WS_URL`. Veja o [guia do exemplo 18](../candlelab-docs/docs/momentum_ranking_mockoon.md), com resultado reproduzível em @2 e distinção da ilustração hipotética.
 
-
 No cadastro de **Combinações**, o componente `RANKING_CONFIRMATION@2` oferece o mesmo seletor e a biblioteca de fontes de Momentum + Ranking de moedas. Use os candles da sessão de origem ou selecione **Candles de referência do ranking** no cadastro independente. A fonte oficial permite configurar as janelas de ROC/liquidez; Mockoon e JSON usam o mesmo fluxo de importação. O snapshot e o nome da fonte são salvos no membro, inclusive em grupos internos. Em Novo processamento, a fonte deve cobrir exatamente os candles da sessão e os ajustes não alteram o cadastro original. Não há novas variáveis ou rotas; o [guia de fontes de ranking](../candlelab-docs/docs/momentum_ranking_mockoon.md#seleção-por-ranking-nas-combinações) detalha o fluxo.
 
-
 Em **Nova configuração personalizada → SCALPING@1**, use **Fonte de Scalping** para consultar a Binance oficial, a demonstração REST/WebSocket, importar JSON ou reutilizar a biblioteca. Os candles da sessão de origem são usados como referência; sem sessão, selecione um dataset em USDT. O snapshot e o nome da fonte são preservados no cadastro e nas execuções. As rotas e variáveis de Scalping existentes são reutilizadas. Veja o [guia da configuração personalizada](../candlelab-docs/docs/scalping_mockoon.md#nova-configuração-personalizada).
-
 
 Em **Nova configuração personalizada → ARBITRAGE@1**, use **Fonte de Arbitragem** e o modal padrão **Carregar Arbitragem**, com Binance + OKX oficiais, Mockoon Arbitragem 08, importação JSON e biblioteca. O replay preenche o período pelos metadados do provedor; as referências ficam dentro do modal e os snapshots são preservados ao salvar e editar. A fonte de Arbitragem compartilha o componente de configurações Spot com Scalping. Veja o [guia](../candlelab-docs/docs/arbitragem_mockoon.md#nova-configuração-personalizada).
 

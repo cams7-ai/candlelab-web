@@ -281,14 +281,12 @@ it("reabre sessão pela URL e troca resumo, parâmetros, eventos e gráfico", as
   );
   expect(screen.getAllByText("1024,80 USDT").length).toBeGreaterThan(0);
   expect(screen.getByText("NO_FUTURE_OPEN")).toBeInTheDocument();
-  const summary = screen.getByText("Processamento").parentElement!;
-  const details = summary.querySelector("summary")!;
-  fireEvent.click(details);
-  await userEvent.type(screen.getByLabelText("Buscar estratégia"), "EMA");
-  const menu = summary.querySelector(".selector-menu")!;
-  await userEvent.click(
-    within(menu as HTMLElement).getByRole("button", { name: /EMA/ }),
-  );
+  expect(screen.queryByText("Processamento", { exact: true })).toBeNull();
+  expect(screen.queryByLabelText("Buscar estratégia")).toBeNull();
+  const row = screen
+    .getByText("demo-ema", { selector: "small" })
+    .closest("tr")!;
+  await userEvent.click(within(row).getByRole("button", { name: /EMA/ }));
   await waitFor(() =>
     expect(screen.getByTestId("chart")).toHaveTextContent("demo-ema"),
   );
@@ -368,9 +366,7 @@ it("mantém o novo resultado na comparação ao selecionar outro processamento",
   );
 
   await userEvent.click(
-    within(comparison).getByRole("button", {
-      name: new RegExp(runs[0].id),
-    }),
+    within(comparison).getByText(runs[0].id).closest("button")!,
   );
   await waitFor(() =>
     expect(screen.getByTestId("chart")).toHaveTextContent(runs[0].id),
@@ -381,9 +377,7 @@ it("mantém o novo resultado na comparação ao selecionar outro processamento",
   );
 
   await userEvent.click(
-    within(comparison).getByRole("button", {
-      name: new RegExp(pending.id),
-    }),
+    within(comparison).getByText(pending.id).closest("button")!,
   );
   await waitFor(() =>
     expect(screen.getByTestId("chart")).toHaveTextContent(pending.id),
@@ -417,9 +411,7 @@ it("exporta o processamento da linha sem alterar a seleção e carrega todas as 
   const comparison = screen.getByRole("heading", {
     name: "Comparar processamentos",
   }).parentElement!;
-  const row = within(comparison)
-    .getByRole("button", { name: new RegExp(runs[1].id) })
-    .closest("tr")!;
+  const row = within(comparison).getByText(runs[1].id).closest("tr")!;
   await userEvent.click(
     within(row).getByRole("button", { name: "Exportar PDF" }),
   );
@@ -461,9 +453,7 @@ it("mostra falhas na exportação e permite tentar novamente", async () => {
   const comparison = (
     await screen.findByRole("heading", { name: "Comparar processamentos" })
   ).parentElement!;
-  const row = within(comparison)
-    .getByRole("button", { name: new RegExp(runs[1].id) })
-    .closest("tr")!;
+  const row = within(comparison).getByText(runs[1].id).closest("tr")!;
   const button = within(row).getByRole("button", { name: "Exportar PDF" });
   await userEvent.click(button);
   expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -601,9 +591,7 @@ it("exclui o processamento selecionado, atualiza a URL e persiste a exclusão", 
   const comparison = (
     await screen.findByRole("heading", { name: "Comparar processamentos" })
   ).parentElement!;
-  const row = within(comparison)
-    .getByRole("button", { name: new RegExp(runs[0].id) })
-    .closest("tr")!;
+  const row = within(comparison).getByText(runs[0].id).closest("tr")!;
   await userEvent.click(within(row).getByRole("button", { name: "Excluir" }));
   await userEvent.click(
     screen.getByRole("button", { name: "Excluir processamento" }),
@@ -673,9 +661,7 @@ it("preserva a linha ao cancelar ou falhar a exclusão e permite tentar novament
   const comparison = (
     await screen.findByRole("heading", { name: "Comparar processamentos" })
   ).parentElement!;
-  const row = within(comparison)
-    .getByRole("button", { name: new RegExp(runs[1].id) })
-    .closest("tr")!;
+  const row = within(comparison).getByText(runs[1].id).closest("tr")!;
   const button = within(row).getByRole("button", { name: "Excluir" });
   await userEvent.click(button);
   expect(calls).toBe(0);
@@ -908,9 +894,7 @@ it("consulta o detalhe completo da execução ao exportar, preservando os parâm
   const comparison = (
     await screen.findByRole("heading", { name: "Comparar processamentos" })
   ).parentElement!;
-  const row = within(comparison)
-    .getByRole("button", { name: new RegExp(runs[1].id) })
-    .closest("tr")!;
+  const row = within(comparison).getByText(runs[1].id).closest("tr")!;
   await userEvent.click(
     within(row).getByRole("button", { name: "Exportar PDF" }),
   );
@@ -1206,25 +1190,91 @@ it.each(["indicators", "equity"])(
   },
 );
 
-it("mantém busca e painel de parâmetros ao cancelar um novo processamento", async () => {
+it("mantém o processamento ao cancelar e concentra os parâmetros em Ver detalhes", async () => {
   location.hash = `/sessions/${session.id}?run=${runs[0].id}`;
   render(<App />);
-  await screen.findByRole("heading", { name: "Parâmetros efetivos" });
-  await userEvent.click(
-    screen.getByRole("button", { name: "Parâmetros", pressed: true }),
-  );
-  await userEvent.click(screen.getByText(/SMA|EMA/, { selector: "summary" }));
-  await userEvent.type(screen.getByLabelText("Buscar estratégia"), "SMA");
+  await screen.findByRole("button", {
+    name: `Ver detalhes do processamento ${runs[0].id}`,
+  });
+  expect(document.querySelector(".parameters-toggle")).toBeNull();
+  expect(
+    screen.queryByRole("heading", { name: "Parâmetros efetivos" }),
+  ).not.toBeInTheDocument();
   await userEvent.click(
     screen.getByRole("button", { name: "Novo processamento" }),
   );
   await userEvent.click(
     await screen.findByRole("button", { name: "Cancelar" }),
   );
-  await screen.findByRole("button", { name: "Parâmetros", pressed: false });
+  await userEvent.click(
+    await screen.findByRole("button", {
+      name: `Ver detalhes do processamento ${runs[0].id}`,
+    }),
+  );
+  expect(
+    screen.getByRole("region", { name: "Parâmetros de entrada" }),
+  ).toBeInTheDocument();
   expect(
     screen.queryByRole("heading", { name: "Parâmetros efetivos" }),
   ).not.toBeInTheDocument();
-  await userEvent.click(screen.getByText(/SMA|EMA/, { selector: "summary" }));
-  expect(screen.getByLabelText("Buscar estratégia")).toHaveValue("SMA");
+  expect(screen.queryByLabelText("Buscar estratégia")).toBeNull();
+});
+
+it("exporta os candles secundários da fonte preservada na linha, incluindo todas as páginas", async () => {
+  vi.mocked(downloadRunPdf).mockClear();
+  const source = { ...dataset, id: "saved-pdf-secondary", interval: "5m" };
+  const saved = {
+    ...runs[1],
+    policy: {
+      secondary_contract: "SECONDARY_SIGNALS@3",
+      secondary_dataset_id: source.id,
+      secondary_content_hash: source.content_hash,
+      secondary_interval: "5m",
+      secondary_execution_interval: "1h",
+    },
+  };
+  const pages: string[] = [];
+  server.use(
+    http.get(apiBase + `/sessions/${session.id}`, () =>
+      HttpResponse.json({
+        ...session,
+        visual_dataset_id: "different-current-source",
+      }),
+    ),
+    http.get(apiBase + `/sessions/${session.id}/runs`, () =>
+      HttpResponse.json({ items: [runs[0], saved], next_cursor: null }),
+    ),
+    http.get(apiBase + `/runs/${saved.id}`, () => HttpResponse.json(saved)),
+    http.get(apiBase + `/datasets/${source.id}`, () =>
+      HttpResponse.json(source),
+    ),
+    http.get(apiBase + `/datasets/${source.id}/candles`, ({ request }) => {
+      const cursor = new URL(request.url).searchParams.get("cursor");
+      pages.push(cursor ?? "first");
+      return HttpResponse.json(
+        cursor
+          ? { items: candles.slice(1), next_cursor: null }
+          : { items: candles.slice(0, 1), next_cursor: "next" },
+      );
+    }),
+  );
+  render(
+    <SessionDetail id={session.id} runId={runs[0].id} navigate={vi.fn()} />,
+  );
+  const comparison = (
+    await screen.findByRole("heading", { name: "Comparar processamentos" })
+  ).parentElement!;
+  const row = within(comparison).getByText(saved.id).closest("tr")!;
+  await userEvent.click(
+    within(row).getByRole("button", { name: "Exportar PDF" }),
+  );
+  await waitFor(() => expect(downloadRunPdf).toHaveBeenCalledOnce());
+  expect(downloadRunPdf).toHaveBeenCalledWith(
+    expect.objectContaining({
+      run: saved,
+      secondary: { dataset: source, candles },
+    }),
+  );
+  expect(pages).toEqual(["first", "next"]);
+  expect(screen.getByTestId("chart")).toHaveTextContent(runs[0].id);
 });

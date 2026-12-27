@@ -1,3 +1,4 @@
+import { ListDetails } from "./ListDetails";
 import { IconButton } from "./IconButton";
 import { Fragment, useId, useMemo, useRef, useState } from "react";
 import { eventDetails } from "../eventPresentation";
@@ -22,10 +23,14 @@ export function EventHistory({
   events,
   initialCash,
   feeRate,
+  primaryInterval,
+  secondaryInterval,
 }: {
   events: TradeEvent[];
   initialCash?: string;
   feeRate?: string;
+  primaryInterval?: string;
+  secondaryInterval?: string;
 }) {
   const sales = useMemo(
     () => saleAccounting(events, feeRate, initialCash),
@@ -40,7 +45,7 @@ export function EventHistory({
   const [end, setEnd] = useState("");
   const [pageSize, setPageSize] = useState(50);
   const [page, setPage] = useState(1);
-  const [expanded, setExpanded] = useState<string[]>([]);
+  const [expanded, setExpanded] = useState<string>();
   const entries = useMemo(
     () =>
       events.map((event) => {
@@ -80,22 +85,14 @@ export function EventHistory({
   const filtered = useMemo(() => {
     const term = normalize(search.trim());
     if (invalidPeriod) return [];
-    return entries
-      .filter(
-        ({ event, searchable }) =>
-          (!kind || event.kind === kind) &&
-          (!side || event.side === side) &&
-          (startMs == null || event.open_time_ms >= startMs) &&
-          (endMs == null || event.open_time_ms <= endMs + 999) &&
-          (!term || searchable.includes(term)),
-      )
-      .sort((a, b) => {
-        const order =
-          a.event.open_time_ms - b.event.open_time_ms ||
-          a.event.seq - b.event.seq ||
-          a.event.id.localeCompare(b.event.id);
-        return order;
-      });
+    return entries.filter(
+      ({ event, searchable }) =>
+        (!kind || event.kind === kind) &&
+        (!side || event.side === side) &&
+        (startMs == null || event.occurred_at_ms >= startMs) &&
+        (endMs == null || event.occurred_at_ms <= endMs + 999) &&
+        (!term || searchable.includes(term)),
+    );
   }, [entries, search, kind, side, startMs, endMs, invalidPeriod]);
   const sorting = useTableSort(
     filtered,
@@ -119,10 +116,10 @@ export function EventHistory({
       details: ({ details }) => details,
     },
     { column: "candle", descending: false },
-    (a, b, column) =>
-      column === "candle"
-        ? a.event.seq - b.event.seq || a.event.id.localeCompare(b.event.id)
-        : 0,
+    (a, b) =>
+      a.event.occurred_at_ms - b.event.occurred_at_ms ||
+      a.event.seq - b.event.seq ||
+      a.event.id.localeCompare(b.event.id),
   );
   const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, pageCount);
@@ -131,12 +128,12 @@ export function EventHistory({
   const hasFilters = Boolean(search || kind || side || start || end);
   function resetPage() {
     setPage(1);
-    setExpanded([]);
+    setExpanded(undefined);
     if (table.current) table.current.scrollTop = 0;
   }
   function changePage(next: number) {
     setPage(next);
-    setExpanded([]);
+    setExpanded(undefined);
     if (table.current) table.current.scrollTop = 0;
   }
   function clearFilters() {
@@ -212,7 +209,7 @@ export function EventHistory({
           </select>
         </label>
         <label className="event-history-datetime">
-          Candle de (UTC)
+          Ocorrência de (UTC)
           <input
             type="datetime-local"
             step="1"
@@ -229,7 +226,7 @@ export function EventHistory({
           />
         </label>
         <label className="event-history-datetime">
-          Candle até (UTC)
+          Ocorrência até (UTC)
           <input
             type="datetime-local"
             step="1"
@@ -246,10 +243,10 @@ export function EventHistory({
           />
         </label>
         <label>
-          Ordem dos candles
+          Ordem dos eventos
           <select
             value={
-              sorting.sort?.column === "candle"
+              sorting.sort?.column === "occurrence"
                 ? sorting.sort.descending
                   ? "desc"
                   : "asc"
@@ -257,13 +254,13 @@ export function EventHistory({
             }
             onChange={(e) => {
               sorting.setSort({
-                column: "candle",
+                column: "occurrence",
                 descending: e.target.value === "desc",
               });
               resetPage();
             }}
           >
-            {sorting.sort?.column !== "candle" && (
+            {sorting.sort?.column !== "occurrence" && (
               <option value="column" disabled>
                 Ordenação por coluna
               </option>
@@ -285,6 +282,12 @@ export function EventHistory({
           A data e hora iniciais devem ser anteriores ou iguais às finais.
         </p>
       )}
+      <p className="muted">
+        A ordem inicial usa a abertura do candle, da mais antiga à mais recente.
+        O filtro de período usa a ocorrência ou disponibilidade do evento. A
+        abertura do candle é uma referência gráfica e pode anteceder o sinal ou
+        a execução.
+      </p>
       <p className="muted">
         O P&amp;L líquido de cada venda desconta as taxas de compra e venda,
         usando o custo médio da quantidade vendida. O patrimônio após venda
@@ -374,15 +377,21 @@ export function EventHistory({
             </thead>
             <tbody>
               {visible.map(({ event: e, details }) => {
+                const candleSource =
+                  secondaryInterval && e.kind === "signal"
+                    ? `Secundário · ${secondaryInterval}`
+                    : primaryInterval
+                      ? `Principal · ${primaryInterval}`
+                      : undefined;
                 const sale = sales.get(e.id);
-                const open = expanded.includes(e.id);
+                const open = expanded === e.id;
                 const detailId = `${id}-${encodeURIComponent(e.id)}`;
                 const summary =
                   eventDetails({ ...e, signal_id: undefined })[0] ||
                   "Informações do evento";
                 return (
                   <Fragment key={e.id}>
-                    <tr>
+                    <tr className={open ? "list-row-expanded" : undefined}>
                       <td data-label="Tipo">{kindLabels[e.kind]}</td>
                       <td
                         data-label="Lado"
@@ -390,7 +399,12 @@ export function EventHistory({
                       >
                         {e.side === "BUY" ? "Compra" : "Venda"}
                       </td>
-                      <td data-label="Candle (UTC)">{utc(e.open_time_ms)}</td>
+                      <td data-label="Candle (UTC)">
+                        {utc(e.open_time_ms)}
+                        {candleSource && (
+                          <div className="muted">{candleSource}</div>
+                        )}
+                      </td>
                       <td data-label="Ocorrência / disponibilidade (UTC)">
                         {utc(e.occurred_at_ms)}
                       </td>
@@ -437,10 +451,8 @@ export function EventHistory({
                             aria-controls={open ? detailId : undefined}
                             aria-label={`${open ? "Ocultar" : "Ver"} detalhes do evento ${e.id}`}
                             onClick={() =>
-                              setExpanded(
-                                open
-                                  ? expanded.filter((value) => value !== e.id)
-                                  : [...expanded, e.id],
+                              setExpanded((current) =>
+                                current === e.id ? undefined : e.id,
                               )
                             }
                             label={open ? "Ocultar detalhes" : "Ver detalhes"}
@@ -450,75 +462,88 @@ export function EventHistory({
                       </td>
                     </tr>
                     {open && (
-                      <tr className="event-history-detail">
+                      <tr className="event-history-detail list-detail-row">
                         <td colSpan={9} id={detailId}>
-                          <p>
-                            {details ||
-                              "Nenhuma informação adicional disponível."}
-                          </p>
-                          <dl>
-                            {sale && (
-                              <>
-                                <div>
-                                  <dt>
-                                    Custo da quantidade vendida com taxa de
-                                    compra (USDT)
-                                  </dt>
-                                  <dd>
-                                    {sale.entryCost == null
-                                      ? "—"
-                                      : format(sale.entryCost)}
-                                  </dd>
-                                </div>
-                                <div>
-                                  <dt>Recebimento líquido da venda (USDT)</dt>
-                                  <dd>
-                                    {sale.netProceeds == null
-                                      ? "—"
-                                      : format(sale.netProceeds)}
-                                  </dd>
-                                </div>
-                                <div>
-                                  <dt>Caixa após execução (USDT)</dt>
-                                  <dd>
-                                    {sale.cashAfter == null
-                                      ? "—"
-                                      : format(sale.cashAfter)}
-                                  </dd>
-                                </div>
-                              </>
-                            )}
-                            <div>
-                              <dt>Identificador do evento</dt>
-                              <dd>{e.id}</dd>
-                            </div>
-                            <div>
-                              <dt>Vínculo do sinal</dt>
-                              <dd>{e.signal_id || "—"}</dd>
-                            </div>
-                            <div>
-                              <dt>Código do motivo</dt>
-                              <dd>{e.reason || "—"}</dd>
-                            </div>
-                            <div>
-                              <dt>Sequência</dt>
-                              <dd>{e.seq}</dd>
-                            </div>
-                            <div>
-                              <dt>Candle (UTC)</dt>
-                              <dd>{utc(e.open_time_ms)}</dd>
-                            </div>
-                            <div>
-                              <dt>Ocorrência / disponibilidade (UTC)</dt>
-                              <dd>{utc(e.occurred_at_ms)}</dd>
-                            </div>
-                            {e.valid_open_time_ms != null && (
+                          <ListDetails
+                            headingId={`${detailId}-heading`}
+                            title={`Detalhes do evento · ${kindLabels[e.kind]} · ${e.side === "BUY" ? "Compra" : "Venda"}`}
+                            subtitle={`${utc(e.open_time_ms)}${candleSource ? ` · ${candleSource}` : ""}`}
+                            identifier={e.id}
+                          >
+                            <p>
+                              {details ||
+                                "Nenhuma informação adicional disponível."}
+                            </p>
+                            <dl>
+                              {sale && (
+                                <>
+                                  <div>
+                                    <dt>
+                                      Custo da quantidade vendida com taxa de
+                                      compra (USDT)
+                                    </dt>
+                                    <dd>
+                                      {sale.entryCost == null
+                                        ? "—"
+                                        : format(sale.entryCost)}
+                                    </dd>
+                                  </div>
+                                  <div>
+                                    <dt>Recebimento líquido da venda (USDT)</dt>
+                                    <dd>
+                                      {sale.netProceeds == null
+                                        ? "—"
+                                        : format(sale.netProceeds)}
+                                    </dd>
+                                  </div>
+                                  <div>
+                                    <dt>Caixa após execução (USDT)</dt>
+                                    <dd>
+                                      {sale.cashAfter == null
+                                        ? "—"
+                                        : format(sale.cashAfter)}
+                                    </dd>
+                                  </div>
+                                </>
+                              )}
                               <div>
-                                <dt>Disponível / válida a partir de (UTC)</dt>
-                                <dd>{utc(e.valid_open_time_ms)}</dd>
+                                <dt>Identificador do evento</dt>
+                                <dd>{e.id}</dd>
                               </div>
-                            )}
-                          </dl>
+                              <div>
+                                <dt>Vínculo do sinal</dt>
+                                <dd>{e.signal_id || "—"}</dd>
+                              </div>
+                              <div>
+                                <dt>Código do motivo</dt>
+                                <dd>{e.reason || "—"}</dd>
+                              </div>
+                              <div>
+                                <dt>Sequência</dt>
+                                <dd>{e.seq}</dd>
+                              </div>
+                              <div>
+                                <dt>Candle (UTC)</dt>
+                                <dd>{utc(e.open_time_ms)}</dd>
+                              </div>
+                              <div>
+                                <dt>Referência gráfica do candle</dt>
+                                <dd>
+                                  {candleSource ?? "Intervalo indisponível"}
+                                </dd>
+                              </div>
+                              <div>
+                                <dt>Ocorrência / disponibilidade (UTC)</dt>
+                                <dd>{utc(e.occurred_at_ms)}</dd>
+                              </div>
+                              {e.valid_open_time_ms != null && (
+                                <div>
+                                  <dt>Disponível / válida a partir de (UTC)</dt>
+                                  <dd>{utc(e.valid_open_time_ms)}</dd>
+                                </div>
+                              )}
+                            </dl>
+                          </ListDetails>
                         </td>
                       </tr>
                     )}

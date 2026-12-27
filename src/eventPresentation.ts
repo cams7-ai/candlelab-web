@@ -2,6 +2,20 @@ import type { TradeEvent } from "./types";
 import { format, utc } from "./utils";
 
 const stopReasons: Record<string, string> = {
+  RISK_EXIT_REPLACED:
+    "Saída pendente substituída por uma saída de maior prioridade antes da abertura principal.",
+  PENDING_PRIMARY_ORDER:
+    "Já existe uma ordem pendente para a próxima abertura principal.",
+  SIGNAL_CANCELLED_BY_OPPOSITE:
+    "Intenção cancelada por sinal contrário antes da abertura principal.",
+  NO_FUTURE_PRIMARY_OPEN:
+    "Não há abertura principal posterior para executar a ordem.",
+  PRIMARY_OPEN_TRIGGER_NOT_MET:
+    "Gatilho não alcançado na abertura principal; ordem expirada.",
+  PRIMARY_OPEN_LIMIT_NOT_MET:
+    "Preço limite não atendido na abertura principal; ordem expirada.",
+  END_OF_EXECUTION_WINDOW:
+    "Entrada cancelada para liquidar na última abertura principal.",
   DAILY_LOSS_EXIT: "Saída pelo limite de perda diária.",
   DAILY_LOSS_BLOCK: "Novas entradas bloqueadas pelo limite de perda diária.",
   DAILY_FILL_LIMIT: "Limite diário de execuções alcançado.",
