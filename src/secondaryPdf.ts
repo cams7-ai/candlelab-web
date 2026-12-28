@@ -1,4 +1,6 @@
 import type { jsPDF } from "jspdf";
+import type { UTCTimestamp } from "lightweight-charts";
+import { layoutSignalMarkers } from "./signalMarkerGroups";
 import type { Candle, Dataset, Run, TradeEvent } from "./types";
 import { candleIntervals } from "./candleIntervals";
 import { markersForCandles } from "./chartMarkers";
@@ -156,22 +158,87 @@ export function drawSecondaryPdf(
       "F",
     );
   }
-  // Signals retain their native candle positions even when OHLC bars are grouped for print.
-  const stacks = new Map<string, number>();
-  for (const marker of signals) {
-    const candle = candles[Math.floor(marker.index)];
-    const buy = marker.side === "BUY";
-    const key = `${marker.index}:${marker.side}`;
-    const offset = stacks.get(key) ?? 0;
-    stacks.set(key, offset + 1);
-    const y = buy
-      ? py(Number(candle.low)) + 2 + offset * 2
-      : py(Number(candle.high)) - 2 - offset * 2;
-    const x = px(marker.index),
-      base = y + (buy ? 1.4 : -1.4);
+  // Reuse the interactive collision layout in print-sized coordinates.
+  // Test against the rendered OHLC bars, including their aggregated extremes.
+  const unit = 0.2;
+  const placed = layoutSignalMarkers(
+    signals.map((marker, index) => ({
+      marker: {
+        id: `pdf-signal-${index}`,
+        time: chartTime(first + marker.index * interval) as UTCTimestamp,
+        position: marker.side === "BUY" ? "belowBar" : "aboveBar",
+        shape: marker.side === "BUY" ? "arrowUp" : "arrowDown",
+        color: marker.color,
+        execution: false,
+      },
+      x: (px(marker.index) - left) / unit,
+      logical: marker.index,
+      candleIndex: Math.floor(marker.index),
+      barWidth: width / candles.length / unit,
+    })),
+    width / unit,
+    (shape) => {
+      const from = left + (shape.x - shape.width / 2 - 6) * unit;
+      const to = left + (shape.x + shape.width / 2 + 6) * unit;
+      const covered = bars.filter((bar) => {
+        const center = xAtTime((bar.from + bar.to + interval) / 2);
+        return center + bodyWidth / 2 >= from && center - bodyWidth / 2 <= to;
+      });
+      // A signal can fall between aggregated bodies; its own bar still anchors it.
+      const nativeFrom = candles[shape.firstCandle].open_time_ms;
+      const nativeTo = candles[shape.lastCandle].open_time_ms;
+      for (const bar of bars) {
+        if (
+          bar.to >= nativeFrom &&
+          bar.from <= nativeTo &&
+          !covered.includes(bar)
+        )
+          covered.push(bar);
+      }
+      const buy = shape.position === "belowBar";
+      const extreme = buy
+        ? Math.min(...covered.map((bar) => bar.low))
+        : Math.max(...covered.map((bar) => bar.high));
+      return (
+        (py(extreme) - top) / unit + (buy ? 1 : -1) * (shape.height / 2 + 6)
+      );
+    },
+  );
+  for (const { group, y, height: glyphHeight } of placed) {
+    const buy = group.markers[0].position === "belowBar";
+    const x = left + group.x * unit;
+    const center = top + y * unit;
+    const w = group.width * unit,
+      h = glyphHeight * unit;
+    doc.setFillColor("#71808c").setDrawColor("#71808c");
+    if (group.markers.length > 1) {
+      doc
+        .setFillColor("#f3f6f8")
+        .setLineWidth(0.15)
+        .roundedRect(x - w / 2, center - h / 2, w, h, 0.6, 0.6, "FD");
+      doc
+        .setTextColor("#536471")
+        .setFontSize(5.5)
+        .text(String(group.markers.length), x + 0.6, center + 0.65, {
+          align: "center",
+        });
+    }
+    const arrowX = group.markers.length > 1 ? x - w / 2 + 1 : x;
+    const arrowHeight = group.markers.length > 1 ? 1.2 : h;
+    const arrowWidth = group.markers.length > 1 ? 0.8 : Math.min(w, 1.4);
+    const tip = center + ((buy ? -1 : 1) * arrowHeight) / 2;
+    const base = center + ((buy ? 1 : -1) * arrowHeight) / 2;
     doc
       .setFillColor("#71808c")
-      .triangle(x, y, x - 0.7, base, x + 0.7, base, "F");
+      .triangle(
+        arrowX,
+        tip,
+        arrowX - arrowWidth / 2,
+        base,
+        arrowX + arrowWidth / 2,
+        base,
+        "F",
+      );
   }
   [first, first + (end - first) / 2, candles.at(-1)!.open_time_ms].forEach(
     (time, i) => {
@@ -186,6 +253,7 @@ export function drawSecondaryPdf(
   const notes = [
     "Setas cinza: sinais de compra (abaixo) e venda (acima), sem recálculo da estratégia.",
     "Linhas verticais tracejadas: execuções registradas, nas cores do gráfico principal.",
+    "Sinais individuais quando há espaço; caixas com seta e quantidade indicam agrupamentos locais por direção.",
     `Mesma janela do principal: ${utc(first)} até ${utc(end - 1)}.`,
     `${candles.length} candles em ${bars.length} barras OHLC${bars.some((b) => b.count > 1) ? " agregadas" : ""}; sinais preservados nos candles de origem.`,
   ];

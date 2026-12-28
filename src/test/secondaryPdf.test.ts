@@ -1,5 +1,6 @@
-import { expect, it } from "vitest";
-import { prepareSecondaryPdf } from "../secondaryPdf";
+import { jsPDF } from "jspdf";
+import { expect, it, vi } from "vitest";
+import { drawSecondaryPdf, prepareSecondaryPdf } from "../secondaryPdf";
 import { buildRunPdf } from "../runPdf";
 import { dataset, runs, session } from "../mocks/fixtures";
 import type { Candle, TradeEvent } from "../types";
@@ -179,4 +180,56 @@ it("inclui a página secundária, sinais e guias no PDF somente quando a fonte �
     .find((p) => p?.join("\n").includes("Candles secundários - 5m"))!
     .join("\n");
   expect(page).toMatch(/\[[\d.]+ [\d.]+\] 0\. d/); // Dashed guides are actual vector paths.
+});
+
+it("mantém sinais legíveis individuais no PDF e agrupa somente a densidade que não cabe", () => {
+  for (const count of [700, 10000]) {
+    const candles = makeCandles(count, 60000);
+    const signals = candles.map((_, index) => ({
+      index,
+      side: "SELL" as const,
+      color: "#71808c",
+    }));
+    const original = structuredClone(signals);
+    const doc = new jsPDF();
+    const boxes = vi.spyOn(doc, "roundedRect");
+    const arrows = vi.spyOn(doc, "triangle");
+    const text = vi.spyOn(doc, "text");
+    drawSecondaryPdf(doc, {
+      dataset: { ...source.dataset, interval: "1m" },
+      candles,
+      signals,
+      guides: [],
+    });
+    if (count === 700) {
+      expect(boxes).not.toHaveBeenCalled();
+      expect(arrows).toHaveBeenCalledTimes(count);
+    } else {
+      expect(boxes.mock.calls.length).toBeGreaterThan(0);
+      let grouped = 0;
+      for (const [x, y, w, h] of boxes.mock.calls) {
+        const label = text.mock.calls.find(
+          (call) =>
+            typeof call[0] === "string" &&
+            Math.abs(Number(call[1]) - (x + w / 2 + 0.6)) < 1e-6 &&
+            Math.abs(Number(call[2]) - (y + h / 2 + 0.65)) < 1e-6,
+        );
+        expect(label).toBeDefined();
+        grouped += Number(label![0]);
+      }
+      expect(grouped + arrows.mock.calls.length - boxes.mock.calls.length).toBe(
+        count,
+      );
+    }
+    for (const [x1, y1, x2, y2, x3, y3] of arrows.mock.calls) {
+      expect(Math.min(x1, x2, x3)).toBeGreaterThanOrEqual(38);
+      expect(Math.max(x1, x2, x3)).toBeLessThanOrEqual(
+        doc.internal.pageSize.getWidth() - 14,
+      );
+      expect(Math.min(y1, y2, y3)).toBeGreaterThanOrEqual(51);
+      // All test signals are sales and must remain above the candle highs.
+      expect(Math.max(y1, y2, y3)).toBeLessThan(63);
+    }
+    expect(signals).toEqual(original);
+  }
 });

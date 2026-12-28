@@ -21,7 +21,10 @@ export type TradeMarker = SeriesMarker<Time> & {
   timeOffset?: number;
 };
 /** The chart's global logical index can differ from the index in the candle array. */
-function markerCoordinates(scale: ITimeScaleApi<Time>, marker: TradeMarker) {
+export function markerCoordinates(
+  scale: ITimeScaleApi<Time>,
+  marker: TradeMarker,
+) {
   const anchor = scale.timeToCoordinate(marker.time);
   if (anchor == null || !Number.isFinite(anchor)) return null;
   const index = scale.coordinateToLogical(anchor);

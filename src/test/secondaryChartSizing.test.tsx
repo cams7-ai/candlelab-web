@@ -1,7 +1,5 @@
-import {
-  ExecutionLinesPrimitive,
-  TradeMarkersPrimitive,
-} from "../tradeMarkersPrimitive";
+import { ExecutionLinesPrimitive } from "../tradeMarkersPrimitive";
+import { GroupedSignalMarkersPrimitive } from "../groupedSignalMarkersPrimitive";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import { it, expect, vi } from "vitest";
 import { http, HttpResponse } from "msw";
@@ -112,7 +110,10 @@ it("mantém a altura do gráfico real limitada durante redimensionamentos sucess
       });
     }),
   );
-  const signalMarkers = vi.spyOn(TradeMarkersPrimitive.prototype, "setMarkers");
+  const signalMarkers = vi.spyOn(
+    GroupedSignalMarkersPrimitive.prototype,
+    "setMarkers",
+  );
   const executionMarkers = vi.spyOn(
     ExecutionLinesPrimitive.prototype,
     "setMarkers",

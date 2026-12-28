@@ -1,11 +1,13 @@
 import { markersForCandles } from "../chartMarkers";
-import {
-  ExecutionLinesPrimitive,
-  TradeMarkersPrimitive,
-} from "../tradeMarkersPrimitive";
+import { ExecutionLinesPrimitive } from "../tradeMarkersPrimitive";
+import { GroupedSignalMarkersPrimitive } from "../groupedSignalMarkersPrimitive";
 import { secondaryIntervals } from "../candleIntervals";
-import { useLayoutEffect, useMemo, useRef } from "react";
-import { createChart, CandlestickSeries } from "lightweight-charts";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  createChart,
+  CandlestickSeries,
+  type MouseEventParams,
+} from "lightweight-charts";
 import { allPages, request, resource } from "../api";
 import { useQuery } from "../hooks";
 import type { Candle, Dataset, TradeEvent, TimeWindowRange } from "../types";
@@ -18,6 +20,7 @@ import {
 } from "../chartNavigation";
 import { ErrorNotice, Loading } from "./common";
 import { ChartLabel } from "./ChartLabel";
+import { utc } from "../utils";
 
 export default function SecondaryChart({
   datasetId,
@@ -44,6 +47,14 @@ export default function SecondaryChart({
 }) {
   const host = useRef<HTMLDivElement>(null);
   const chartHeight = 300;
+  const [hoveredSignal, setHoveredSignal] = useState<{
+    count: number;
+    buy: boolean;
+    first: number;
+    last: number;
+    x: number;
+    y: number;
+  } | null>(null);
   const query = useQuery(
     async (signal) => {
       const end = main.last_open_time_ms + visualIntervals[main.interval];
@@ -101,6 +112,7 @@ export default function SecondaryChart({
     [loaded, interval, window, main.interval],
   );
   useLayoutEffect(() => {
+    setHoveredSignal(null);
     if (!host.current || !interval || !candles.length) return;
     const chart = createChart(host.current, {
       autoSize: true,
@@ -120,7 +132,7 @@ export default function SecondaryChart({
       borderVisible: false,
     });
     series.setData(candleData(candles));
-    const markers = new TradeMarkersPrimitive(series, candles);
+    const markers = new GroupedSignalMarkersPrimitive(series, candles);
     markers.setMarkers(
       markersForCandles(events, candles, showSignals, false, feeRate, {
         signalOccurrence: true,
@@ -135,9 +147,45 @@ export default function SecondaryChart({
       }),
     );
     chart.timeScale().fitContent();
+    const byId = new Map(events.map((event) => [event.id, event]));
+    const onCrosshairMove = (param: MouseEventParams) => {
+      const group =
+        typeof param.hoveredObjectId === "string"
+          ? markers.getGroup(param.hoveredObjectId)
+          : undefined;
+      const point = param.point;
+      if (!group || !point) {
+        setHoveredSignal(null);
+        return;
+      }
+      let first = Infinity,
+        last = -Infinity;
+      for (const marker of group.markers) {
+        const time =
+          byId.get(marker.id ?? "")?.occurred_at_ms ??
+          Number(marker.time) * 1000;
+        first = Math.min(first, time);
+        last = Math.max(last, time);
+      }
+      setHoveredSignal({
+        count: group.markers.length,
+        buy: group.markers[0].position === "belowBar",
+        first,
+        last,
+        x: point.x,
+        y: point.y,
+      });
+    };
+    const clearHover = () => setHoveredSignal(null);
+    chart.subscribeCrosshairMove(onCrosshairMove);
+    chart.timeScale().subscribeVisibleLogicalRangeChange(clearHover);
+    chart.timeScale().subscribeSizeChange(clearHover);
     const disconnect = connectTimeNavigation(chart, candles, navigation);
     return () => {
       disconnect();
+      chart.unsubscribeCrosshairMove(onCrosshairMove);
+      chart.timeScale().unsubscribeVisibleLogicalRangeChange(clearHover);
+      chart.timeScale().unsubscribeSizeChange(clearHover);
       markers.detach();
       pane.detachPrimitive(executionLines);
       chart.remove();
@@ -154,7 +202,10 @@ export default function SecondaryChart({
   ]);
   return (
     <div className="secondary-chart">
-      <div className="secondary-chart-plot">
+      <div
+        className="secondary-chart-plot"
+        onMouseLeave={() => setHoveredSignal(null)}
+      >
         <div
           ref={host}
           className="secondary-chart-canvas"
@@ -165,6 +216,42 @@ export default function SecondaryChart({
           symbol={`${main.base_asset}/${main.quote_asset}`}
           interval={interval}
         />
+        {hoveredSignal && (
+          <div
+            role="tooltip"
+            className="chart-trade-tooltip secondary-signal-tooltip"
+            style={{
+              left: Math.max(
+                8,
+                Math.min(
+                  hoveredSignal.x + 12,
+                  (host.current?.clientWidth ?? 0) - 288,
+                ),
+              ),
+              top:
+                hoveredSignal.y > 150
+                  ? hoveredSignal.y - 12
+                  : hoveredSignal.y + 12,
+              transform:
+                hoveredSignal.y > 150 ? "translateY(-100%)" : undefined,
+            }}
+          >
+            <strong>
+              {hoveredSignal.count === 1
+                ? "Sinal"
+                : `${hoveredSignal.count} sinais agrupados`}{" "}
+              de {hoveredSignal.buy ? "compra" : "venda"}
+            </strong>
+            <p>
+              {utc(hoveredSignal.first)}
+              {hoveredSignal.last !== hoveredSignal.first &&
+                ` — ${utc(hoveredSignal.last)}`}
+            </p>
+            {hoveredSignal.count > 1 && (
+              <p>Amplie o zoom para separar os sinais quando houver espaço.</p>
+            )}
+          </div>
+        )}
         {query.loading && (
           <div className="secondary-chart-loading">
             <Loading />

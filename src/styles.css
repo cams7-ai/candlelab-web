@@ -670,6 +670,9 @@ dd {
 .chart-trade-tooltip dd {
   margin: 0;
 }
+.secondary-signal-tooltip p {
+  margin: 6px 0 0;
+}
 .chart-controls {
   container: chart-controls / inline-size;
   padding: 12px;

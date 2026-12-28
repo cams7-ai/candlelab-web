@@ -28,6 +28,13 @@ export function ChartCredit({ run }: { run?: Run }) {
             <ul>
               <li>↑ Compra · ↓ Venda</li>
               <li>Seta simples: sinal</li>
+              {run?.policy?.secondary_dataset_id && (
+                <li>
+                  Sinais no secundário permanecem individuais quando há espaço
+                  seguro fora dos candles. Só são agrupados por direção e
+                  quantidade quando essa separação não cabe nas margens.
+                </li>
+              )}
               <li>Seta dentro do círculo: execução</li>
               <li>Sinais e compras: cinza</li>
               <li>
