@@ -1377,6 +1377,22 @@ dd {
   font-size: 12px;
   overflow-wrap: anywhere;
 }
+.sessions-table .list-details dl.session-detail-fields {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.session-detail-fields > div {
+  min-width: 0;
+}
+@container responsive-list (max-width: 900px) {
+  .sessions-table .list-details dl.session-detail-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container responsive-list (max-width: 560px) {
+  .sessions-table .list-details dl.session-detail-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 .picker-option:has(.picker-option-details[open]),
 .member-card:has(> .member-config[open]) {
   box-shadow: inset 3px 0 #7ba5bf;
@@ -1429,33 +1445,33 @@ dd {
 .run-detail-period time {
   display: inline-block;
 }
-.run-detail-identifiers {
+.detail-identifiers {
   margin-top: 28px;
   padding-top: 14px;
   border-top: 1px solid #304b59;
 }
-.run-detail-identifiers summary {
+.detail-identifiers summary {
   width: fit-content;
   cursor: pointer;
   color: #a6b8c7;
   font-size: 13px;
 }
-.run-detail-identifiers[open] summary {
+.detail-identifiers[open] summary {
   margin-bottom: 16px;
 }
-.run-detail-identifier {
+.detail-identifier {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;
   gap: 8px;
 }
-.run-detail-identifier code {
+.detail-identifier code {
   min-width: 0;
   font-size: 12px;
   color: #bdccd8;
   user-select: all;
 }
-.run-input-details .run-detail-identifier .icon-button {
+.detail-identifiers .detail-identifier .icon-button {
   flex: none;
   width: 28px;
   min-width: 28px;
@@ -1464,7 +1480,7 @@ dd {
   padding: 4px;
   font-size: 14px;
 }
-.run-detail-copy-status {
+.detail-copy-status {
   grid-column: 1 / -1;
   color: #a6b8c7;
   font-size: 12px;

@@ -111,7 +111,7 @@ it.each(["Candles carregados", "Catálogo", "Sessões"])(
           ? "Estratégia"
           : "Sessão";
     const header = table.getByRole("columnheader", { name: sortColumn });
-    if (label === "Catálogo") {
+    if (label === "Catálogo" || label === "Sessões") {
       await userEvent.click(within(header).getByRole("button"));
       expect(header).toHaveAttribute("aria-sort", "descending");
       expect(table.getAllByRole("row")[1]).toHaveTextContent("Registro 60");

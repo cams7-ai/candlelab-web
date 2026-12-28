@@ -31,13 +31,125 @@ function mockSessions() {
   return items;
 }
 
+it("inicia em ordem crescente e expande os detalhes da sessão sem navegar", async () => {
+  const user = userEvent.setup();
+  const writeText = vi.spyOn(navigator.clipboard, "writeText");
+  const items = mockSessions();
+  items.reverse();
+  const navigate = vi.fn();
+  render(<Sessions navigate={navigate} />);
+  const table = await screen.findByRole("table");
+  expect(screen.getByRole("columnheader", { name: "Sessão" })).toHaveAttribute(
+    "aria-sort",
+    "ascending",
+  );
+  expect(within(table).getAllByRole("row")[1]).toHaveTextContent("Registro 00");
+  const toggle = screen.getByRole("button", {
+    name: "Ver detalhes da sessão Registro 00",
+  });
+  expect(toggle).toHaveAttribute("title", "Ver detalhes");
+  await userEvent.click(toggle);
+  const row = toggle.closest("tr")!;
+  expect(row).toHaveClass("list-row-expanded");
+  const details = document.getElementById(
+    toggle.getAttribute("aria-controls")!,
+  )!;
+  expect(details).toHaveAttribute("colspan", "7");
+  expect(details.parentElement?.previousElementSibling).toBe(row);
+  const region = within(details).getByRole("region", {
+    name: "Detalhes de Registro 00",
+  });
+  expect(region).toHaveTextContent("BTC/USDT");
+  expect(region).toHaveTextContent(dataset.content_hash);
+  expect(
+    within(region).getByText("Processamentos vinculados").nextElementSibling,
+  ).toHaveTextContent(/^0$/);
+  expect(
+    within(region).getByText("Identificador da sessão").nextElementSibling,
+  ).toHaveTextContent("session-0");
+  const identifierToggle = within(region).getByText("Identificadores", {
+    selector: "summary",
+  });
+  expect(identifierToggle.closest("details")).not.toHaveAttribute("open");
+  expect(
+    within(region).getByText("session-0", { selector: "code" }),
+  ).not.toBeVisible();
+  expect(
+    within(region).getByText(dataset.content_hash, { selector: "code" }),
+  ).not.toBeVisible();
+  await user.click(identifierToggle);
+  expect(identifierToggle.closest("details")).toHaveAttribute("open");
+  expect(
+    within(region).getByText("session-0", { selector: "code" }),
+  ).toBeVisible();
+  await user.click(
+    within(region).getByRole("button", {
+      name: "Copiar identificador da sessão",
+    }),
+  );
+  expect(writeText).toHaveBeenLastCalledWith("session-0");
+  await user.click(
+    within(region).getByRole("button", { name: "Copiar hash do conteúdo" }),
+  );
+  expect(writeText).toHaveBeenLastCalledWith(dataset.content_hash);
+  expect(within(region).getAllByRole("status")).toHaveLength(2);
+  await user.click(identifierToggle);
+  expect(
+    within(region).getByText(dataset.content_hash, { selector: "code" }),
+  ).not.toBeVisible();
+  expect(within(row).getByRole("button", { name: "Excluir" })).toBeEnabled();
+  await userEvent.click(
+    screen.getByRole("button", { name: "Ver detalhes da sessão Registro 01" }),
+  );
+  expect(row).not.toHaveClass("list-row-expanded");
+  expect(document.getElementById(details.id)).toBeNull();
+  const other = screen.getByRole("region", { name: "Detalhes de Registro 01" });
+  expect(other).toHaveTextContent("session-1");
+  await userEvent.click(screen.getByRole("button", { name: "Próxima" }));
+  expect(
+    screen.queryByRole("region", { name: "Detalhes de Registro 01" }),
+  ).toBeNull();
+  expect(navigate).not.toHaveBeenCalled();
+  writeText.mockRestore();
+});
+
+it("mantém os detalhes acessíveis quando os candles da sessão não estão disponíveis", async () => {
+  mockSessions();
+  server.use(
+    http.get(apiBase + "/datasets", () =>
+      HttpResponse.json({ items: [], next_cursor: null }),
+    ),
+  );
+  render(<Sessions navigate={vi.fn()} />);
+  await userEvent.click(
+    await screen.findByRole("button", {
+      name: "Ver detalhes da sessão Registro 00",
+    }),
+  );
+  const region = screen.getByRole("region", {
+    name: "Detalhes de Registro 00",
+  });
+  expect(region).toHaveTextContent("Dados dos candles indisponíveis");
+  expect(
+    within(region).getByText("Identificador dos candles").nextElementSibling,
+  ).toHaveTextContent(session.dataset_id);
+  await userEvent.click(
+    within(region).getByText("Identificadores", { selector: "summary" }),
+  );
+  expect(
+    within(region).getByRole("button", {
+      name: "Copiar identificador dos candles",
+    }),
+  ).toBeVisible();
+  expect(within(region).queryByText("Hash do conteúdo")).toBeNull();
+});
+
 it("restaura busca, ordenação e paginação ao voltar pelo breadcrumb do detalhe", async () => {
   mockSessions();
   render(<App />);
   await screen.findByRole("table");
   await userEvent.type(screen.getByLabelText("Buscar sessão"), "Registro");
   const header = screen.getByRole("columnheader", { name: "Sessão" });
-  await userEvent.click(within(header).getByRole("button"));
   await userEvent.click(within(header).getByRole("button"));
   await userEvent.selectOptions(
     screen.getByLabelText("Linhas por página: Sessões"),

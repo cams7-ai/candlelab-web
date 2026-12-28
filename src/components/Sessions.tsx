@@ -2,7 +2,15 @@ import { IconButton } from "./IconButton";
 import { Icon } from "./Icon";
 import { RowDragHandle, SortableHeader, useTableSort } from "./SortableHeader";
 import { Pagination, PaginationSummary, usePagination } from "./Pagination";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  Fragment,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
+import { SessionListDetails } from "./SessionListDetails";
 import { allPages, api, ApiError, request } from "../api";
 import { useQuery } from "../hooks";
 import type { Dataset, Session, Run } from "../types";
@@ -26,6 +34,8 @@ const emptySessionFilters: SessionFilters = {
   runs: "all",
 };
 export function Sessions({ navigate }: { navigate: (path: string) => void }) {
+  const [expanded, setExpanded] = useState<string>();
+  const detailsPrefix = useId();
   const [search, setSearch] = useState(() => {
     try {
       return sessionStorage.getItem("candlelab:sessions-search") ?? "";
@@ -142,7 +152,7 @@ export function Sessions({ navigate }: { navigate: (path: string) => void }) {
       fee: (s) => Number(s.fee_rate),
       runs: (s) => query.data?.counts.get(s.id),
     },
-    undefined,
+    { column: "name", descending: false },
     undefined,
     { storageKey: "sessions", getId: (s) => s.id, persistSort: true },
   );
@@ -157,6 +167,17 @@ export function Sessions({ navigate }: { navigate: (path: string) => void }) {
     ]),
     { storageKey: "sessions", ready: !!query.data && !query.loading },
   );
+  useEffect(() => {
+    setExpanded(undefined);
+  }, [
+    search,
+    filters.symbol,
+    filters.interval,
+    filters.runs,
+    sorting.resetKey,
+    pagination.page,
+    pagination.pageSize,
+  ]);
   useEffect(() => {
     if (!deleteTarget) return;
     const controller = new AbortController();
@@ -389,7 +410,7 @@ export function Sessions({ navigate }: { navigate: (path: string) => void }) {
             <div className="table-wrap responsive-list-wrap">
               <table className="sessions-table stable-list-table">
                 <colgroup>
-                  {[27, 13, 10, 15, 9, 16, 10].map((width, index) => (
+                  {[27, 13, 10, 15, 9, 14, 12].map((width, index) => (
                     <col key={index} style={{ width: `${width}%` }} />
                   ))}
                 </colgroup>
@@ -418,47 +439,83 @@ export function Sessions({ navigate }: { navigate: (path: string) => void }) {
                 </thead>
                 <tbody>
                   {pagination.visible.map((s) => {
+                    const open = expanded === s.id;
+                    const detailId = `${detailsPrefix}-${encodeURIComponent(s.id)}`;
                     const d = query.data!.datasets.find(
                       (d) => d.id === s.dataset_id,
                     );
                     return (
-                      <tr key={s.id} {...sorting.rowProps(s.id)}>
-                        <td data-label="Sessão">
-                          <RowDragHandle {...sorting.handleProps(s.id)} />
-                          <a href={"#/sessions/" + encodeURIComponent(s.id)}>
-                            {s.name}
-                          </a>
-                        </td>
-                        <td data-label="Par">
-                          {d
-                            ? `${d.base_asset}/${d.quote_asset}`
-                            : "Indisponível"}
-                        </td>
-                        <td data-label="Intervalo">{d?.interval ?? "—"}</td>
-                        <td data-label="Caixa inicial">
-                          {format(s.initial_cash)} USDT
-                        </td>
-                        <td data-label="Taxa">
-                          {format(rateToPercent(s.fee_rate))}%
-                        </td>
-                        <td data-label="Processamentos">
-                          {query.data!.counts.get(s.id)}
-                        </td>
-                        <td data-label="Ações">
-                          <IconButton
-                            type="button"
-                            className="negative"
-                            disabled={deleting}
-                            onClick={() => {
-                              setDeleteError(undefined);
-                              setValidation(undefined);
-                              setDeleteTarget(s);
-                            }}
-                            label="Excluir"
-                            icon="delete"
-                          />
-                        </td>
-                      </tr>
+                      <Fragment key={s.id}>
+                        <tr
+                          {...sorting.rowProps(s.id)}
+                          className={open ? "list-row-expanded" : undefined}
+                        >
+                          <td data-label="Sessão">
+                            <RowDragHandle {...sorting.handleProps(s.id)} />
+                            <a href={"#/sessions/" + encodeURIComponent(s.id)}>
+                              {s.name}
+                            </a>
+                          </td>
+                          <td data-label="Par">
+                            {d
+                              ? `${d.base_asset}/${d.quote_asset}`
+                              : "Indisponível"}
+                          </td>
+                          <td data-label="Intervalo">{d?.interval ?? "—"}</td>
+                          <td data-label="Caixa inicial">
+                            {format(s.initial_cash)} USDT
+                          </td>
+                          <td data-label="Taxa">
+                            {format(rateToPercent(s.fee_rate))}%
+                          </td>
+                          <td data-label="Processamentos">
+                            {query.data!.counts.get(s.id)}
+                          </td>
+                          <td data-label="Ações">
+                            <div className="actions table-row-actions">
+                              <IconButton
+                                className="table-row-action details-toggle"
+                                aria-expanded={open}
+                                aria-controls={open ? detailId : undefined}
+                                aria-label={`${open ? "Ocultar" : "Ver"} detalhes da sessão ${s.name}`}
+                                onClick={() =>
+                                  setExpanded((current) =>
+                                    current === s.id ? undefined : s.id,
+                                  )
+                                }
+                                label={
+                                  open ? "Ocultar detalhes" : "Ver detalhes"
+                                }
+                                icon={open ? "collapse" : "expand"}
+                              />
+                              <IconButton
+                                type="button"
+                                className="negative"
+                                disabled={deleting}
+                                onClick={() => {
+                                  setDeleteError(undefined);
+                                  setValidation(undefined);
+                                  setDeleteTarget(s);
+                                }}
+                                label="Excluir"
+                                icon="delete"
+                              />
+                            </div>
+                          </td>
+                        </tr>
+                        {open && (
+                          <tr className="event-history-detail list-detail-row">
+                            <td colSpan={7} id={detailId}>
+                              <SessionListDetails
+                                session={s}
+                                dataset={d}
+                                runCount={query.data!.counts.get(s.id) ?? 0}
+                                headingId={`${detailId}-heading`}
+                              />
+                            </td>
+                          </tr>
+                        )}
+                      </Fragment>
                     );
                   })}
                 </tbody>
