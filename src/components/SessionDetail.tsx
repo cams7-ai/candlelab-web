@@ -51,7 +51,8 @@ import { format, formatPercent, utc } from "../utils";
 import { SynchronizedChart } from "./SynchronizedChart";
 import { SeriesCache } from "../seriesCache";
 import { SeasonalityTables } from "./SeasonalityTables";
-import { summaryLabels, summaryOrder } from "../financialSummary";
+import { financialSummaryOrder, summaryLabel } from "../financialSummary";
+import { DetailedEquityExport } from "./DetailedEquityExport";
 import { Empty, ErrorNotice, Loading } from "./common";
 import { DeleteConfirmationDialog } from "./DeleteConfirmationDialog";
 const statusLabels = {
@@ -84,12 +85,18 @@ async function cachedSeries<T>(
   }
   return data;
 }
-export function FinancialSummary({ summary }: { summary: Summary }) {
+export function FinancialSummary({
+  summary,
+  drawdownInterval,
+}: {
+  summary: Summary;
+  drawdownInterval?: string;
+}) {
   return (
     <dl>
-      {summaryOrder.map((key) => (
+      {financialSummaryOrder(summary).map((key) => (
         <div className="metric" key={key}>
-          <dt>{summaryLabels[key]}</dt>
+          <dt>{summaryLabel(key, drawdownInterval)}</dt>
           <dd
             className={
               ["return_pct", "realized_pnl", "unrealized_pnl"].includes(key)
@@ -719,7 +726,25 @@ export function SessionDetail({
                   detalhes” em “Comparar processamentos”.
                 </p>
               ) : run?.summary ? (
-                <FinancialSummary summary={run.summary} />
+                <>
+                  <FinancialSummary
+                    summary={run.summary}
+                    drawdownInterval={run.policy?.secondary_interval}
+                  />
+                  {run.policy?.secondary_interval && (
+                    <p className="muted">
+                      O drawdown considera fechamentos de{" "}
+                      {run.policy.secondary_interval}. A curva do gráfico usa
+                      fechamentos de{" "}
+                      {run.dataset_snapshot?.interval ?? "candles principais"} e
+                      pode ocultar oscilações intermediárias.
+                    </p>
+                  )}
+                  {run.policy?.secondary_detailed_equity ===
+                    "equity_secondary" && (
+                    <DetailedEquityExport key={run.id} run={run} />
+                  )}
+                </>
               ) : (
                 <Empty>
                   O resumo estará disponível após a conclusão do processamento.

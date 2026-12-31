@@ -9,6 +9,7 @@ export function ExecutionSettings({
   disabled,
   symbol,
   secondaryEnabled = false,
+  secondaryFast = false,
 }: {
   value?: ExecutionProfile;
   onChange: (value?: ExecutionProfile) => void;
@@ -17,6 +18,7 @@ export function ExecutionSettings({
   disabled: boolean;
   symbol: string;
   secondaryEnabled?: boolean;
+  secondaryFast?: boolean;
 }) {
   const datasets = useDatasets();
   const fields = {
@@ -44,10 +46,13 @@ export function ExecutionSettings({
         <>
           {secondaryEnabled ? (
             <p className="muted">
-              Custos e orçamento do UNIFORM_SPOT@1 com execução somente nas
-              aberturas principais. Stop e alvo são avaliados nos candles
-              secundários fechados e agendam saída na próxima abertura
-              principal; stop tem prioridade quando ambos são atingidos.
+              UNIFORM_SPOT@1: aplica os custos, orçamento e proteções abaixo no
+              lugar do perfil financeiro específico da estratégia. Ordens
+              executam somente nas aberturas{" "}
+              {secondaryFast ? "secundárias" : "principais"}. Stop e alvo comuns
+              são avaliados nos candles secundários fechados e agendam saída na
+              próxima abertura {secondaryFast ? "secundária" : "principal"};
+              stop tem prioridade quando ambos são atingidos.
             </p>
           ) : (
             <p className="muted">
@@ -92,7 +97,9 @@ export function ExecutionSettings({
               >
                 <option value="liquidate">
                   {secondaryEnabled
-                    ? "Liquidar na última abertura principal"
+                    ? secondaryFast
+                      ? "Liquidar na última abertura secundária"
+                      : "Liquidar na última abertura principal"
                     : "Liquidar no fechamento final"}
                 </option>
                 <option value="keep_open">Manter posição aberta</option>
@@ -129,9 +136,9 @@ export function ExecutionSettings({
             </p>
           )}
           <p className="muted">
-            A API exige cobertura exata e OHLC agregado idêntico ao principal.
-            Lacunas são rejeitadas. Ambiguidade dentro de cada minuto continua
-            usando a prioridade conservadora do contrato.
+            {secondaryEnabled
+              ? "A fonte secundária deve cobrir todo o principal, com OHLC agregado idêntico e volume base compatível. Lacunas são rejeitadas."
+              : "A API exige cobertura exata e OHLC agregado idêntico ao principal. Lacunas são rejeitadas. Ambiguidade dentro de cada minuto continua usando a prioridade conservadora do contrato."}
           </p>
         </>
       )}
@@ -149,7 +156,9 @@ export function ExecutionSettings({
           Cria uma sessão por trimestre observado, incluindo recortes parciais
           identificados. Cada sessão reinicia capital, indicadores e carteira;
           {secondaryEnabled
-            ? "liquida a posição na última abertura principal de cada trimestre."
+            ? secondaryFast
+              ? "liquida a posição na última abertura secundária de cada trimestre."
+              : "liquida a posição na última abertura principal de cada trimestre."
             : "liquida a posição no seu fechamento final."}{" "}
           Os resultados são independentes. Fontes auxiliares são recortadas
           automaticamente, inclusive em combinações salvas. Estratégias

@@ -18,6 +18,7 @@ export interface SecondarySignals {
   confirmation_filter?: boolean;
   body_filter?: boolean;
   cooldown_filter?: boolean;
+  execute_on_secondary?: boolean;
 }
 export const secondaryFilterLabels = {
   trend_filter: "Aplicar tendência do principal",
@@ -56,11 +57,14 @@ export function parseSecondarySignals(
             "cooldown_bars",
             "min_body_ratio",
             "warmup_basis",
+            "execute_on_secondary",
             ...Object.keys(secondaryFilterLabels),
           ].includes(key),
       ) ||
       (value.warmup_basis !== undefined &&
         !["primary", "secondary"].includes(value.warmup_basis)) ||
+      (value.execute_on_secondary !== undefined &&
+        typeof value.execute_on_secondary !== "boolean") ||
       Object.keys(secondaryFilterLabels).some(
         (key) => value[key] !== undefined && typeof value[key] !== "boolean",
       ) ||
@@ -88,6 +92,9 @@ export function parseSecondarySignals(
       confirmations: value.confirmations,
       cooldown_bars: value.cooldown_bars,
       min_body_ratio: value.min_body_ratio,
+      ...(value.execute_on_secondary === true
+        ? { execute_on_secondary: true }
+        : {}),
       ...(value.warmup_basis !== undefined
         ? { warmup_basis: value.warmup_basis }
         : {}),
@@ -102,11 +109,26 @@ export function parseSecondarySignals(
   }
 }
 
-export const secondaryContract = "SECONDARY_SIGNALS@3";
+export const secondaryContract = "SECONDARY_SIGNALS@4";
+export const fastSecondaryContract = "SECONDARY_SIGNALS@5";
+export function secondaryContractFor(config: SecondarySignals) {
+  return config.execute_on_secondary
+    ? fastSecondaryContract
+    : secondaryContract;
+}
+export function usesFastSecondaryExecutionClock(run: Run) {
+  return run.policy?.secondary_contract === fastSecondaryContract;
+}
 export function usesPrimaryExecutionClock(run: Run) {
-  return ["SECONDARY_SIGNALS@2", secondaryContract].includes(
-    run.policy?.secondary_contract ?? "",
-  );
+  return [
+    "SECONDARY_SIGNALS@2",
+    "SECONDARY_SIGNALS@3",
+    secondaryContract,
+  ].includes(run.policy?.secondary_contract ?? "");
+}
+
+export function usesOpeningExecutionClock(run: Run) {
+  return usesPrimaryExecutionClock(run) || usesFastSecondaryExecutionClock(run);
 }
 
 export function normalizeSecondarySignals(value: SecondarySignals) {
@@ -118,6 +140,7 @@ export function normalizeSecondarySignals(value: SecondarySignals) {
     confirmation_filter: value.confirmation_filter ?? true,
     body_filter: value.body_filter ?? true,
     cooldown_filter: value.cooldown_filter ?? true,
+    execute_on_secondary: value.execute_on_secondary === true,
   };
 }
 
@@ -142,7 +165,10 @@ export function secondaryExecutionInterval(run: Run) {
   return usesPrimaryExecutionClock(run)
     ? (run.policy?.secondary_execution_interval ??
         run.dataset_snapshot?.interval)
-    : run.policy?.secondary_interval;
+    : usesFastSecondaryExecutionClock(run)
+      ? (run.policy?.secondary_execution_interval ??
+        run.policy?.secondary_interval)
+      : run.policy?.secondary_interval;
 }
 
 /** Labels shared by the effective parameters and the comparison of saved runs. */
@@ -168,7 +194,7 @@ export function secondaryParameterEntries(
     ],
     [
       "Intervalo das execuções",
-      `${secondaryExecutionInterval(run) ?? "Intervalo indisponível"} · ${usesPrimaryExecutionClock(run) ? "Próxima abertura principal" : "Contrato histórico: execução no secundário"}`,
+      `${secondaryExecutionInterval(run) ?? "Intervalo indisponível"} · ${usesPrimaryExecutionClock(run) ? "Próxima abertura principal" : usesFastSecondaryExecutionClock(run) ? "Próxima abertura secundária (reação rápida)" : "Contrato histórico: execução no secundário"}`,
     ],
     [
       "Aquecimento explícito",

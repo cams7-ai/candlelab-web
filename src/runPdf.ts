@@ -8,6 +8,7 @@ import {
 import {
   parseSecondarySignals,
   secondaryExecutionInterval,
+  usesFastSecondaryExecutionClock,
 } from "./secondarySignals";
 import { reportScene } from "./reportScene";
 import { drawPdfScene } from "./pdfScene";
@@ -69,7 +70,7 @@ import type {
   TradeEvent,
   TimeWindowRange,
 } from "./types";
-import { summaryLabels, summaryOrder } from "./financialSummary";
+import { financialSummaryOrder, summaryLabel } from "./financialSummary";
 import {
   datasetName,
   format,
@@ -380,6 +381,20 @@ export function buildRunPdf(report: RunReport) {
         ],
         ["Intervalo das execuções", secondaryExecutionInterval(run) ?? "-"],
         ["Contrato secundário", run.policy.secondary_contract ?? "Histórico"],
+        ...(usesFastSecondaryExecutionClock(run)
+          ? [["Reação rápida", "Ativada — próxima abertura secundária"]]
+          : []),
+        ...(run.policy.secondary_cooldown_policy
+          ? [["Base da pausa", "Intervalo entre compras executadas"]]
+          : []),
+        ...(run.policy.secondary_pivot_policy
+          ? [
+              [
+                "Consumo do pivô",
+                "Por preenchimento enquanto comprado; por toque enquanto em caixa",
+              ],
+            ]
+          : []),
         [
           "Base do aquecimento",
           (run.policy.secondary_warmup_basis ?? secondary?.warmup_basis) ===
@@ -551,7 +566,8 @@ export function buildRunPdf(report: RunReport) {
       [80, contentWidth - 80],
     );
   }
-  if (!isAnalysis(run))
+  if (!isAnalysis(run)) {
+    const summaryOrder = financialSummaryOrder(run.summary!);
     table(
       "Resumo financeiro",
       ["Métrica", "Valor", "Métrica", "Valor"],
@@ -567,7 +583,10 @@ export function buildRunPdf(report: RunReport) {
                 : typeof value === "number" || key === "final_position_qty"
                   ? ""
                   : ` ${dataset.quote_asset}`;
-          return [summaryLabels[key], format(value) + unit];
+          return [
+            summaryLabel(key, run.policy?.secondary_interval),
+            format(value) + unit,
+          ];
         };
         return [
           ...metric(summaryOrder[index]),
@@ -576,6 +595,11 @@ export function buildRunPdf(report: RunReport) {
       }),
       [58, contentWidth / 2 - 58, 58, contentWidth / 2 - 58],
     );
+    if (run.policy?.secondary_interval)
+      paragraph(
+        `O drawdown considera fechamentos de ${run.policy.secondary_interval}; a curva exibida usa fechamentos de ${dataset.interval} e pode ocultar oscilações intermediárias.`,
+      );
+  }
   if (!isAnalysis(run))
     paragraph(
       snapshot

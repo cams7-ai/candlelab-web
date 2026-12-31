@@ -238,7 +238,7 @@ it("não reutiliza resultados de outro intervalo, filtro ou modo de processament
     parameters: strategy.defaults,
     policy: {
       secondary_signals: JSON.stringify(config),
-      secondary_contract: "SECONDARY_SIGNALS@3",
+      secondary_contract: "SECONDARY_SIGNALS@4",
     },
     dataset_snapshot: { id: dataset.id, content_hash: dataset.content_hash },
   };

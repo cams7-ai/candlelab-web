@@ -356,7 +356,9 @@ it("mantém o novo resultado na comparação ao selecionar outro processamento",
   location.hash = `/sessions/${session.id}?run=${pending.id}`;
   render(<App />);
   await screen.findByText("Em andamento");
-  await screen.findByText("Concluído", {}, { timeout: 1800 });
+  await within(
+    screen.getByRole("heading", { name: "Resumo financeiro" }).parentElement!,
+  ).findByText("Patrimônio final", {}, { timeout: 1800 });
   const comparison = screen.getByRole("heading", {
     name: "Comparar processamentos",
   }).parentElement!;
@@ -476,13 +478,18 @@ it("acompanha queued e running até completed e termina o polling", async () => 
             : { ...runs[0], id: "pending" },
       );
     }),
+    http.get(apiBase + "/runs/pending/series", () =>
+      HttpResponse.json({ items: [], next_cursor: null }),
+    ),
   );
   const view = render(
     <SessionDetail id={session.id} runId="pending" navigate={vi.fn()} />,
   );
   await screen.findByText("Na fila");
   await screen.findByText("Em andamento", {}, { timeout: 1800 });
-  await screen.findByText("Concluído", {}, { timeout: 1800 });
+  await within(
+    screen.getByRole("heading", { name: "Resumo financeiro" }).parentElement!,
+  ).findByText("Patrimônio final", {}, { timeout: 1800 });
   expect(reads).toBe(3);
   await new Promise((r) => setTimeout(r, 1100));
   expect(reads).toBe(3);

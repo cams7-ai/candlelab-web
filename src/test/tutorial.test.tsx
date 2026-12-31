@@ -197,6 +197,15 @@ it("persiste o nome do arquivo importado e o exibe ao reabrir o detalhe", async 
   const detail = render(
     <SessionDetail id="demo-session" runId={runId} navigate={vi.fn()} />,
   );
+  await userEvent.click(
+    await screen.findByRole(
+      "button",
+      {
+        name: `Ver detalhes do processamento ${runId}`,
+      },
+      { timeout: 4000 },
+    ),
+  );
   expect(await screen.findByText("arbitragem-btc.json")).toBeInTheDocument();
   expect(screen.getByText("Arquivo auxiliar JSON")).toBeInTheDocument();
   expect(
@@ -204,5 +213,14 @@ it("persiste o nome do arquivo importado e o exibe ao reabrir o detalhe", async 
   ).toBeInTheDocument();
   detail.unmount();
   render(<SessionDetail id="demo-session" runId={runId} navigate={vi.fn()} />);
+  await userEvent.click(
+    await screen.findByRole(
+      "button",
+      {
+        name: `Ver detalhes do processamento ${runId}`,
+      },
+      { timeout: 4000 },
+    ),
+  );
   expect(await screen.findByText("arbitragem-btc.json")).toBeInTheDocument();
-});
+}, 10000);

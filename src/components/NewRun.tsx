@@ -929,7 +929,9 @@ export function NewRun({
                                         "x-enum-labels": {
                                           ...schema["x-enum-labels"],
                                           liquidate:
-                                            "Liquidar na última abertura principal",
+                                            processingSecondarySignals.execute_on_secondary
+                                              ? "Liquidar na última abertura secundária"
+                                              : "Liquidar na última abertura principal",
                                         },
                                       }
                                     : schema
@@ -1096,6 +1098,9 @@ export function NewRun({
                 <ExecutionSettings
                   value={execution}
                   secondaryEnabled={!!processingSecondarySignals}
+                  secondaryFast={
+                    processingSecondarySignals?.execute_on_secondary === true
+                  }
                   onChange={setExecution}
                   quarterly={quarterly}
                   onQuarterly={setQuarterly}

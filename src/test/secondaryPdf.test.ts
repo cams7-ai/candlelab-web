@@ -87,6 +87,57 @@ const events: TradeEvent[] = [
   },
 ];
 
+it("preserva a ocorrência da execução rápida no secundário e informa o modo no PDF", () => {
+  const fastRun = {
+    ...run,
+    policy: {
+      ...run.policy,
+      secondary_contract: "SECONDARY_SIGNALS@5",
+      secondary_execution_interval: "5m",
+      secondary_signals: JSON.stringify({
+        dataset_id: source.dataset.id,
+        interval: "5m",
+        context_period: 20,
+        confirmations: 2,
+        cooldown_bars: 3,
+        min_body_ratio: "0.25",
+        execute_on_secondary: true,
+      }),
+    },
+  };
+  const fastEvents = events.map((e) =>
+    e.id === "f1"
+      ? {
+          ...e,
+          open_time_ms: first,
+          occurred_at_ms: first + 900000,
+          execution_open_time_ms: first + 900000,
+          time_resolution: "OPEN" as const,
+        }
+      : e,
+  );
+  const projection = prepareSecondaryPdf(
+    fastRun,
+    source,
+    primary,
+    fastEvents,
+    "0.001",
+  );
+  expect(projection.guides[0].index).toBe(3);
+  const doc = buildRunPdf({
+    session,
+    dataset,
+    run: fastRun,
+    strategyName: "Teste",
+    candles: primary,
+    events: fastEvents,
+    equity: [],
+  });
+  const text = doc.internal.pages.flat().join("\n");
+  expect(text).toContain("SECONDARY_SIGNALS@5");
+  expect(text).toContain("Ativada");
+});
+
 it("projeta sinais no candle nativo e guias na execução preservando o último período principal", () => {
   const result = prepareSecondaryPdf(
     run,

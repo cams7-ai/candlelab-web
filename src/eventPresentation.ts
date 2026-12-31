@@ -3,11 +3,21 @@ import { format, utc } from "./utils";
 
 const stopReasons: Record<string, string> = {
   RISK_EXIT_REPLACED:
-    "Saída pendente substituída por uma saída de maior prioridade antes da abertura principal.",
+    "Saída pendente substituída por uma saída de maior prioridade antes da abertura de execução.",
   PENDING_PRIMARY_ORDER:
     "Já existe uma ordem pendente para a próxima abertura principal.",
   SIGNAL_CANCELLED_BY_OPPOSITE:
-    "Intenção cancelada por sinal contrário antes da abertura principal.",
+    "Intenção cancelada por sinal contrário antes da abertura de execução.",
+  PENDING_SECONDARY_ORDER:
+    "Já existe uma ordem pendente para a próxima abertura secundária.",
+  NO_FUTURE_SECONDARY_OPEN:
+    "Não há abertura secundária posterior para executar a ordem.",
+  SECONDARY_OPEN_TRIGGER_NOT_MET:
+    "Gatilho não alcançado na abertura secundária; ordem expirada.",
+  SECONDARY_OPEN_LIMIT_NOT_MET:
+    "Preço limite não atendido na abertura secundária; ordem expirada.",
+  END_OF_SECONDARY_EXECUTION_WINDOW:
+    "Entrada cancelada para liquidar na última abertura secundária.",
   NO_FUTURE_PRIMARY_OPEN:
     "Não há abertura principal posterior para executar a ordem.",
   PRIMARY_OPEN_TRIGGER_NOT_MET:
@@ -35,7 +45,7 @@ const stopReasons: Record<string, string> = {
   MARKET_ENTRY: "Entrada a mercado.",
   SIGNAL_EXIT: "Saída pelo sinal da estratégia.",
   TAKE_PROFIT: "Saída pelo alvo de lucro.",
-  END_LIQUIDATION: "Liquidação no fechamento final, conforme configuração.",
+  END_LIQUIDATION: "Liquidação final, conforme configuração.",
   END_OF_DATASET: "Liquidação no fechamento final, conforme configuração.",
   STOP_NOT_TOUCHED: "Gatilho stop não alcançado nesta barra.",
   STOP_ORDER_EXPIRED:
@@ -49,7 +59,11 @@ const stopReasons: Record<string, string> = {
 export function eventDetails(event: TradeEvent): string[] {
   const parts = [
     event.signal_id,
-    event.reason ? (stopReasons[event.reason] ?? event.reason) : undefined,
+    event.reason === "END_LIQUIDATION" && event.time_resolution === "CLOSE"
+      ? "Liquidação no fechamento final, conforme configuração."
+      : event.reason
+        ? (stopReasons[event.reason] ?? event.reason)
+        : undefined,
   ].filter((part): part is string => Boolean(part));
   if (event.order_type === "STOP_NEXT_BAR@1") {
     parts.push(

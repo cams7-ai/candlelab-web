@@ -4,6 +4,7 @@ import type { Equity, Indicator, TradeEvent } from "./types";
 type RunSeries = {
   indicators: Indicator;
   equity: Equity;
+  equity_secondary: Equity;
   events: TradeEvent;
 };
 
@@ -17,7 +18,7 @@ export function loadRunSeries<K extends keyof RunSeries>(
   const key =
     kind === "events"
       ? (point: RunSeries[K]) => (point as TradeEvent).id
-      : kind === "equity" || view === "chart"
+      : kind === "equity" || kind === "equity_secondary" || view === "chart"
         ? (point: RunSeries[K]) => String(point.open_time_ms)
         : undefined;
   return allPages<RunSeries[K]>(

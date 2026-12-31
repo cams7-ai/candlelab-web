@@ -1,6 +1,6 @@
 import {
   parseSecondarySignals,
-  secondaryContract,
+  secondaryContractFor,
   normalizeSecondarySignals,
 } from "./secondarySignals";
 import type { RunRequest } from "./api";
@@ -115,7 +115,8 @@ export function matchesRunConfiguration(
     if (!!body.secondary_signals !== !!previousSecondary) return false;
     if (
       body.secondary_signals &&
-      run.policy?.secondary_contract !== secondaryContract
+      run.policy?.secondary_contract !==
+        secondaryContractFor(body.secondary_signals)
     )
       return false;
     const parsedSecondary = parseSecondarySignals(previousSecondary);

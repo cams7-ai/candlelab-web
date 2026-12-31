@@ -87,20 +87,52 @@ export function SecondarySignalSettings({
               ))}
             </select>
           </label>
+          <label className="toggle">
+            <input
+              type="checkbox"
+              aria-label="Executar na próxima abertura secundária (reação rápida)"
+              checked={value.execute_on_secondary === true}
+              onChange={(event) => {
+                const next = { ...value };
+                if (event.target.checked) next.execute_on_secondary = true;
+                else delete next.execute_on_secondary;
+                onChange(next);
+              }}
+            />
+            Reação rápida — executar na próxima abertura secundária
+          </label>
           <p className="muted">
             Sinais calculados no fechamento de {value.interval}; ordens
-            executadas somente na próxima abertura principal de{" "}
-            {dataset.interval}. O principal fornece contexto somente com candles
-            fechados. Os períodos da estratégia contam candles de{" "}
-            {value.interval}.
+            executadas somente na próxima abertura{" "}
+            {value.execute_on_secondary ? "secundária" : "principal"} de{" "}
+            {value.execute_on_secondary ? value.interval : dataset.interval}. O
+            principal fornece contexto somente com candles fechados. Os períodos
+            da estratégia contam candles de {value.interval}.
           </p>
           <p className="muted">
-            Uma intenção fica pendente até a abertura principal: sinais
+            Uma intenção fica pendente até a abertura{" "}
+            {value.execute_on_secondary ? "secundária" : "principal"}: sinais
             repetidos não duplicam ordens; um sinal contrário cancela a
             intenção. Saídas de risco têm prioridade e também aguardam a
-            abertura principal. Se a liquidação final estiver habilitada, ela
-            usa a última abertura principal da amostra, sem novas entradas a
-            partir dessa janela.
+            abertura {value.execute_on_secondary ? "secundária" : "principal"}.
+            Se a liquidação final estiver habilitada, ela usa a última abertura{" "}
+            {value.execute_on_secondary ? "secundária" : "principal"} da
+            amostra, sem novas entradas a partir dessa janela.
+          </p>
+          {value.execute_on_secondary && (
+            <p className="muted">
+              Reação rápida ativada: sinais e proteções são avaliados no
+              fechamento secundário e executados na abertura secundária
+              seguinte. A mudança pode aumentar as operações e os custos; não
+              garante maior lucro.
+            </p>
+          )}
+          <p className="muted">
+            A pausa conta o intervalo mínimo entre compras executadas.
+            Cancelamentos e ordens rejeitadas não iniciam a pausa. Estratégias
+            que permitem adições mantêm seus limites de caixa e risco. Em ordens
+            de pivô, o nível de saída permanece elegível enquanto houver posição
+            até seu preenchimento.
           </p>
           <label className="toggle">
             <input

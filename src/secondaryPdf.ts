@@ -5,7 +5,7 @@ import type { Candle, Dataset, Run, TradeEvent } from "./types";
 import { candleIntervals } from "./candleIntervals";
 import { markersForCandles } from "./chartMarkers";
 import { chartTime } from "./chartMarkers";
-import { usesPrimaryExecutionClock } from "./secondarySignals";
+import { usesOpeningExecutionClock } from "./secondarySignals";
 import { reportBars } from "./pdfCandles";
 import { drawPdfExecutionLines, type PdfTradeMarker } from "./analysisPdf";
 import { utc } from "./utils";
@@ -77,7 +77,7 @@ export function prepareSecondaryPdf(
   const project = (signals: boolean, fills: boolean): PdfTradeMarker[] =>
     markersForCandles(events, visible, signals, fills, feeRate, {
       signalOccurrence: true,
-      executionOccurrence: usesPrimaryExecutionClock(run),
+      executionOccurrence: usesOpeningExecutionClock(run),
     }).map((marker) => ({
       index: indices.get(Number(marker.time))! + (marker.timeOffset ?? 0),
       side: marker.position === "belowBar" ? "BUY" : "SELL",

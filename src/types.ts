@@ -120,6 +120,7 @@ export interface Summary {
   closed_trades: number;
   win_rate_pct: Decimal | null;
   max_drawdown_pct: Decimal;
+  max_drawdown_primary_pct?: Decimal | null;
 }
 export interface SeriesDescriptor {
   label: string;
