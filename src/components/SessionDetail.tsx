@@ -455,6 +455,11 @@ export function SessionDetail({
     (r) => !deletedIds.includes(r.id),
   );
   const hasRuns = runs.length > 0;
+  const selectedRun =
+    run?.id === selectedId
+      ? run
+      : runs.find((result) => result.id === selectedId);
+  const showFinancialSummary = hasRuns && !isAnalysis(selectedRun);
   // Candles belong to the session and arrive before the selected run's series.
   // Check the result's identity too: query state resets in an effect after selection.
   const chartLoading = Boolean(
@@ -569,7 +574,9 @@ export function SessionDetail({
         </button>
       </header>
       <div
-        className={hasRuns ? "detail-grid" : "detail-grid detail-grid-empty"}
+        className={
+          showFinancialSummary ? "detail-grid" : "detail-grid detail-grid-full"
+        }
       >
         <section className="chart-column">
           {pollError != null ? (
@@ -720,22 +727,14 @@ export function SessionDetail({
             </Empty>
           )}
         </section>
-        {hasRuns && (
+        {showFinancialSummary && (
           <aside className="results-column">
             <section className="panel">
               <h2>
                 <Icon name="money" />
-                {isAnalysis(run)
-                  ? "Análise de indicadores"
-                  : "Resumo financeiro"}
+                Resumo financeiro
               </h2>
-              {isAnalysis(run) ? (
-                <p>
-                  Valores calculados no fechamento de cada candle, sem ordens ou
-                  resumo de rentabilidade. Consulte os gráficos e a opção “Ver
-                  detalhes” em “Comparar processamentos”.
-                </p>
-              ) : run?.summary ? (
+              {run?.summary ? (
                 <>
                   <FinancialSummary
                     summary={run.summary}

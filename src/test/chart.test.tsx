@@ -530,6 +530,7 @@ it("controla indicadores, operações e volume com os padrões solicitados e pre
   const volume = screen.getByRole("checkbox", { name: "Barras de volume" });
   const equity = screen.getByRole("checkbox", { name: "Patrimônio" });
   expect(equity).toBeChecked();
+  expect(screen.getByLabelText("Legenda do gráfico")).toBeInTheDocument();
   expect(technical).toBeChecked();
   expect(operations).toBeChecked();
   expect(volume).not.toBeChecked();
@@ -1137,8 +1138,9 @@ it("mantém a origem temporal do pivô fora das escalas numéricas do gráfico",
   );
   expect(mocks.lines.length).toBe(before + 1);
   expect(
-    screen.getByText(/Valores conhecidos no fechamento/),
-  ).toBeInTheDocument();
+    screen.queryByText(/Valores conhecidos no fechamento/),
+  ).not.toBeInTheDocument();
+  expect(screen.queryByLabelText("Legenda do gráfico")).not.toBeInTheDocument();
 });
 
 it("mantém as séries da tabela sazonal fora dos painéis numéricos do gráfico", () => {

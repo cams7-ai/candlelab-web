@@ -180,6 +180,13 @@ it("reabre análise concluída sem resumo financeiro, ordens ou comparação de 
     screen.queryByRole("heading", { name: /Resumo financeiro/ }),
   ).not.toBeInTheDocument();
   expect(
+    screen.queryByRole("heading", { name: "Análise de indicadores" }),
+  ).not.toBeInTheDocument();
+  expect(document.querySelector(".results-column")).not.toBeInTheDocument();
+  expect(document.querySelector(".detail-grid")).toHaveClass(
+    "detail-grid-full",
+  );
+  expect(
     screen.queryByRole("checkbox", { name: /Sinais/ }),
   ).not.toBeInTheDocument();
   const row = screen.getByRole("row", { name: /analysis-reopen/ });

@@ -475,7 +475,7 @@ dd {
   grid-template-columns: minmax(0, 1fr) 300px;
   gap: 18px;
 }
-.detail-grid.detail-grid-empty {
+.detail-grid.detail-grid-full {
   grid-template-columns: minmax(0, 1fr);
 }
 .toolbar {

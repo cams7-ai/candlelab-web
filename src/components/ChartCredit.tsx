@@ -3,6 +3,7 @@ import type { Run } from "../types";
 import { Icon } from "./Icon";
 
 export function ChartCredit({ run }: { run?: Run }) {
+  if (isAnalysis(run)) return null;
   return (
     <div className="chart-credit">
       <details
@@ -22,27 +23,23 @@ export function ChartCredit({ run }: { run?: Run }) {
           <Icon name="details" standalone />
         </summary>
         <div className="chart-legend-content">
-          {isAnalysis(run) ? (
-            <p>Valores conhecidos no fechamento.</p>
-          ) : (
-            <ul>
-              <li>↑ Compra · ↓ Venda</li>
-              <li>Seta simples: sinal</li>
-              {run?.policy?.secondary_dataset_id && (
-                <li>
-                  Sinais no secundário permanecem individuais quando há espaço
-                  seguro fora dos candles. Só são agrupados por direção e
-                  quantidade quando essa separação não cabe nas margens.
-                </li>
-              )}
-              <li>Seta dentro do círculo: execução</li>
-              <li>Sinais e compras: cinza</li>
+          <ul>
+            <li>↑ Compra · ↓ Venda</li>
+            <li>Seta simples: sinal</li>
+            {run?.policy?.secondary_dataset_id && (
               <li>
-                Venda executada: verde = lucro líquido, vermelho = prejuízo,
-                cinza = zero ou indisponível
+                Sinais no secundário permanecem individuais quando há espaço
+                seguro fora dos candles. Só são agrupados por direção e
+                quantidade quando essa separação não cabe nas margens.
               </li>
-            </ul>
-          )}
+            )}
+            <li>Seta dentro do círculo: execução</li>
+            <li>Sinais e compras: cinza</li>
+            <li>
+              Venda executada: verde = lucro líquido, vermelho = prejuízo, cinza
+              = zero ou indisponível
+            </li>
+          </ul>
         </div>
       </details>
     </div>

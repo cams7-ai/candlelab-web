@@ -753,6 +753,9 @@ it("compara os parâmetros secundários gravados em cada processamento sem alter
   const summaryHeading = screen.getByRole("heading", {
     name: "Resumo financeiro",
   });
+  expect(document.querySelector(".detail-grid")).not.toHaveClass(
+    "detail-grid-full",
+  );
   expect(summaryHeading.parentElement).toHaveTextContent(
     String(saved.summary!.final_equity).replace(".", ","),
   );
