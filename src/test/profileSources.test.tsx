@@ -16,6 +16,7 @@ import { dataset, session, runs } from "../mocks/fixtures";
 import { server } from "./setup";
 import { selectIndicator } from "./helpers/selectIndicator";
 import { PRIOR_DAY_PROFILE, profileSourceRange } from "../profileSource";
+import { breadthSourceIssue, breadthDatasetSources } from "../indicatorSources";
 
 it("vincula uma fonte de 1m ao perfil em sessão de 1h e bloqueia envio sem fonte", async () => {
   const main = { ...dataset, interval: "1h" };
@@ -141,6 +142,8 @@ it("busca no modal com ativo e intervalo fixos e vincula sem enviar o processame
   expect(dialog.getByLabelText("Símbolo *")).toBeDisabled();
   expect(dialog.getByLabelText("Intervalo *")).toHaveValue("1m");
   expect(dialog.getByLabelText("Intervalo *")).toBeDisabled();
+  expect(dialog.getByLabelText("Início (UTC)")).toBeDisabled();
+  expect(dialog.getByLabelText("Fim (UTC)")).toBeDisabled();
   expect(dialog.getByLabelText("Início (UTC)")).toHaveValue(
     new Date(range.start).toISOString().slice(0, 19).replace(/:00$/, ""),
   );
@@ -433,6 +436,16 @@ it.each(["BREADTH_LINE@1", "BREADTH_RATIO@1", "BREADTH_CVI@1"])(
   "preserva os vínculos ao carregar vários ativos no modal de %s",
   async (indicatorId) => {
     server.use(
+      http.get(apiBase + "/instruments", () =>
+        HttpResponse.json({
+          items: ["BTCUSDT", "ETHUSDT", "BNBUSDT"].map((symbol) => ({
+            symbol,
+            base_asset: symbol.replace("USDT", ""),
+            quote_asset: "USDT",
+            intervals: ["5m"],
+          })),
+        }),
+      ),
       http.get(apiBase + "/datasets", () =>
         HttpResponse.json({ items: [], next_cursor: null }),
       ),
@@ -451,7 +464,7 @@ it.each(["BREADTH_LINE@1", "BREADTH_RATIO@1", "BREADTH_CVI@1"])(
         <DatasetSources
           study="breadth"
           indicatorId={indicatorId}
-          parameters={{ universe_json: '["BTCUSDT","ETHUSDT"]' }}
+          parameters={{ universe_json: '["BTCUSDT","ETHUSDT","BNBUSDT"]' }}
           value={sources}
           onChange={setSources}
           dataset={dataset}
@@ -463,7 +476,7 @@ it.each(["BREADTH_LINE@1", "BREADTH_RATIO@1", "BREADTH_CVI@1"])(
     expect(
       screen.getByText("Fontes dos ativos do universo").closest("details"),
     ).toHaveAttribute("open");
-    for (const symbol of ["BTCUSDT", "ETHUSDT"]) {
+    for (const symbol of ["ETHUSDT", "BNBUSDT"]) {
       await userEvent.click(
         screen.getByRole("button", { name: `Carregar candles de ${symbol}` }),
       );
@@ -471,6 +484,20 @@ it.each(["BREADTH_LINE@1", "BREADTH_RATIO@1", "BREADTH_CVI@1"])(
         screen.getByRole("dialog", { name: "Carregar fonte de 5m" }),
       );
       expect(await dialog.findByLabelText("Símbolo *")).toHaveValue(symbol);
+      expect(dialog.getByLabelText("Início (UTC)")).toBeDisabled();
+      expect(dialog.getByLabelText("Fim (UTC)")).toBeDisabled();
+      expect(dialog.getByLabelText("Início (UTC)")).toHaveValue(
+        new Date(dataset.first_open_time_ms)
+          .toISOString()
+          .slice(0, 19)
+          .replace(/:00$/, ""),
+      );
+      expect(dialog.getByLabelText("Fim (UTC)")).toHaveValue(
+        new Date(dataset.last_open_time_ms)
+          .toISOString()
+          .slice(0, 19)
+          .replace(/:00$/, ""),
+      );
       await userEvent.click(
         dialog.getByRole("button", { name: "Buscar candles" }),
       );
@@ -478,20 +505,29 @@ it.each(["BREADTH_LINE@1", "BREADTH_RATIO@1", "BREADTH_CVI@1"])(
         expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
       );
     }
-    expect(screen.getByLabelText("Fonte breadth · BTCUSDT")).toHaveValue(
-      "BTCUSDT-loaded",
-    );
+    expect(
+      screen.queryByRole("combobox", { name: "Fonte breadth · BTCUSDT" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Candles principais da sessão selecionados automaticamente",
+      ),
+    ).toBeVisible();
     expect(screen.getByLabelText("Fonte breadth · ETHUSDT")).toHaveValue(
       "ETHUSDT-loaded",
     );
   },
 );
 
-it.each(["BREADTH_LINE@1", "BREADTH_RATIO@1"])(
-  "mostra as cinco fontes do relatório e só permite iniciar %s quando o universo está completo",
-  async (indicatorId) => {
+it.each([
+  ["BREADTH_LINE@1", "BTCUSDT"],
+  ["BREADTH_LINE@1", "ETHUSDT"],
+  ["BREADTH_RATIO@1", "BTCUSDT"],
+])(
+  "reutiliza o principal %s / %s e solicita apenas as outras quatro fontes",
+  async (indicatorId, mainSymbol) => {
     const symbols = ["BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT"];
-    const main = { ...dataset, interval: "1h" };
+    const main = { ...dataset, interval: "1h", symbol: mainSymbol };
     const sources = symbols.map((symbol) => ({
       ...main,
       id: symbol + "-hour",
@@ -525,14 +561,40 @@ it.each(["BREADTH_LINE@1", "BREADTH_RATIO@1"])(
       screen.getByText("Fontes dos ativos do universo").closest("details"),
     ).toHaveAttribute("open");
     expect(
-      screen
-        .getByText("Configurações avançadas e observações manuais")
-        .closest("details"),
+      screen.getByText("Configurações do indicador").closest("details"),
     ).not.toHaveAttribute("open");
+    await userEvent.click(screen.getByText("Configurações do indicador"));
+    const universe = screen.getByRole("group", {
+      name: "indicador_1 · Ativos do universo",
+    });
+    expect(universe).toHaveTextContent(symbols.join(", "));
+    expect(
+      screen.queryByLabelText("indicador_1 · Universo fixo (JSON)"),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByLabelText("Importar indicador_1 · Universo fixo (JSON)"),
+    ).not.toBeInTheDocument();
     const start = screen.getByRole("button", { name: "Iniciar processamento" });
     expect(start).toBeDisabled();
-    expect(screen.getByText("0 de 5 fontes selecionadas.")).toBeVisible();
-    for (const [index, symbol] of symbols.entries()) {
+    expect(screen.getByText("1 de 5 fontes selecionadas.")).toBeVisible();
+    expect(
+      screen.queryByRole("combobox", {
+        name: `Fonte indicador_1 · ${mainSymbol}`,
+      }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Candles principais da sessão selecionados automaticamente",
+      ),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole("button", {
+        name: `Carregar candles de ${mainSymbol}`,
+      }),
+    ).not.toBeInTheDocument();
+    for (const [index, symbol] of symbols
+      .filter((symbol) => symbol !== mainSymbol)
+      .entries()) {
       expect(
         screen.getByRole("button", { name: `Carregar candles de ${symbol}` }),
       ).toBeVisible();
@@ -541,7 +603,7 @@ it.each(["BREADTH_LINE@1", "BREADTH_RATIO@1"])(
         expect(within(picker).getAllByRole("option")).toHaveLength(2),
       );
       await userEvent.selectOptions(picker, symbol + "-hour");
-      if (index < 4) expect(start).toBeDisabled();
+      if (index < 3) expect(start).toBeDisabled();
     }
     expect(start).toBeEnabled();
     expect(screen.getByText("5 de 5 fontes selecionadas.")).toBeVisible();
@@ -550,6 +612,7 @@ it.each(["BREADTH_LINE@1", "BREADTH_RATIO@1"])(
       "",
     );
     expect(start).toBeDisabled();
+    expect(universe).toHaveTextContent(symbols.join(", "));
     await userEvent.selectOptions(
       screen.getByLabelText("Fonte indicador_1 · XRPUSDT"),
       "XRPUSDT-hour",
@@ -557,9 +620,20 @@ it.each(["BREADTH_LINE@1", "BREADTH_RATIO@1"])(
     await userEvent.click(start);
     await waitFor(() =>
       expect(body).toMatchObject({
+        indicators: [
+          expect.objectContaining({
+            parameters: expect.objectContaining({
+              universe_json: JSON.stringify(symbols),
+              snapshot_json: "[]",
+            }),
+          }),
+        ],
         dataset_sources: {
           indicador_1: Object.fromEntries(
-            symbols.map((symbol) => [symbol, symbol + "-hour"]),
+            symbols.map((symbol) => [
+              symbol,
+              symbol === mainSymbol ? main.id : symbol + "-hour",
+            ]),
           ),
         },
       }),
@@ -567,7 +641,11 @@ it.each(["BREADTH_LINE@1", "BREADTH_RATIO@1"])(
   },
 );
 
-it("mantém a alternativa manual e volta a bloquear o envio quando as observações são apagadas", async () => {
+it("remove observações manuais e exige as fontes antes de enviar o processamento", async () => {
+  const createAnalysis = vi.fn(() =>
+    HttpResponse.json(runs[0], { status: 202 }),
+  );
+  server.use(http.post(apiBase + "/sessions/:id/analyses", createAnalysis));
   render(<NewRun id={session.id} navigate={vi.fn()} />);
   await userEvent.click(
     await screen.findByRole("radio", { name: /Análise de indicadores/ }),
@@ -576,34 +654,53 @@ it("mantém a alternativa manual e volta a bloquear o envio quando as observaç�
   await userEvent.click(
     screen.getByRole("button", { name: "Adicionar indicador" }),
   );
+  await userEvent.click(screen.getByText("Configurações do indicador"));
   expect(
-    screen.getByText(/Sem ativos em baixa, o resultado fica ausente/),
-  ).toBeVisible();
-  await userEvent.click(
-    screen.getByText("Configurações avançadas e observações manuais"),
-  );
-  const input = screen.getByLabelText(
-    "indicador_1 · Observações externas (JSON)",
-  );
-  const row = {
-    open_time_ms: 0,
-    close_time_ms: 3599999,
-    assets: Object.fromEntries(
-      ["BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT"].map((symbol) => [
-        symbol,
-        { close: "100", quote_volume: "1000" },
-      ]),
+    screen.queryByLabelText("indicador_1 · Observações externas (JSON)"),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByLabelText(
+      "Importar indicador_1 · Observações externas (JSON)",
     ),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.getByRole("group", { name: "indicador_1 · Ativos do universo" }),
+  ).toHaveTextContent("BTCUSDT, ETHUSDT, BNBUSDT, SOLUSDT, XRPUSDT");
+  expect(
+    screen.queryByText("Observações manuais fornecidas."),
+  ).not.toBeInTheDocument();
+  const start = screen.getByRole("button", { name: "Iniciar processamento" });
+  expect(start).toBeDisabled();
+  fireEvent.submit(start.closest("form")!);
+  expect(createAnalysis).not.toHaveBeenCalled();
+  expect(start).toBeDisabled();
+});
+
+it("um snapshot manual anterior não substitui os vínculos obrigatórios", () => {
+  const symbols = ["BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT"];
+  const parameters = {
+    universe_json: JSON.stringify(symbols),
+    snapshot_json: JSON.stringify([
+      {
+        open_time_ms: dataset.first_open_time_ms,
+        close_time_ms: dataset.first_open_time_ms + 299999,
+        assets: Object.fromEntries(
+          symbols.map((symbol) => [
+            symbol,
+            { close: "100", quote_volume: "1000" },
+          ]),
+        ),
+      },
+    ]),
   };
-  fireEvent.change(input, { target: { value: JSON.stringify([row]) } });
-  expect(
-    screen.getByRole("button", { name: "Iniciar processamento" }),
-  ).toBeEnabled();
-  expect(screen.getByText("Observações manuais fornecidas.")).toBeVisible();
-  fireEvent.change(input, { target: { value: "[]" } });
-  expect(
-    screen.getByRole("button", { name: "Iniciar processamento" }),
-  ).toBeDisabled();
+  const sources = breadthDatasetSources("BREADTH_LINE@1", parameters, dataset);
+  expect(sources).toEqual({ BTCUSDT: dataset.id });
+  expect(breadthSourceIssue("BREADTH_LINE@1", parameters, sources)).toBe(
+    "Selecione as fontes restantes: ETHUSDT, BNBUSDT, SOLUSDT, XRPUSDT.",
+  );
+  expect(breadthSourceIssue("BREADTH_LINE@1", parameters, {})).toContain(
+    "BTCUSDT",
+  );
 });
 
 it("oferece reutilizar uma fonte existente antes de repetir a busca e evita duplicá-la no seletor", async () => {
@@ -787,6 +884,8 @@ it("recorta a cobertura pela janela salva e envia o período escolhido", async (
     "2026-11-23T00:00",
   );
   expect(dialog.getByLabelText("Fim (UTC)")).toHaveValue("2026-11-23T23:59");
+  expect(dialog.getByLabelText("Início (UTC)")).toBeDisabled();
+  expect(dialog.getByLabelText("Fim (UTC)")).toBeDisabled();
   await userEvent.click(dialog.getByRole("button", { name: "Cancelar" }));
   await userEvent.selectOptions(picker, source.id);
   await userEvent.click(

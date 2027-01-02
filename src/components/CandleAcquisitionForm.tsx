@@ -27,6 +27,7 @@ export interface CandleAcquisitionPreset {
 export function CandleAcquisitionForm({
   mode,
   preset,
+  lockPeriod = false,
   onComplete,
   onStart,
   onBusyChange,
@@ -35,6 +36,7 @@ export function CandleAcquisitionForm({
 }: {
   mode: "binance" | "json";
   preset?: CandleAcquisitionPreset;
+  lockPeriod?: boolean;
   onComplete: (
     dataset: Dataset,
     reused?: boolean,
@@ -67,8 +69,10 @@ export function CandleAcquisitionForm({
   const [auxDone, setAuxDone] = useState(false);
   const [symbol, setSymbol] = useState(preset?.symbol ?? "");
   const [interval, setInterval] = useState(preset?.interval ?? "");
-  const [start, setStart] = useState(preset?.start ?? "");
-  const [end, setEnd] = useState(preset?.end ?? "");
+  const [editableStart, setStart] = useState(preset?.start ?? "");
+  const [editableEnd, setEnd] = useState(preset?.end ?? "");
+  const start = lockPeriod && preset ? preset.start : editableStart;
+  const end = lockPeriod && preset ? preset.end : editableEnd;
   const [limit, setLimit] = useState("");
   const [file, setFile] = useState<File>();
   const [error, setError] = useState<unknown>();
@@ -420,6 +424,7 @@ export function CandleAcquisitionForm({
                   type="datetime-local"
                   step="1"
                   value={start}
+                  disabled={lockPeriod && !!preset}
                   required={!!preset}
                   onChange={(e) => setStart(e.target.value)}
                 />
@@ -430,6 +435,7 @@ export function CandleAcquisitionForm({
                   type="datetime-local"
                   step="1"
                   value={end}
+                  disabled={lockPeriod && !!preset}
                   required={!!preset}
                   onChange={(e) => setEnd(e.target.value)}
                 />
@@ -450,7 +456,7 @@ export function CandleAcquisitionForm({
               </label>
               <p className="muted">
                 {preset
-                  ? `O ativo e o intervalo de ${preset.interval} seguem os requisitos do indicador. As datas UTC já cobrem o período necessário. O período completo é buscado em páginas; o limite define o tamanho de cada requisição.`
+                  ? `O ativo e o intervalo de ${preset.interval} seguem os requisitos do indicador. ${lockPeriod ? "As datas UTC são calculadas automaticamente conforme os candles principais e os requisitos do indicador." : "As datas UTC já cobrem o período necessário."} O período completo é buscado em páginas; o limite define o tamanho de cada requisição.`
                   : "Datas em UTC referem-se à abertura dos candles. Sem datas, a busca retorna os mais recentes (até 500 por padrão)."}
               </p>
             </div>

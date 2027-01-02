@@ -2,6 +2,31 @@ import type { Dataset } from "./types";
 import { PRIOR_DAY_PROFILE, profileSourceRange } from "./profileSource";
 import { parseStringList } from "./analysis";
 
+/** Reuse the session's candles for its asset in the required source bindings. */
+export function breadthDatasetSources(
+  id: string,
+  parameters: Record<string, string | number>,
+  dataset?: Dataset,
+  sources?: Record<string, string>,
+): Record<string, string> {
+  if (!id.startsWith("BREADTH_")) return sources ?? {};
+  const symbols = parseStringList(parameters.universe_json);
+  const selected = Object.fromEntries(
+    Object.entries(sources ?? {}).filter(([symbol]) =>
+      symbols.includes(symbol),
+    ),
+  );
+  if (
+    dataset &&
+    dataset.candle_count > 0 &&
+    symbols.includes(dataset.symbol) &&
+    !selected[dataset.symbol] &&
+    coversSource(dataset, indicatorSourceRequirement(id, parameters, dataset))
+  )
+    selected[dataset.symbol] = dataset.id;
+  return selected;
+}
+
 export function breadthSourceIssue(
   id: string,
   parameters: Record<string, string | number>,
@@ -11,19 +36,10 @@ export function breadthSourceIssue(
   const symbols = parseStringList(parameters.universe_json);
   if (symbols.length < 2 || new Set(symbols).size !== symbols.length)
     return "Defina pelo menos dois ativos distintos no universo.";
-  if (Object.keys(sources ?? {}).length) {
-    const pending = symbols.filter((symbol) => !sources?.[symbol]);
-    return pending.length
-      ? `Selecione as fontes restantes: ${pending.join(", ")}.`
-      : undefined;
-  }
-  try {
-    const rows: unknown = JSON.parse(String(parameters.snapshot_json ?? "[]"));
-    if (Array.isArray(rows) && rows.length) return undefined;
-  } catch {
-    /* Incomplete manual input remains editable. */
-  }
-  return "Carregue uma fonte para cada ativo do universo ou forneça observações manuais completas nas configurações avançadas.";
+  const pending = symbols.filter((symbol) => !sources?.[symbol]);
+  return pending.length
+    ? `Selecione as fontes restantes: ${pending.join(", ")}.`
+    : undefined;
 }
 
 export function correlationSourceIssue(

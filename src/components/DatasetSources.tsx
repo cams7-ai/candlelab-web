@@ -12,6 +12,7 @@ import {
   isMinuteSource,
   intrabarIntervalIssue,
   breadthSourceIssue,
+  breadthDatasetSources,
   correlationSourceIssue,
 } from "../indicatorSources";
 
@@ -46,6 +47,8 @@ export function DatasetSources({
       (d) => !acquired.some((item) => item.id === d.id),
     ),
   ];
+  if (dataset && !available.some((item) => item.id === dataset.id))
+    available.push(dataset);
   const minute = isMinuteSource(indicatorId);
   const breadth = indicatorId.startsWith("BREADTH_");
   const correlation = ["RETURN_CORRELATION@1", "CORRELATION@2"].includes(
@@ -78,7 +81,9 @@ export function DatasetSources({
       ? indicatorSourceRequirement(indicatorId, parameters, dataset)
       : undefined;
   const sources = Object.fromEntries(
-    Object.entries(value ?? {}).filter(([symbol]) => symbols.includes(symbol)),
+    Object.entries(
+      breadthDatasetSources(indicatorId, parameters, dataset, value),
+    ).filter(([symbol]) => symbols.includes(symbol)),
   );
   const pending =
     breadthSourceIssue(indicatorId, parameters, sources) ??
@@ -160,7 +165,7 @@ export function DatasetSources({
             </p>
           )}
           <p role="status" className={pending ? "muted" : "accent"}>
-            {!Object.keys(sources).length && !pending
+            {!breadth && !Object.keys(sources).length && !pending
               ? "Observações manuais fornecidas."
               : `${Object.keys(sources).length} de ${symbols.length} fontes selecionadas.`}
           </p>
@@ -220,54 +225,58 @@ export function DatasetSources({
               key={symbol}
               className={sourceCards ? "breadth-source-card" : undefined}
             >
-              <label>
-                Fonte de {symbol}
-                <select
-                  aria-label={`Fonte ${study} · ${symbol}`}
-                  value={sources[symbol] ?? ""}
-                  required={
-                    minute
-                      ? interval !== "1m" || requireSource
-                      : Object.keys(sources).length > 0
-                  }
-                  onChange={(e) => {
-                    setNotice("");
-                    const next = { ...sources };
-                    if (e.target.value) next[symbol] = e.target.value;
-                    else delete next[symbol];
-                    onChange(next);
-                  }}
-                >
-                  <option value="">
-                    {minute
-                      ? interval === "1m" && !requireSource
-                        ? "Usar candles de 1m da própria sessão"
-                        : "Selecione um dataset de 1m com a cobertura necessária"
-                      : sourceCards
-                        ? "Selecione uma fonte de candles"
-                        : "Usar JSON manual / sem vínculo"}
-                  </option>
-                  {available
-                    .filter((d) =>
-                      dataset
-                        ? coversSource(
-                            d,
-                            indicatorSourceRequirement(
-                              indicatorId,
-                              parameters,
-                              dataset,
-                              symbol,
-                            ),
-                          )
-                        : d.symbol === symbol && d.interval === interval,
-                    )
-                    .map((d) => (
-                      <option key={d.id} value={d.id}>
-                        {datasetName(d)} · {d.candle_count} candles
-                      </option>
-                    ))}
-                </select>
-              </label>
+              {breadth && dataset && sources[symbol] === dataset.id ? (
+                <strong>Fonte de {symbol}</strong>
+              ) : (
+                <label>
+                  Fonte de {symbol}
+                  <select
+                    aria-label={`Fonte ${study} · ${symbol}`}
+                    value={sources[symbol] ?? ""}
+                    required={
+                      minute
+                        ? interval !== "1m" || requireSource
+                        : breadth || Object.keys(sources).length > 0
+                    }
+                    onChange={(e) => {
+                      setNotice("");
+                      const next = { ...sources };
+                      if (e.target.value) next[symbol] = e.target.value;
+                      else delete next[symbol];
+                      onChange(next);
+                    }}
+                  >
+                    <option value="">
+                      {minute
+                        ? interval === "1m" && !requireSource
+                          ? "Usar candles de 1m da própria sessão"
+                          : "Selecione um dataset de 1m com a cobertura necessária"
+                        : sourceCards
+                          ? "Selecione uma fonte de candles"
+                          : "Usar JSON manual / sem vínculo"}
+                    </option>
+                    {available
+                      .filter((d) =>
+                        dataset
+                          ? coversSource(
+                              d,
+                              indicatorSourceRequirement(
+                                indicatorId,
+                                parameters,
+                                dataset,
+                                symbol,
+                              ),
+                            )
+                          : d.symbol === symbol && d.interval === interval,
+                      )
+                      .map((d) => (
+                        <option key={d.id} value={d.id}>
+                          {datasetName(d)} · {d.candle_count} candles
+                        </option>
+                      ))}
+                  </select>
+                </label>
+              )}
               {sourceCards && (
                 <small
                   className={
@@ -277,26 +286,29 @@ export function DatasetSources({
                       : "muted"
                   }
                 >
-                  {sources[symbol]
-                    ? "Fonte selecionada"
-                    : minute && interval === "1m" && !requireSource
-                      ? "Candles da própria sessão"
-                      : "Fonte pendente"}
+                  {breadth && dataset && sources[symbol] === dataset.id
+                    ? "Candles principais da sessão selecionados automaticamente"
+                    : sources[symbol]
+                      ? "Fonte selecionada"
+                      : minute && interval === "1m" && !requireSource
+                        ? "Candles da própria sessão"
+                        : "Fonte pendente"}
                 </small>
               )}
-              {!minute && (
-                <button
-                  type="button"
-                  disabled={!dataset}
-                  aria-label={`Carregar candles de ${symbol}`}
-                  onClick={() => setSearchSymbol(symbol)}
-                >
-                  <Icon name="download" />
-                  {sourceCards
-                    ? "Carregar fonte"
-                    : `Carregar candles de ${symbol}`}
-                </button>
-              )}
+              {!minute &&
+                !(breadth && dataset && sources[symbol] === dataset.id) && (
+                  <button
+                    type="button"
+                    disabled={!dataset}
+                    aria-label={`Carregar candles de ${symbol}`}
+                    onClick={() => setSearchSymbol(symbol)}
+                  >
+                    <Icon name="download" />
+                    {sourceCards
+                      ? "Carregar fonte"
+                      : `Carregar candles de ${symbol}`}
+                  </button>
+                )}
             </div>
           ))}
         </div>

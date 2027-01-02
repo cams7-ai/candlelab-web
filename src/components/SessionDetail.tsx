@@ -3,6 +3,7 @@ import { secondaryParameterEntries } from "../secondarySignals";
 import { useSecondaryChart } from "../useSecondaryChart";
 import { Fragment, lazy, Suspense, useId } from "react";
 import { RunInputDetails } from "./RunInputDetails";
+import { AnalysisSourceCharts } from "./AnalysisSourceCharts";
 import { ChartNavigation } from "../chartNavigation";
 const SecondaryChart = lazy(() => import("./SecondaryChart"));
 import { loadChartSeries, loadRunSeries } from "../runSeries";
@@ -695,6 +696,15 @@ export function SessionDetail({
                   </Suspense>
                 </div>
               </section>
+            )}
+            {!chartLoading && run && run.id === selectedId && (
+              <AnalysisSourceCharts
+                key={run.id}
+                run={run}
+                main={dataset}
+                navigation={navigation}
+                window={secondaryWindow}
+              />
             )}
           </div>
           {!chartLoading && !series.loading && !series.error && (

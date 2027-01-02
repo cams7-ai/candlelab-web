@@ -110,7 +110,7 @@ it("synchronizes UTC bounds across different resolutions without feedback loops"
   expect(primary.scale.getVisibleLogicalRange()).toEqual(previous);
 });
 
-it("alinha a largura dos eixos para manter as guias no mesmo x e remove inscrições", () => {
+it("alinha a largura dos eixos para manter as guias no mesmo x e remove inscrições", async () => {
   const navigation = new ChartNavigation();
   let widths = { left: 72, right: 84 };
   let resized: (() => void) | undefined;
@@ -136,6 +136,7 @@ it("alinha a largura dos eixos para manter as guias no mesmo x e remove inscriç
   };
   const secondary = { timeScale: () => secondaryScale, applyOptions: vi.fn() };
   const stopMain = connectTimeNavigation(primary, rows(), navigation, true);
+  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
   const stopSecondary = connectTimeNavigation(
     secondary as unknown as IChartApi,
     rows(),

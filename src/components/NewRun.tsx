@@ -31,6 +31,7 @@ import {
   isMinuteSource,
   intrabarIntervalIssue,
   breadthSourceIssue,
+  breadthDatasetSources,
   correlationSourceIssue,
 } from "../indicatorSources";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -150,6 +151,19 @@ export function NewRun({
     hasProfile &&
     !!timeWindowId &&
     (windows.loading || !!windows.error || !selectedWindow || !analysisDataset);
+  const analysisSources = Object.fromEntries(
+    analysisIndicators
+      .map((item) => [
+        item.key,
+        breadthDatasetSources(
+          item.indicator_id,
+          item.parameters,
+          analysisDataset,
+          datasetSources[item.key],
+        ),
+      ])
+      .filter(([, sources]) => Object.keys(sources).length),
+  ) as Record<string, Record<string, string>>;
   const missingAnalysisSources =
     invalidWindow ||
     analysisIndicators.some(
@@ -162,12 +176,12 @@ export function NewRun({
         !!correlationSourceIssue(
           item.indicator_id,
           item.parameters,
-          datasetSources[item.key],
+          analysisSources[item.key],
         ) ||
         !!breadthSourceIssue(
           item.indicator_id,
           item.parameters,
-          datasetSources[item.key],
+          analysisSources[item.key],
         ) ||
         !!intrabarIntervalIssue(
           item.indicator_id,
@@ -177,7 +191,7 @@ export function NewRun({
         (isMinuteSource(item.indicator_id) &&
           (query.data?.dataset.interval !== "1m" ||
             (item.indicator_id === PRIOR_DAY_PROFILE && !!selectedWindow)) &&
-          !datasetSources[item.key]?.[query.data?.dataset.symbol ?? ""]),
+          !analysisSources[item.key]?.[query.data?.dataset.symbol ?? ""]),
     );
   const [strategyId, setStrategyId] = useState("");
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -309,7 +323,7 @@ export function NewRun({
               Object.entries(definition.parameters_schema.properties).map(
                 ([key, schema]) => [
                   key,
-                  datasetSources[item.key] &&
+                  analysisSources[item.key] &&
                   (key === "comparison_json" || key === "snapshot_json")
                     ? "[]"
                     : parameterValue(
@@ -330,7 +344,7 @@ export function NewRun({
           normalized,
           controller.signal,
           Object.fromEntries(
-            Object.entries(datasetSources).filter(([key]) =>
+            Object.entries(analysisSources).filter(([key]) =>
               normalized.some((item) => item.key === key),
             ),
           ),
@@ -657,7 +671,7 @@ export function NewRun({
                       }
                       setAnalysisIndicators(items);
                     }}
-                    datasetSources={datasetSources}
+                    datasetSources={analysisSources}
                     onDatasetSources={setDatasetSources}
                     onImportingChange={setImporting}
                     disabled={busy || invalidWindow}

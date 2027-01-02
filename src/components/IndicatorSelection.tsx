@@ -13,7 +13,10 @@ import { useEffect, useId, useRef, useState } from "react";
 import { request } from "../api";
 import { indicatorDefinitions } from "../indicatorDefinitions";
 import { useQuery } from "../hooks";
-import type { IndicatorSelection as Selection } from "../analysis";
+import {
+  parseStringList,
+  type IndicatorSelection as Selection,
+} from "../analysis";
 import type { Strategy } from "../types";
 import { parameterLabel, parameterValue } from "../utils";
 import { Loading, ErrorNotice } from "./common";
@@ -458,14 +461,11 @@ export function IndicatorSelection({
                 >
                   {breadth && (
                     <>
-                      <summary>
-                        Configurações avançadas e observações manuais
-                      </summary>
+                      <summary>Configurações do indicador</summary>
                       <p className="muted">
-                        Ajuste o universo ou informe observações de todos os
-                        ativos por candle. Este JSON de observações é diferente
-                        do arquivo de candles usado no modal. Para usar
-                        observações manuais, deixe todas as fontes sem vínculo.
+                        As observações são geradas automaticamente a partir das
+                        fontes de candles. Selecione uma fonte para cada ativo
+                        do universo para iniciar o processamento.
                       </p>
                     </>
                   )}
@@ -478,6 +478,9 @@ export function IndicatorSelection({
                   <div className="field-grid indicator-parameter-grid">
                     {definition &&
                       Object.entries(definition.parameters_schema.properties)
+                        .filter(
+                          ([key]) => !(breadth && key === "snapshot_json"),
+                        )
                         .sort(([a], [b]) => {
                           const manualKey = correlation
                             ? "comparison_json"
@@ -489,6 +492,22 @@ export function IndicatorSelection({
                           );
                         })
                         .map(([key, schema]) => {
+                          if (breadth && key === "universe_json") {
+                            return (
+                              <div
+                                key={key}
+                                role="group"
+                                aria-label={`${s.key} · Ativos do universo`}
+                              >
+                                <strong>Ativos do universo</strong>
+                                <p>
+                                  {parseStringList(
+                                    s.parameters.universe_json,
+                                  ).join(", ")}
+                                </p>
+                              </div>
+                            );
+                          }
                           const label = parameterLabel(
                             key,
                             definition as Strategy,

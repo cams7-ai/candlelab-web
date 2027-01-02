@@ -26,9 +26,9 @@ export class ChartNavigation {
     this.axisWidths = widths;
     this.axisListeners.forEach((listener) => listener(widths));
   }
-  subscribeAxes(listener: (widths: AxisWidths) => void) {
+  subscribeAxes(listener: (widths: AxisWidths) => void, replay = true) {
     this.axisListeners.add(listener);
-    if (this.axisWidths) listener(this.axisWidths);
+    if (replay && this.axisWidths) listener(this.axisWidths);
     return () => {
       this.axisListeners.delete(listener);
     };
@@ -71,13 +71,12 @@ export function connectTimeNavigation(
     const right = chart.priceScale?.("right").width?.() ?? 0;
     if (right > 0) navigation.publishAxes({ left, right }, publishInitial);
   };
-  publishAxes();
   const unsubscribeAxes = navigation.subscribeAxes(({ left, right }) => {
     chart.applyOptions({
       leftPriceScale: { visible: left > 0, minimumWidth: left },
       rightPriceScale: { minimumWidth: right },
     });
-  });
+  }, !publishInitial);
   scale.subscribeSizeChange?.(publishAxes);
   const changed = () => {
     const range = scale.getVisibleLogicalRange();
@@ -109,14 +108,16 @@ export function connectTimeNavigation(
       applying = false;
     }
   }, !publishInitial);
-  if (publishInitial) {
-    // fitContent/setVisibleLogicalRange are deferred by Lightweight Charts.
-    // Reading and echoing the old range here would overwrite the pending fit.
-    initialFrame = requestAnimationFrame(() => {
+  // Axis widgets and fitContent/setVisibleLogicalRange are updated on the
+  // library's next frame. Reading a newly enabled axis synchronously throws.
+  // The primary must also avoid replaying the preceding run's axis visibility.
+  initialFrame = requestAnimationFrame(() => {
+    publishAxes();
+    if (publishInitial) {
       ready = true;
       changed();
-    });
-  }
+    }
+  });
   return () => {
     if (initialFrame !== undefined) cancelAnimationFrame(initialFrame);
     unsubscribe();

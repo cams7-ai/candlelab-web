@@ -78,6 +78,7 @@ export function CandleSourceDialog({
       )}
       <CandleAcquisitionForm
         mode={mode}
+        lockPeriod
         existingDatasets={existingDatasets}
         preset={{
           symbol: requirement.symbol,
@@ -91,7 +92,7 @@ export function CandleSourceDialog({
             throw new Error(
               mode === "json"
                 ? "Os dados importados não cobrem o ativo, intervalo e período necessários. Envie um arquivo com a cobertura completa; a fonte ainda não foi vinculada."
-                : "Os dados retornados não cobrem o ativo, intervalo e período necessários. Amplie o período ou tente novamente; a fonte ainda não foi vinculada.",
+                : "Os dados retornados não cobrem o ativo, intervalo e período necessários. Tente novamente ou carregue uma fonte com a cobertura completa; a fonte ainda não foi vinculada.",
             );
           onComplete(source, reused);
         }}

@@ -33,6 +33,8 @@ export default function SecondaryChart({
   feeRate,
   preciseExecutions = false,
   interval,
+  sourceSymbol,
+  sourceContentHash,
 }: {
   datasetId: string;
   main: Dataset;
@@ -44,6 +46,8 @@ export default function SecondaryChart({
   feeRate?: string;
   preciseExecutions?: boolean;
   interval: string;
+  sourceSymbol?: string;
+  sourceContentHash?: string;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const chartHeight = 300;
@@ -72,17 +76,27 @@ export default function SecondaryChart({
       );
       const sourceMs = visualIntervals[dataset.interval];
       if (
+        dataset.id !== datasetId ||
         dataset.interval !== interval ||
-        dataset.symbol !== main.symbol ||
-        !secondaryIntervals.some((interval) => interval === dataset.interval) ||
-        sourceMs >= visualIntervals[main.interval] ||
+        dataset.symbol !== (sourceSymbol ?? main.symbol) ||
+        (sourceContentHash !== undefined &&
+          dataset.content_hash !== sourceContentHash) ||
+        !sourceMs ||
+        (sourceSymbol === undefined &&
+          (!secondaryIntervals.some(
+            (interval) => interval === dataset.interval,
+          ) ||
+            sourceMs >= visualIntervals[main.interval])) ||
+        sourceMs > visualIntervals[main.interval] ||
         visualIntervals[main.interval] % sourceMs ||
         candles[0]?.open_time_ms !== main.first_open_time_ms ||
         candles.at(-1)?.close_time_ms !== end - 1 ||
         !validVisualSequence(candles, sourceMs)
       )
         throw new Error(
-          "Dados auxiliares incompatíveis ou incompletos. O principal continua disponível.",
+          sourceSymbol
+            ? "A fonte não corresponde aos dados usados no processamento ou está incompleta. O gráfico principal continua disponível."
+            : "Dados auxiliares incompatíveis ou incompletos. O principal continua disponível.",
         );
       return { dataset, candles };
     },
@@ -93,11 +107,14 @@ export default function SecondaryChart({
       main.first_open_time_ms,
       main.last_open_time_ms,
       interval,
+      sourceSymbol,
+      sourceContentHash,
     ],
   );
   const loaded =
     query.data?.dataset.id === datasetId &&
-    query.data.dataset.interval === interval
+    query.data.dataset.interval === interval &&
+    query.data.dataset.symbol === (sourceSymbol ?? main.symbol)
       ? query.data
       : undefined;
   const candles = useMemo(
@@ -210,10 +227,20 @@ export default function SecondaryChart({
           ref={host}
           className="secondary-chart-canvas"
           style={{ height: chartHeight, minWidth: 0, overflow: "hidden" }}
-          aria-label={`Gráfico secundário ${main.symbol} ${interval}`}
+          aria-label={
+            sourceSymbol
+              ? `Gráfico da fonte ${sourceSymbol} ${interval}`
+              : `Gráfico secundário ${main.symbol} ${interval}`
+          }
         />
         <ChartLabel
-          symbol={`${main.base_asset}/${main.quote_asset}`}
+          symbol={
+            sourceSymbol
+              ? loaded
+                ? `${loaded.dataset.base_asset}/${loaded.dataset.quote_asset}`
+                : sourceSymbol
+              : `${main.base_asset}/${main.quote_asset}`
+          }
           interval={interval}
         />
         {hoveredSignal && (
