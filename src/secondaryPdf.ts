@@ -95,6 +95,7 @@ export function prepareSecondaryPdf(
 export function drawSecondaryPdf(
   doc: jsPDF,
   model: ReturnType<typeof prepareSecondaryPdf>,
+  mode: "backtest" | "analysis" = "backtest",
 ) {
   const { dataset, candles, signals, guides } = model;
   const bars = reportBars(candles, 240);
@@ -251,11 +252,15 @@ export function drawSecondaryPdf(
     },
   );
   const notes = [
-    "Setas cinza: sinais de compra (abaixo) e venda (acima), sem recálculo da estratégia.",
-    "Linhas verticais tracejadas: execuções registradas, nas cores do gráfico principal.",
-    "Sinais individuais quando há espaço; caixas com seta e quantidade indicam agrupamentos locais por direção.",
+    ...(mode === "backtest"
+      ? [
+          "Setas cinza: sinais de compra (abaixo) e venda (acima), sem recálculo da estratégia.",
+          "Linhas verticais tracejadas: execuções registradas, nas cores do gráfico principal.",
+          "Sinais individuais quando há espaço; caixas com seta e quantidade indicam agrupamentos locais por direção.",
+        ]
+      : []),
     `Mesma janela do principal: ${utc(first)} até ${utc(end - 1)}.`,
-    `${candles.length} candles em ${bars.length} barras OHLC${bars.some((b) => b.count > 1) ? " agregadas" : ""}; sinais preservados nos candles de origem.`,
+    `${candles.length} candles em ${bars.length} barras OHLC${bars.some((b) => b.count > 1) ? " agregadas" : ""}${mode === "backtest" ? "; sinais preservados nos candles de origem" : ""}.`,
   ];
   let y = top + height + 16;
   for (const note of notes) {

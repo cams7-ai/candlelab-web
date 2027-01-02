@@ -531,6 +531,16 @@ it("PDF inclui janela preservada, fonte 1m, rótulos, enums e séries dos metada
     dataset: f.data,
     run: f.run,
     candles: selected,
+    analysisSources: [
+      {
+        dataset: {
+          ...f.data,
+          id: "source-snapshot",
+          content_hash: "source-hash",
+        },
+        candles: selected,
+      },
+    ],
     indicators: points,
     events: [],
     equity: [],

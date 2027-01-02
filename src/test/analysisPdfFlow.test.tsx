@@ -7,8 +7,10 @@ import { downloadRunPdf } from "../runPdf";
 import { apiBase } from "../api";
 import { runs, session, dataset, candles } from "../mocks/fixtures";
 import { server } from "./setup";
+import { breadthPdfFixture } from "./fixtures/breadthPdf";
 import type { TimeWindowRange } from "../types";
 vi.mock("../runPdf", () => ({ downloadRunPdf: vi.fn() }));
+vi.mock("../components/SecondaryChart", () => ({ default: () => <div /> }));
 vi.mock("../components/Chart", () => ({
   Chart: ({
     indicators,
@@ -329,3 +331,77 @@ it.each([false, true])(
     );
   },
 );
+
+it("Exportar PDF carrega as fontes registradas e rejeita conteúdo alterado sem baixar outro arquivo", async () => {
+  vi.mocked(downloadRunPdf).mockClear();
+  const { report, sources } = breadthPdfFixture();
+  let changed = false;
+  const requested: URL[] = [];
+  server.use(
+    http.get(apiBase + `/sessions/${session.id}`, () =>
+      HttpResponse.json(report.session),
+    ),
+    http.get(apiBase + `/sessions/${session.id}/runs`, () =>
+      HttpResponse.json({ items: [report.run], next_cursor: null }),
+    ),
+    http.get(apiBase + `/runs/${report.run.id}`, () =>
+      HttpResponse.json(report.run),
+    ),
+    http.get(apiBase + `/runs/${report.run.id}/series`, ({ request }) =>
+      HttpResponse.json({
+        items:
+          new URL(request.url).searchParams.get("kind") === "indicators"
+            ? report.indicators
+            : [],
+        next_cursor: null,
+      }),
+    ),
+    http.get(apiBase + "/datasets/:id", ({ params }) => {
+      const source = sources.find((s) => s.dataset.id === params.id)!;
+      return HttpResponse.json(
+        changed && source.dataset.symbol === "ETHUSDT"
+          ? { ...source.dataset, content_hash: "changed" }
+          : source.dataset,
+      );
+    }),
+    http.get(apiBase + "/datasets/:id/candles", ({ params, request }) => {
+      const url = new URL(request.url);
+      requested.push(url);
+      const source = sources.find((s) => s.dataset.id === params.id)!;
+      const second = url.searchParams.has("cursor");
+      return HttpResponse.json({
+        items: second ? source.candles.slice(48) : source.candles.slice(0, 48),
+        next_cursor: second ? null : "second",
+      });
+    }),
+  );
+  render(
+    <SessionDetail id={session.id} runId={report.run.id} navigate={vi.fn()} />,
+  );
+  await screen.findByText("Dados completos: 96");
+  await userEvent.click(screen.getByRole("button", { name: "Exportar PDF" }));
+  await waitFor(() => expect(downloadRunPdf).toHaveBeenCalledOnce());
+  expect(downloadRunPdf).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      analysisSources: sources,
+      run: report.run,
+      dataset: report.dataset,
+      candles: report.candles,
+    }),
+  );
+  for (const source of sources.slice(1))
+    expect(
+      requested.filter((u) => u.pathname.includes(source.dataset.id)),
+    ).toHaveLength(2);
+  changed = true;
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: "Exportar PDF" })).toBeEnabled(),
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Exportar PDF" }));
+  expect(
+    await screen.findByText(
+      "A fonte ETHUSDT não corresponde ao snapshot do processamento.",
+    ),
+  ).toBeInTheDocument();
+  expect(downloadRunPdf).toHaveBeenCalledOnce();
+});

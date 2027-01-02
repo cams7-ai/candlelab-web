@@ -1,6 +1,6 @@
 import { analysisSelections, isAnalysis, parseStringList } from "./analysis";
 import { candleIntervals } from "./candleIntervals";
-import type { Run } from "./types";
+import type { Dataset, Run } from "./types";
 
 export interface AnalysisChartSource {
   id: string;
@@ -8,6 +8,19 @@ export interface AnalysisChartSource {
   interval: string;
   content_hash?: string;
   indicators: string[];
+}
+
+export function isPrimaryAnalysisSource(
+  source: AnalysisChartSource,
+  main: Dataset,
+) {
+  return (
+    source.id === main.id &&
+    source.symbol === main.symbol &&
+    source.interval === main.interval &&
+    (source.content_hash === undefined ||
+      source.content_hash === main.content_hash)
+  );
 }
 
 /** Display only dataset identities recorded by the completed calculation. */

@@ -1,5 +1,8 @@
 import { lazy, Suspense, useMemo } from "react";
-import { analysisChartSources } from "../analysisSources";
+import {
+  analysisChartSources,
+  isPrimaryAnalysisSource,
+} from "../analysisSources";
 import type { ChartNavigation } from "../chartNavigation";
 import type { Dataset, Run, TimeWindowRange, TradeEvent } from "../types";
 import { Loading } from "./common";
@@ -20,14 +23,7 @@ export function AnalysisSourceCharts({
   const sources = useMemo(
     () =>
       analysisChartSources(run).filter(
-        (source) =>
-          !(
-            source.id === main.id &&
-            source.symbol === main.symbol &&
-            source.interval === main.interval &&
-            (source.content_hash === undefined ||
-              source.content_hash === main.content_hash)
-          ),
+        (source) => !isPrimaryAnalysisSource(source, main),
       ),
     [run, main],
   );

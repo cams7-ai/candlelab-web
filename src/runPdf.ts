@@ -1,4 +1,8 @@
 import { reportBars } from "./pdfCandles";
+import {
+  prepareAnalysisSourcePdfs,
+  type AnalysisPdfSource,
+} from "./analysisSourcePdf";
 export { reportBars } from "./pdfCandles";
 import {
   prepareSecondaryPdf,
@@ -89,6 +93,7 @@ export interface RunReport {
   indicatorCatalog?: IndicatorDefinition[];
   candles: Candle[];
   secondary?: SecondaryPdfSource;
+  analysisSources?: AnalysisPdfSource[];
   events: TradeEvent[];
   equity: Equity[];
   indicators?: Indicator[];
@@ -149,6 +154,15 @@ export function buildRunPdf(report: RunReport) {
           session.fee_rate,
         )
       : undefined;
+  const analysisSourceCharts = isAnalysis(run)
+    ? prepareAnalysisSourcePdfs(
+        run,
+        dataset,
+        candles,
+        report.analysisSources ?? [],
+        chartCandles,
+      )
+    : [];
   const doc = new jsPDF({
     orientation: "landscape",
     unit: "mm",
@@ -617,19 +631,42 @@ export function buildRunPdf(report: RunReport) {
         ? analysisCalculationSource(run, selection.key)
         : undefined;
       const outputs = analysisOutputs(run, selection, indicator);
+      const hasDatasetSources = analysisSourceCharts.some((item) =>
+        item.source.indicators.includes(
+          `${selection.key} · ${selection.indicator_id}`,
+        ),
+      );
       table(
         `Parâmetros efetivos - ${indicator?.name ?? selection.indicator_id}`,
         ["Parâmetro", "Valor"],
         [
           ["Indicador (ID)", `${selection.indicator_id} | ${selection.key}`],
           ...(source ? [["Fonte de cálculo", source]] : []),
-          ...Object.entries(selection.parameters).map(([key, value]) => [
-            analysisParameterLabel(key, indicator),
-            analysisParameterText(key, value, indicator),
-          ]),
+          ...Object.entries(selection.parameters)
+            .filter(([key]) => !(hasDatasetSources && key === "snapshot_json"))
+            .map(([key, value]) => [
+              key === "universe_json" && hasDatasetSources
+                ? "Ativos do universo"
+                : analysisParameterLabel(key, indicator),
+              analysisParameterText(key, value, indicator),
+            ]),
           ...(outputs.length ? [["Séries exibidas", outputs.join(", ")]] : []),
         ],
         [80, contentWidth - 80],
+      );
+    }
+    if (analysisSourceCharts.length) {
+      table(
+        "Fontes dos indicadores",
+        ["Ativo", "Intervalo", "Uso no indicador", "Dataset e conteúdo"],
+        analysisSourceCharts.map((item) => [
+          item.dataset.symbol,
+          item.dataset.interval,
+          item.source.indicators.join("\n") +
+            (item.primary ? "\nCandles principais reutilizados" : ""),
+          `ID: ${item.dataset.id}\nHash: ${item.dataset.content_hash}`,
+        ]),
+        [26, 18, 70, contentWidth - 114],
       );
     }
   } else if (!snapshot) {
@@ -934,6 +971,16 @@ export function buildRunPdf(report: RunReport) {
       `Candles secundários - ${secondaryChart.dataset.interval} - Sinais de compra e venda`,
     );
     drawSecondaryPdf(doc, secondaryChart);
+    y = bottom;
+  }
+  for (const source of analysisSourceCharts.filter(
+    (item) => !item.primary && item.candles.length,
+  )) {
+    newPage();
+    title(
+      `Fonte do indicador - ${source.dataset.base_asset}/${source.dataset.quote_asset} | ${source.dataset.interval}`,
+    );
+    drawSecondaryPdf(doc, { ...source, signals: [], guides: [] }, "analysis");
     y = bottom;
   }
   if (scene.notes.length) {

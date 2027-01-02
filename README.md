@@ -36,6 +36,8 @@ recebida da API. A exportação usa os dados da linha escolhida e funciona no na
 
 Quando o processamento utiliza candles secundários, o PDF inclui uma página vetorial dedicada ao intervalo salvo, com setas dos sinais registrados e linhas verticais tracejadas das execuções nas cores do principal. A fonte e seu hash são conferidos antes da exportação; candles incompletos ou que não cubram a janela impedem o download. O recorte secundário cobre todo o último candle principal selecionado. A agregação OHLC para impressão preserva as posições temporais dos sinais e das execuções, sem recalculá-los. Processamentos somente com o principal mantêm o relatório anterior.
 
+Nas análises com fontes de ativos, como `BREADTH_LINE@1`, o PDF identifica os datasets registrados, seus hashes e os indicadores que os utilizam. Cada fonte distinta do principal ganha uma página de candles no mesmo recorte UTC do gráfico principal, incluindo todo o último candle selecionado. A fonte que reutiliza o dataset principal permanece na tabela e no cálculo, sem repetir o gráfico. A exportação relê todas as páginas das fontes e bloqueia o download se houver identidade divergente, lacunas ou cobertura insuficiente. O universo aparece como lista de ativos, e as observações geradas pelos datasets não são apresentadas como JSON manual. Fontes de 1m usadas apenas no cálculo de indicadores intrabar ou de perfil continuam identificadas no relatório, sem exigir candles no período do gráfico quando o cálculo utiliza dias anteriores.
+
 ## Executar
 
 Requisitos: Node.js 18.19 ou superior e Yarn Classic 1.22.22. Para novas instalações, prefira uma versão LTS mantida do Node.

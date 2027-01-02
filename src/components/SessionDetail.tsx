@@ -7,6 +7,7 @@ import { AnalysisSourceCharts } from "./AnalysisSourceCharts";
 import { ChartNavigation } from "../chartNavigation";
 const SecondaryChart = lazy(() => import("./SecondaryChart"));
 import { loadChartSeries, loadRunSeries } from "../runSeries";
+import { loadAnalysisPdfSources } from "../analysisSourcePdf";
 import {
   strategyDefinitions,
   strategyReferences,
@@ -299,11 +300,18 @@ export function SessionDetail({
           `/datasets/${resource(data.dataset.id)}/candles?limit=1000${range}`,
           controller.signal,
         );
+        const analysisSources = await loadAnalysisPdfSources(
+          data.run,
+          data.dataset,
+          sourceCandles,
+          controller.signal,
+        );
         if (!controller.signal.aborted)
           downloadRunPdf({
             session,
             dataset: data.dataset,
             candles: sourceCandles,
+            analysisSources,
             run: data.run,
             indicators: data.points,
             indicatorCatalog: definitions,
